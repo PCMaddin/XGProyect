@@ -43,6 +43,9 @@ class AllianceController extends BaseController
 {
     use PreparesSql;
 
+    /** the pages about an alliance named in the address */
+    private const OF_ANY_ALLIANCE = ['ainfo', 'apply'];
+
     private const DEFAULT_RANKS = ['founder' => 0, 'newcomer' => 1];
 
     /** the language keys of each alliance class's bonuses */
@@ -397,6 +400,12 @@ class AllianceController extends BaseController
 
         $newRank = $request->integer('newrang');
 
+        // the founder's rank holds every right and only goes with the
+        // alliance (transfer); a rank the alliance does not have is none
+        if ($newRank === self::DEFAULT_RANKS['founder'] || !isset($this->alliance->getCurrentAllianceRankObject()->getAllRanksAsArray()[$newRank])) {
+            return;
+        }
+
         // only members of this alliance (the id came unchecked from the form)
         DB::update(
             $this->prepareSql('UPDATE `' . USERS . '` SET `ally_rank_id` = ? WHERE `id` = ? AND `ally_id` = ?;'),
@@ -722,6 +731,10 @@ class AllianceController extends BaseController
         $options = [];
 
         foreach ($this->alliance->getCurrentAllianceRankObject()->getAllRanksAsArray() as $id => $rank) {
+            if ($id === self::DEFAULT_RANKS['founder']) {
+                continue;
+            }
+
             $options[] = [
                 'id' => $id,
                 'rank' => $rank['rank'],
@@ -838,9 +851,17 @@ class AllianceController extends BaseController
         return 'isMember';
     }
 
+    /**
+     * The alliance the page is about: the one named only where a player
+     * looks at an alliance or applies to it, else always the player's own.
+     *
+     * Bugfix: every page took the named one, and the player's own rank was
+     * then looked up in it: the founder of any alliance could rename and
+     * dissolve all the others and throw out their members.
+     */
     private function allianceId(Request $request): int
     {
-        $requested = $request->integer('allyid');
+        $requested = in_array($this->currentSection($request), self::OF_ANY_ALLIANCE, true) ? $request->integer('allyid') : 0;
 
         if ($requested !== 0) {
             return $requested;

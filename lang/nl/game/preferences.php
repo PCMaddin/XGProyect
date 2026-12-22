@@ -48,6 +48,7 @@ return [
     'pr_error_email_invalid_characters' => 'Het e-mailadres %s bevat ongeldige tekens of heeft een ongeldige lengte!',
     'pr_error_nick_in_use' => 'Deze nickname is in het spel al in gebruik!',
     'pr_error_email_in_use' => 'Dit e-mailadres is in het spel al in gebruik!',
+    'pr_email_link_sent' => 'We hebben een link naar :email gestuurd. Je adres verandert zodra je die opent; tot dan blijft het oude gelden.',
     'pr_delete_mode_active' => 'Dit account wordt verwijderd op %s',
     'pr_fleet_escape' => 'Vloot vlucht voor overweldigende aanvallers (5:1, met admiraal 3:1)',
     'pr_two_factor' => 'Tweestapsaanmelding',

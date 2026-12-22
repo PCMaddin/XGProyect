@@ -98,7 +98,7 @@ class PreferencesController extends BaseController
 
         return [
             'color' => $error === '' ? '#00ff00' : '#ff0000',
-            'message' => $error === '' ? __('game/preferences.pr_ok_settings_saved') : $error,
+            'message' => $error === '' ? trim(__('game/preferences.pr_ok_settings_saved') . ' ' . $this->accountUpdate->notice()) : $error,
         ];
     }
 

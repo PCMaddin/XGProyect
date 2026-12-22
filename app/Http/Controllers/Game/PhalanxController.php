@@ -88,8 +88,7 @@ class PhalanxController extends BaseController
             return $this->systemScan($galaxy, $system);
         }
 
-        if ($this->planetInt('planet_deuterium') >= PHALANX_COST) {
-            $this->charge(PHALANX_COST);
+        if ($this->charge(PHALANX_COST)) {
             [$targetName, $fleetsTable] = $this->scan($galaxy, $system, $planet);
             $deuteriumError = '';
         }
@@ -127,8 +126,7 @@ class PhalanxController extends BaseController
         $positions = [];
         $deuteriumError = (string) __('game/phalanx.px_no_deuterium');
 
-        if ($this->planetInt('planet_deuterium') >= SYSTEM_PHALANX_COST) {
-            $this->charge(SYSTEM_PHALANX_COST);
+        if ($this->charge(SYSTEM_PHALANX_COST)) {
             $deuteriumError = '';
             $planets = $this->rows(
                 'SELECT `planet_planet` FROM `' . PLANETS . '`
@@ -153,12 +151,16 @@ class PhalanxController extends BaseController
         ]);
     }
 
-    private function charge(int $deuterium): void
+    /**
+     * Pays the scan if the moon still has the deuterium: many scans at once
+     * took it below zero.
+     */
+    private function charge(int $deuterium): bool
     {
-        DB::update(
-            $this->prepareSql('UPDATE `' . PLANETS . '` SET `planet_deuterium` = `planet_deuterium` - ? WHERE `planet_id` = ?;'),
-            [$deuterium, $this->userInt('current_planet')]
-        );
+        return DB::update(
+            $this->prepareSql('UPDATE `' . PLANETS . '` SET `planet_deuterium` = `planet_deuterium` - ? WHERE `planet_id` = ? AND `planet_deuterium` >= ?;'),
+            [$deuterium, $this->userInt('current_planet'), $deuterium]
+        ) === 1;
     }
 
     /**

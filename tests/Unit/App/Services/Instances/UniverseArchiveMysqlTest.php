@@ -49,7 +49,8 @@ class UniverseArchiveMysqlTest extends MysqlTestCase
         }
 
         $this->repository = sys_get_temp_dir() . '/xgp-archive-restic-' . getmypid();
-        $this->folder = sys_get_temp_dir() . '/xgp-archive-files-' . getmypid();
+        // not in /tmp: in a container that would be gone with it (goesWithTheContainer)
+        $this->folder = storage_path('app/xgp-archive-files-' . getmypid());
         File::deleteDirectory($this->repository);
         File::deleteDirectory($this->folder);
         File::makeDirectory($this->folder);
@@ -264,5 +265,21 @@ class UniverseArchiveMysqlTest extends MysqlTestCase
         }
 
         return $sums;
+    }
+
+    /**
+     * Regression: in Docker --file=/tmp/u1.sql.gz wrote into the container,
+     * the database was dropped, and the next update removed both.
+     */
+    public function testAFileInTheContainerItselfIsNoArchive(): void
+    {
+        $folder = sys_get_temp_dir();
+        $mark = tempnam($folder, 'docker');
+        $this->assertIsString($mark);
+
+        $this->assertTrue(UniverseArchive::goesWithTheContainer($folder, $mark, $folder));
+        $this->assertFalse(UniverseArchive::goesWithTheContainer('/proc', $mark, $folder));
+        unlink($mark);
+        $this->assertFalse(UniverseArchive::goesWithTheContainer($folder, $mark, $folder));
     }
 }

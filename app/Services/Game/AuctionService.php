@@ -154,7 +154,8 @@ class AuctionService
         foreach (DB::table('auctions')->where('settled', false)->where('ends_at', '<=', $now)->pluck('id') as $rawId) {
             $id = is_numeric($rawId) ? (int) $rawId : 0;
 
-            DB::transaction(function () use ($id): void {
+            // one that fails must not keep the others from their items
+            rescue(fn () => DB::transaction(function () use ($id): void {
                 $auction = DB::table('auctions')->where('id', $id)->where('settled', false)->lockForUpdate()->first();
 
                 if ($auction === null) {
@@ -168,7 +169,7 @@ class AuctionService
                     $this->items->add($winner['user_id'], (string) $auction->item);
                     $this->tellWinner($winner['user_id'], (string) $auction->item, (int) $auction->ends_at);
                 }
-            });
+            }));
         }
     }
 

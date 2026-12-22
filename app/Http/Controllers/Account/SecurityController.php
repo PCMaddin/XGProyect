@@ -68,6 +68,12 @@ class SecurityController extends BaseController
             return $this->failed($user, 'tf_wrong_code');
         }
 
+        // a session left open is not enough: whoever finds it could lock
+        // the player out with an app of their own
+        if (!$this->confirmed($request, $user, false)) {
+            return $this->failed($user, 'tf_wrong_password');
+        }
+
         $codes = $this->twoFactor->enable($user, $secret, $code, time());
 
         if ($codes === null) {

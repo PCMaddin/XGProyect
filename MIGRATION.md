@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.352 PHPUnit-Tests (193 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.411 PHPUnit-Tests (225 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -2941,6 +2941,110 @@ Baseline-Einträge.
   - *Geprüft mit `deploy.sh`:* Erstinstallation in eine leere Datenbank mit
     8.4, dann Update auf 8.5 unter Last: 1.443 Anfragen, alle 200, die
     Anmeldung blieb gültig.
+
+- **PHP 8.4 gegen 8.5 mit Laravel 13 nachgemessen** ✅
+  - Dasselbe Spiel hinter Caddy und php-fpm (16 Prozesse, OPcache und JIT
+    wie im Docker-Stack), 4.000 Spieler, 1.500 Seiten je Lauf, 16
+    gleichzeitig, sechs Runden abwechselnd; alle Antworten 200.
+
+    | | Seiten/s | Median | 95 % |
+    |---|---|---|---|
+    | PHP 8.4 | 59,7 / 70,1 / 68,4 / 67,1 / 68,9 / 64,3 | 227–267 ms | 312–363 ms |
+    | PHP 8.5 | 66,9 / 67,6 / 70,8 / 67,3 / 66,9 / 64,9 | 224–242 ms | 309–340 ms |
+
+  - Ohne die erste Runde (8.4 lief kalt an) im Mittel 67,8 gegen 67,5
+    Seiten je Sekunde: **kein messbarer Unterschied**. Die gut 3 % aus der
+    Messung mit Laravel 12 oben, drei Runden, haben sich nicht bestätigt.
+    Für 8.5 spricht die längere Pflege, nicht das Tempo.
+
+- **Zweites Vollaudit im Dezember 2026** ✅ (Geldwege und Zugriff,
+  Spiellogik, Betrieb; jeder Punkt mit Test, soweit prüfbar)
+  - *Geld:*
+    - Eine **gewonnene Rückbuchung** gab nichts zurück, eine bloße
+      **Nachfrage der Bank** (`warning_…`) nahm die Dunkle Materie schon
+      weg. Jetzt merkt sich die Bestellung, wie viel abgezogen wurde
+      (`dark_matter_orders.taken_back`), und gibt genau das zurück. Drei
+      neue Ereignisse am Stripe-Endpunkt.
+    - Ein wieder geöffnetes und erneut geschlossenes Universum fror seine
+      **Rangliste neu ein**: Schon eingelöste Preise ließen sich ein
+      zweites Mal einlösen. Jetzt bleibt sie, sobald ein Preis vergeben ist.
+    - **WAX:** Gut tausend winzige Überweisungen in zwei Minuten verdeckten
+      jede spätere Zahlung, und eine Überweisung mit einem Fehler hielt alle
+      folgenden auf. Jetzt zählen bekannte Seiten nicht mit, und ein Fehler
+      betrifft nur seine Überweisung.
+    - Der **Händler** nahm ein Angebot mit zwei gleichzeitigen Anfragen
+      zweimal an.
+  - *Zugriff:*
+    - Ein Spielbetreuer mit Recht auf die Spielerseite konnte das
+      **Passwort eines Admins** setzen und sich selbst zum Admin machen.
+      Jetzt nur Spieler und Ränge unter dem eigenen (`StaffRanks`).
+    - Ein neues Passwort beendete Sitzungen im Admin-, Konto- und
+      Betreiberbereich nicht.
+    - Fremde konnten mit fünf Anfragen je Minute **alle Betreiber
+      aussperren** (gemeinsame Sperre des Codes ohne Konto).
+    - Zwei-Faktor einschalten ging ohne Passwort: Wer eine offene Sitzung
+      erwischte, sperrte den Spieler aus.
+    - Eine bestätigte E-Mail-Adresse blieb „bestätigt“, wenn der Spieler
+      irgendeine andere eintrug. Jetzt gilt die neue erst mit dem Link
+      (`EmailChange`), und die alte bekommt einen Hinweis.
+    - Mit `SESSION_DRIVER=file` teilten sich alle Universen die Sitzungen:
+      Spieler 5 des einen war Spieler 5 des anderen.
+  - *Spiellogik:*
+    - **Flotten:** Die geprüften Angaben aus Schritt 3 ließen sich vor
+      Schritt 4 ändern (`FleetRoute` versiegelt sie). Verbandsangriffe auf
+      ein anderes Ziel als das der Gruppe und Expeditionen auf normale
+      Positionen gehen nicht mehr.
+    - **Bauschleife:** Gleichzeitige Anfragen zahlten doppelt; Abriss unter
+      Stufe 0 brachte jedes Mal ein Feld; nach einem Abbruch lief der
+      nächste Auftrag unbezahlt weiter.
+    - **Urlaubsmodus:** Bauen, Forschen und Werft gingen mit einer selbst
+      gebauten Anfrage weiter; die Werft arbeitete während ihres eigenen
+      Ausbaus.
+    - **Allianz:** Seiten nahmen die Nummer einer fremden Allianz an; Rang 0
+      (Gründer) ließ sich an Mitglieder vergeben.
+    - **Beute:** Der größere Laderaum durch Forschung und Klasse zählte bei
+      der Gesamtmenge, aber nicht beim Verteilen auf die Flotten; ein Teil
+      blieb liegen. In fünf der festgehaltenen
+      Kampfszenarien steigt die Beute dadurch auf genau die Hälfte des
+      Vorrats.
+    - Eine Flotte, deren Ziel verschwunden ist, hielt den Tick ihres
+      Spielers mit einem Fehler auf; sie fliegt jetzt heim. Raketen
+      verbrauchen Abfangraketen dauerhaft. Eine Auktion oder ein Umzug mit
+      Fehler hält die anderen nicht mehr auf.
+  - *Betrieb:*
+    - **`xgp:versions:fetch` ging nie:** `config/version.php` nutzt `env()`,
+      das es ohne Framework nicht gibt (der Test nahm eine vereinfachte
+      Datei). Dazu zeigten die Caches auf den temporären Ordner, die
+      Datenbank-Konfiguration des Web-Installers fehlte, und im Browser
+      wurde php-fpm statt der Kommandozeile gestartet.
+    - **Aufräumen konnte die echte `.env` löschen**, wenn sie im ältesten
+      Checkout lag. Solche Ordner und solche mit Backups bleiben jetzt.
+    - Dieselbe Versionsnummer mit neuem Code: Das Verzeichnis behielt für
+      immer den ersten Stand. Jetzt wird es erneuert (`VersionFiles`).
+    - Ein **erstes Zusatz-Universum** (auch für den Lasttest) sperrte alle
+      Spieler des installierten Spiels aus. Jetzt verweigert, mit Verweis
+      auf `xgp:instance:adopt`.
+    - `xgp:instance:archive --file=/tmp/…` im Container: Das nächste Update
+      nahm die einzige Kopie mit. Jetzt verweigert.
+    - **Backups:** Ein abgebrochener Lauf blockierte alle weiteren;
+      `sftp:` ging im Image nicht (kein ssh); S3- und B2-Schlüssel fehlten
+      mit zwischengespeicherter Konfiguration.
+    - **Monatsuniversum:** nur ein Versuch am Ersten; jetzt bis zum 7., ein
+      Universum je Monat auch mit `:number`. Eine gescheiterte Anlage räumt
+      ihre Datenbank weg.
+    - `deploy.sh` trug das neue Release schon vor Installation und
+      Migrationen ein: Nach einem Abbruch startete ein Neustart des Servers
+      das unfertige. Und einen gestoppten App-Container des alten Release
+      startete es wieder und zählte ihn als neuen: Ein Teil der Spieler
+      bekam weiter den alten Code.
+  - *Geprüft:* volle Suite mit MariaDB unter 8.4 und 8.5, Browser-Durchlauf
+    mit 124 Seiten je Sprache (en, de) ohne Fehler, beide
+    Abhängigkeits-Audits leer; im echten Docker-Stack Update, Backup über
+    sftp, Archiv und Rückholung; ohne Docker Holen, Umschalten und
+    Aufräumen mit dem echten Code.
+  - *Nicht im Einzelnen geprüft:* Chat, Suche, Notizen, Imperium, die
+    Installer-Seiten und die Planeten-, Mond- und Allianz-Editoren im Admin
+    (nur vom Browser-Durchlauf und den vorhandenen Tests abgedeckt).
 
 ## Smoke-Test gegen eine echte Datenbank
 

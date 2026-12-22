@@ -4,11 +4,11 @@
             "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Cruiser</th>\n                                                    <th>Large Cargo</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>50</th>\n                                                    <th>20</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
             "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                                    <th>Light Fighter</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>10</th>\n                                                    <th>2</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
         },
-        "report": "64347b4010aff6bb434ba672d4daf889",
+        "report": "ac1653929356616d2d5954002530b069",
         "steal": {
-            "metal": 47619.28571428572,
-            "crystal": 23809.52380952381,
-            "deuterium": 9523.809523809523
+            "metal": 50000.25,
+            "crystal": 25000.0,
+            "deuterium": 10000.0
         },
         "calls": [
             [
@@ -17,9 +17,9 @@
                     "ships": "a:2:{i:206;i:50;i:203;i:20;}",
                     "amount": 70,
                     "stolen": {
-                        "metal": 47619.28571428572,
-                        "crystal": 23809.52380952381,
-                        "deuterium": 9523.809523809523
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
                     },
                     "fleet_id": 10
                 }
@@ -29,9 +29,9 @@
                 {
                     "ships": "`defense_rocket_launcher` = 7, `ship_light_fighter` = 0, ",
                     "stolen": {
-                        "metal": 47619.28571428572,
-                        "crystal": 23809.52380952381,
-                        "deuterium": 9523.809523809523
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
                     },
                     "planet_id": 99
                 }
@@ -122,11 +122,11 @@
             "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Cruiser</th>\n                                                    <th>Small Cargo</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>30</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table><table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>5</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player4 [1:2:4]<br>\n            Weapons: 0% Shields: 10% Armour: 20%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Large Cargo</th>\n                                                    <th>Heavy Fighter</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>15</th>\n                                                    <th>20</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
             "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player3 [1:2:3]<br>\n            Weapons: 30% Shields: 0% Armour: 10%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Heavy Fighter</th>\n                                                    <th>Light Fighter</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>5</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:2:2]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Small Cargo</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>3</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table><table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:2:2]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                                    <th>Cruiser</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>20</th>\n                                                    <th>4</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
         },
-        "report": "74f91c3e40bf98b1909d9e0cc3283be5",
+        "report": "ce7eb6f3eabed07555da5f8e512ea766",
         "steal": {
-            "metal": 47619.28571428572,
-            "crystal": 23809.52380952381,
-            "deuterium": 9523.809523809523
+            "metal": 50000.25,
+            "crystal": 25000.0,
+            "deuterium": 10000.0
         },
         "calls": [
             [
@@ -135,9 +135,9 @@
                     "ships": "a:2:{i:206;i:30;i:202;i:9;}",
                     "amount": 39,
                     "stolen": {
-                        "metal": 7669.772909163666,
-                        "crystal": 3834.8672802454316,
-                        "deuterium": 1533.9469120981726
+                        "metal": 8053.2615546218485,
+                        "crystal": 4026.610644257703,
+                        "deuterium": 1610.6442577030812
                     },
                     "fleet_id": 11
                 }
@@ -148,9 +148,9 @@
                     "ships": "a:1:{i:207;i:5;}",
                     "amount": 5,
                     "stolen": {
-                        "metal": 833.670968387355,
-                        "crystal": 416.83340002667734,
-                        "deuterium": 166.73336001067094
+                        "metal": 875.3545168067227,
+                        "crystal": 437.6750700280112,
+                        "deuterium": 175.07002801120447
                     },
                     "fleet_id": 12
                 }
@@ -161,9 +161,9 @@
                     "ships": "a:2:{i:203;i:14;i:205;i:19;}",
                     "amount": 33,
                     "stolen": {
-                        "metal": 39115.8418367347,
-                        "crystal": 19557.8231292517,
-                        "deuterium": 7823.1292517006805
+                        "metal": 41071.63392857143,
+                        "crystal": 20535.714285714286,
+                        "deuterium": 8214.285714285714
                     },
                     "fleet_id": 13
                 }
@@ -173,9 +173,9 @@
                 {
                     "ships": "`defense_rocket_launcher` = 14, `ship_cruiser` = 0, ",
                     "stolen": {
-                        "metal": 47619.28571428572,
-                        "crystal": 23809.52380952381,
-                        "deuterium": 9523.809523809523
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
                     },
                     "planet_id": 99
                 }
@@ -246,11 +246,11 @@
             "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Small Cargo</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>3</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
             "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
         },
-        "report": "4eede6e975877feb46af85d3e4dc48c2",
+        "report": "c44badd9fc33eb7aa95c0449b12bed92",
         "steal": {
-            "metal": 5000,
-            "crystal": 5000,
-            "deuterium": 5000
+            "metal": 5250,
+            "crystal": 5250,
+            "deuterium": 5250
         },
         "calls": [
             [
@@ -259,9 +259,9 @@
                     "ships": "a:1:{i:202;i:3;}",
                     "amount": 3,
                     "stolen": {
-                        "metal": 5000,
-                        "crystal": 5000,
-                        "deuterium": 5000
+                        "metal": 5250,
+                        "crystal": 5250,
+                        "deuterium": 5250
                     },
                     "fleet_id": 10
                 }
@@ -271,9 +271,9 @@
                 {
                     "ships": "",
                     "stolen": {
-                        "metal": 5000,
-                        "crystal": 5000,
-                        "deuterium": 5000
+                        "metal": 5250,
+                        "crystal": 5250,
+                        "deuterium": 5250
                     },
                     "planet_id": 99
                 }
@@ -292,11 +292,11 @@
             "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Deathstar</th>\n                                                    <th>Cruiser</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>3</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
             "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
         },
-        "report": "a0c5d31e42c3f83b92adfe0f5f2f3595",
+        "report": "b5bb84421d3bd65bd3f2dea50eed089e",
         "steal": {
-            "metal": 126.64703647416414,
-            "crystal": 63.32320162107396,
-            "deuterium": 25.329280648429584
+            "metal": 132.97938829787233,
+            "crystal": 66.48936170212765,
+            "deuterium": 26.595744680851062
         },
         "calls": [
             [
@@ -312,9 +312,9 @@
                     "ships": "a:1:{i:206;i:10;}",
                     "amount": 10,
                     "stolen": {
-                        "metal": 126.64703647416414,
-                        "crystal": 63.32320162107396,
-                        "deuterium": 25.329280648429584
+                        "metal": 132.97938829787233,
+                        "crystal": 66.48936170212765,
+                        "deuterium": 26.595744680851062
                     },
                     "fleet_id": 10
                 }
@@ -324,9 +324,9 @@
                 {
                     "ships": "`defense_rocket_launcher` = 7, ",
                     "stolen": {
-                        "metal": 126.64703647416414,
-                        "crystal": 63.32320162107396,
-                        "deuterium": 25.329280648429584
+                        "metal": 132.97938829787233,
+                        "crystal": 66.48936170212765,
+                        "deuterium": 26.595744680851062
                     },
                     "planet_id": 99
                 }
@@ -369,11 +369,11 @@
             "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Deathstar</th>\n                                                    <th>Cruiser</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>1</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
             "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>5</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
         },
-        "report": "bb497294bf80ddecf8ee62f896c330c2",
+        "report": "613f1cfbcaa82ea08b64d1b6bacc9f05",
         "steal": {
-            "metal": 47619.28571428572,
-            "crystal": 23809.52380952381,
-            "deuterium": 9523.809523809523
+            "metal": 50000.25,
+            "crystal": 25000.0,
+            "deuterium": 10000.0
         },
         "calls": [
             [
@@ -382,9 +382,9 @@
                     "ships": "a:2:{i:214;i:1;i:206;i:10;}",
                     "amount": 11,
                     "stolen": {
-                        "metal": 47619.28571428572,
-                        "crystal": 23809.52380952381,
-                        "deuterium": 9523.809523809523
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
                     },
                     "fleet_id": 10
                 }
@@ -394,9 +394,9 @@
                 {
                     "ships": "`defense_rocket_launcher` = 3, ",
                     "stolen": {
-                        "metal": 47619.28571428572,
-                        "crystal": 23809.52380952381,
-                        "deuterium": 9523.809523809523
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
                     },
                     "planet_id": 99
                 }

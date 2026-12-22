@@ -48,6 +48,7 @@ return [
     'pr_error_email_invalid_characters' => '电子邮箱 %s 包含无效字符或长度无效！',
     'pr_error_nick_in_use' => '该昵称已在游戏中被使用！',
     'pr_error_email_in_use' => '该电子邮箱已在游戏中被使用！',
+    'pr_email_link_sent' => '我们已向 :email 发送链接。打开链接后地址才会更改，在此之前仍使用旧地址。',
     'pr_delete_mode_active' => '此账号将于 %s 被删除',
     'pr_fleet_escape' => '舰队面对压倒性的进攻方时撤离（5:1，有海军上将时 3:1）',
     'pr_two_factor' => '两步验证',

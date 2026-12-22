@@ -12,6 +12,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Throwable;
 
 /**
  * Credits dark matter paid in WAX. The player transfers the quoted amount
@@ -25,6 +27,8 @@ use Illuminate\Support\Facades\Log;
  * - not_pending: the order was paid already, or closed;
  * - unknown: no such universe or order (wrong memo);
  * - no_player: the player who ordered is gone;
+ * - archived: the universe is in the archive, its orders with it;
+ * - failed: crediting broke off with an error (the operators see it);
  * - linked: a memo xgp-link:<code> links the sender to a player (WaxLinks);
  * - paid_out: a transfer from the shop's account with the memo
  *   xgp-prize:<id> pays a season prize in the game's token (SeasonPayouts).
@@ -34,6 +38,7 @@ use Illuminate\Support\Facades\Log;
  *
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 class WaxPayments
 {
@@ -46,6 +51,11 @@ class WaxPayments
     public const LINKED = 'linked';
     public const PAID_OUT = 'paid_out';
     public const UNCONFIRMED = 'unconfirmed';
+    public const ARCHIVED = 'archived';
+    public const FAILED = 'failed';
+
+    /** money came in, or seems to have, and nobody got anything */
+    private const REPORTED = [self::NO_PLAYER, self::UNCONFIRMED, self::ARCHIVED];
 
     /** not a result: the transfer is looked at again next time */
     private const WAIT = 'wait';
@@ -53,8 +63,11 @@ class WaxPayments
     /** a transfer the second server still does not know after this long is not believed */
     private const CONFIRM_WAIT = 1800;
 
-    /** pages of transfers read per check */
+    /** pages with new transfers settled per check */
     private const MAX_PAGES = 10;
+
+    /** pages read per check in all, those of known transfers included */
+    private const MAX_READS = 100;
 
     /** the last transfer's time is read again with this overlap (seconds) */
     private const OVERLAP = 120;
@@ -99,34 +112,54 @@ class WaxPayments
         $after = $this->resumeAt($now);
         $tokens = array_filter([TokenSpec::wax(), TokenSpec::game()]);
         $results = [];
+        $fresh = 0;
 
-        for ($page = 0; $page < self::MAX_PAGES; $page++) {
+        // pages without a new transfer do not count against MAX_PAGES: a
+        // thousand tiny transfers within two minutes filled every check with
+        // the same known ones, and no later payment was ever read
+        for ($page = 0; $page < self::MAX_READS && $fresh < self::MAX_PAGES; $page++) {
             $read = $this->chain->transfers($account, $after, $page * WaxChain::PAGE_SIZE, $tokens);
+            $before = array_sum($results);
 
-            foreach ($read['transfers'] as $transfer) {
-                // later blocks can still be undone: next time
-                if ($transfer->blockNum > $lastIrreversible) {
-                    return $results;
-                }
+            // later blocks can still be undone, the rest waits for the next check
+            $settled = array_filter($read['transfers'], static fn (WaxTransfer $transfer): bool => $transfer->blockNum <= $lastIrreversible);
 
-                $result = $this->known($transfer) ? null : $this->process($transfer, $account, $tokens, $now);
-
-                // the second server has not seen it yet: next time
-                if ($result === self::WAIT) {
-                    return $results;
-                }
-
-                if ($result !== null) {
-                    $results[$result] = ($results[$result] ?? 0) + 1;
-                }
+            if (!$this->settlePage($settled, $account, $tokens, $now, $results) || count($settled) < count($read['transfers']) || $read['actions'] < WaxChain::PAGE_SIZE) {
+                return $results;
             }
 
-            if ($read['actions'] < WaxChain::PAGE_SIZE) {
-                break;
-            }
+            $fresh += array_sum($results) > $before ? 1 : 0;
+        }
+
+        if ($fresh === 0) {
+            report(new RuntimeException('WAX: ' . self::MAX_READS . ' pages of transfers without a new one; later payments may be waiting behind them.'));
         }
 
         return $results;
+    }
+
+    /**
+     * @param array<WaxTransfer>   $transfers
+     * @param list<TokenSpec>      $tokens
+     * @param array<string, int>   $results   counted up
+     *
+     * @return bool false: the second server has not seen one of them yet, next time
+     */
+    private function settlePage(array $transfers, string $account, array $tokens, int $now, array &$results): bool
+    {
+        foreach ($transfers as $transfer) {
+            $result = $this->known($transfer) ? null : $this->process($transfer, $account, $tokens, $now);
+
+            if ($result === self::WAIT) {
+                return false;
+            }
+
+            if ($result !== null) {
+                $results[$result] = ($results[$result] ?? 0) + 1;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -161,7 +194,11 @@ class WaxPayments
             if ($this->registry->enabled()) {
                 $instance = $slug === '' ? null : $this->registry->find($slug);
                 $universe = $instance?->slug;
-                $result = $instance === null ? self::UNKNOWN : $this->context->runIn($instance, $work);
+                $result = match (true) {
+                    $instance === null => self::UNKNOWN,
+                    !$instance->hasDatabase() => self::ARCHIVED,
+                    default => $this->context->runIn($instance, $work),
+                };
             } elseif ($slug === '') {
                 $result = $work();
             }
@@ -170,6 +207,30 @@ class WaxPayments
         $this->record($transfer, $universe, $orderId, $result, $now);
 
         return $result;
+    }
+
+    /**
+     * One transfer that cannot be settled must not hold up all the others:
+     * it is tried twice (a lost connection, a deadlock), then kept as failed
+     * and reported. Crediting is one transaction: nothing is half done.
+     */
+    private function settleSafely(WaxTransfer $transfer, int $now): string
+    {
+        foreach ([true, false] as $again) {
+            try {
+                return $this->settle($transfer, $now);
+            } catch (WaxException $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                if (!$again) {
+                    report($e);
+                }
+            }
+        }
+
+        $this->record($transfer, null, null, self::FAILED, $now);
+
+        return self::FAILED;
     }
 
     /**
@@ -193,7 +254,7 @@ class WaxPayments
         return match (true) {
             $confirmed === null && $transfer->blockTime > $now - self::CONFIRM_WAIT => self::WAIT,
             $confirmed !== true => $this->unconfirmed($transfer, $now),
-            $transfer->to === $account => $this->settle($transfer, $now),
+            $transfer->to === $account => $this->settleSafely($transfer, $now),
             default => $this->settlePayout($transfer, $now),
         };
     }
@@ -246,6 +307,10 @@ class WaxPayments
             'checked_at' => $now,
             'symbol' => $transfer->symbol,
         ]);
+
+        if (in_array($result, self::REPORTED, true)) {
+            report(new RuntimeException('WAX transfer ' . $transfer->trxId . ' from ' . $transfer->from . ' (memo "' . mb_substr($transfer->memo, 0, 64) . '") credited nobody: ' . $result . '. Look into it by hand.'));
+        }
     }
 
     private function settleOrder(WaxTransfer $transfer, int $orderId, string $memo, int $now): string

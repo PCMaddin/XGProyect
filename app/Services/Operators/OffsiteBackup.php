@@ -67,6 +67,9 @@ class OffsiteBackup
         }
 
         $databases = $this->databases();
+        // one the server or a deployment ended: it never said how it went
+        $this->runs()->where('status', self::RUNNING)->where('started_at', '<', $now - 12 * 3600)
+            ->update(['status' => self::FAILED, 'finished_at' => $now, 'message' => 'Broke off: the process was ended.']);
         $run = $this->runs()->insertGetId(['started_at' => $now, 'status' => self::RUNNING, 'databases' => implode(',', $databases), 'message' => '']);
 
         try {

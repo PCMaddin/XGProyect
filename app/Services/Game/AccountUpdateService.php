@@ -6,6 +6,7 @@ namespace App\Services\Game;
 
 use App\Models\Preferences;
 use App\Models\User;
+use App\Services\Account\EmailChange;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,9 +18,20 @@ use Illuminate\Support\Facades\Hash;
  */
 class AccountUpdateService
 {
+    private string $notice = '';
+
     public function __construct(
         private PreferencesService $preferencesService,
+        private EmailChange $emailChange,
     ) {
+    }
+
+    /**
+     * What the player must know besides "saved", after save().
+     */
+    public function notice(): string
+    {
+        return $this->notice;
     }
 
     /**
@@ -48,6 +60,17 @@ class AccountUpdateService
             }
         }
 
+        $newEmail = $userUpdates->get('email');
+        $emailBefore = $user->email;
+
+        // a confirmed address goes on until the new one is confirmed too
+        if (is_string($newEmail) && $newEmail !== $emailBefore && $this->emailChange->needsConfirmation($user)) {
+            $userUpdates->forget('email');
+            $this->notice = $this->emailChange->request($user, $newEmail, time())
+                ? strtr($this->translation('game/preferences.pr_email_link_sent'), [':email' => $newEmail])
+                : $this->translation('account/verify.vf_resend_failed');
+        }
+
         DB::transaction(function () use ($user, $preferences, $userUpdates, $preferenceChanges): void {
             if ($userUpdates->isNotEmpty()) {
                 $userUpdates->each(fn (mixed $value, string $key) => $user->setAttribute($key, $value));
@@ -59,6 +82,10 @@ class AccountUpdateService
                 $preferences->save();
             }
         });
+
+        if ($userUpdates->has('email') && $user->email !== $emailBefore) {
+            $this->emailChange->changedAtOnce($user, $emailBefore);
+        }
 
         return '';
     }

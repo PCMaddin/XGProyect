@@ -28,6 +28,7 @@ use App\Libraries\BattleEngine\Models\PlayerGroup;
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
+ * @SuppressWarnings("PHPMD.TooManyMethods")
  */
 abstract class CombatMission extends Missions
 {
@@ -516,17 +517,25 @@ abstract class CombatMission extends Missions
         foreach ($players->getIterator() as $playerId => $player) {
             foreach ($player->getIterator() as $fleet) {
                 foreach ($fleet->getIterator() as $shipId => $shipType) {
-                    $capacity += $shipType->getCount() * app(FleetsService::class)->getMaxStorage(
-                        self::int($this->pricelist[$shipId]['capacity']),
-                        $this->hyperspaceTechnology[$playerId] ?? 0,
-                        (int) $shipId,
-                        $this->playerClasses[$playerId] ?? new ClassBonuses()
-                    );
+                    $capacity += $shipType->getCount() * $this->storageOf((int) $shipId, (int) $playerId);
                 }
             }
         }
 
         return $capacity;
+    }
+
+    /**
+     * The cargo one ship of the player holds, with technology and class.
+     */
+    private function storageOf(int $shipId, int $playerId): int
+    {
+        return app(FleetsService::class)->getMaxStorage(
+            self::int($this->pricelist[$shipId]['capacity']),
+            $this->hyperspaceTechnology[$playerId] ?? 0,
+            $shipId,
+            $this->playerClasses[$playerId] ?? new ClassBonuses()
+        );
     }
 
     /**
@@ -629,7 +638,9 @@ abstract class CombatMission extends Missions
         $fleetCapacity = 0;
 
         foreach ($ships as $shipId => $amount) {
-            $fleetCapacity += $amount * self::num($this->pricelist[$shipId]['capacity']);
+            // bugfix: the bare capacity against a total with technology: with
+            // hyperspace technology a fleet left part of the loot behind
+            $fleetCapacity += $amount * $this->storageOf((int) $shipId, $attackerId);
         }
 
         $share = $this->defenderInactive ? ($this->playerClasses[$attackerId] ?? new ClassBonuses())->player->inactiveLootShare() : $this->honourLootShare;

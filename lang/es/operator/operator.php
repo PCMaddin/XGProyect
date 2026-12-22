@@ -217,6 +217,7 @@ return [
     'op_prune_help' => 'Borra las carpetas por debajo de la versión más antigua en la que aún juega un universo.',
     'op_pruned' => 'Borradas: :versions',
     'op_pruned_none' => 'Nada que borrar.',
+    'op_prune_kept' => ':version se queda: su carpeta contiene :what. Muévalo antes a otro sitio y vuelva a borrar.',
     'op_upgrade' => 'Subir universo',
     'op_upgrade_to' => 'a la versión',
     'op_upgrade_help' => 'Solo hacia delante: primero las migraciones con el código nuevo, luego el universo juega en él. Elige un momento tranquilo.',

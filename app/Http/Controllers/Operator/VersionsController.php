@@ -123,7 +123,13 @@ class VersionsController extends BaseController
             $this->record($request, OperatorLog::VERSIONS_PRUNED, implode(', ', $deleted));
         }
 
-        return redirect()->route('operator.versions')->with('status', $deleted === [] ? __('operator/operator.op_pruned_none') : __('operator/operator.op_pruned', ['versions' => implode(', ', $deleted)]));
+        $answer = [$deleted === [] ? __('operator/operator.op_pruned_none') : __('operator/operator.op_pruned', ['versions' => implode(', ', $deleted)])];
+
+        foreach ($this->versions->heldBack() as $version => $what) {
+            $answer[] = __('operator/operator.op_prune_kept', ['version' => $version, 'what' => $what]);
+        }
+
+        return redirect()->route('operator.versions')->with('status', implode(' ', $answer));
     }
 
     /**

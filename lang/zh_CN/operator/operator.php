@@ -217,6 +217,7 @@ return [
     'op_prune_help' => '删除比仍有宇宙在运行的最旧版本更低的文件夹。',
     'op_pruned' => '已删除：:versions',
     'op_pruned_none' => '没有可删除的内容。',
+    'op_prune_kept' => ':version 保留：其文件夹中有 :what。请先移到别处，再重新删除。',
     'op_upgrade' => '迁移宇宙',
     'op_upgrade_to' => '到版本',
     'op_upgrade_help' => '只能向前：先用新代码执行迁移，然后宇宙在其上运行。请选择安静的时段。',

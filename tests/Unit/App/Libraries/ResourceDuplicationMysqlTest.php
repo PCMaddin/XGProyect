@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Libraries;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use App\Core\Enumerators\ShipsEnumerator as Ships;
 use App\Exceptions\NoLongerOnPlanet;
 use App\Libraries\MissionControlLib;
@@ -72,6 +73,80 @@ class ResourceDuplicationMysqlTest extends MysqlTestCase
         $this->assertSame(10, $this->ships('ship_small_cargo_ship'));
         $this->assertSame(6000, $this->resource('planet_metal'));
         $this->assertSame(0, DB::table('fleets')->where('fleet_id', $fleet)->count());
+    }
+
+    /**
+     * Regression: the mission of a fleet to a planet that moved away (or
+     * whose player is gone) failed on every run; the fleet never came back.
+     */
+    #[DataProvider('missionsWithATarget')]
+    public function testAFleetWhoseTargetIsGoneFliesHome(int $mission): void
+    {
+        $arrival = time() - 5;
+        $fleet = $this->fleet([
+            'fleet_mission' => $mission, 'fleet_end_system' => 499, 'fleet_end_planet' => 1, 'fleet_group' => '0',
+            'fleet_start_time' => $arrival, 'fleet_end_time' => $arrival + ($mission === 5 ? 4200 : 600), 'fleet_end_stay' => $mission === 5 ? $arrival + 3600 : 0,
+        ]);
+
+        $this->process($this->due('getArrivingFleets'));
+
+        $row = DB::table('fleets')->where('fleet_id', $fleet)->first(['fleet_mess', 'fleet_end_time', 'fleet_end_stay']);
+
+        if ($mission === 10) {
+            $this->assertNull($row);
+
+            return;
+        }
+
+        $this->assertNotNull($row);
+        $this->assertSame([1, $arrival + 600, 0], [self::int($row->fleet_mess), self::int($row->fleet_end_time), self::int($row->fleet_end_stay)]);
+    }
+
+    /**
+     * @return array<string, array{0: int}>
+     */
+    public static function missionsWithATarget(): array
+    {
+        return ['attack' => [1], 'transport' => [3], 'deployment' => [4], 'holding' => [5], 'espionage' => [6], 'moon destruction' => [9], 'missiles' => [10]];
+    }
+
+    /**
+     * Regression: a colony ship that arrived and was due back before anybody
+     * looked founded the colony and then landed as it had left: with the
+     * colony ship, the others and the cargo a second time.
+     */
+    public function testALateColonizationLandsNothingTwice(): void
+    {
+        DB::table('research')->where('research_user_id', $this->player->id)->update(['research_astrophysics' => 20]);
+        $fleet = $this->fleet([
+            'fleet_mission' => 7, 'fleet_array' => FleetShips::encode([Ships::SHIP_COLONY_SHIP => 1, Ships::SHIP_SMALL_CARGO_SHIP => 5]), 'fleet_amount' => 6,
+            'fleet_end_system' => $this->home['system'] % 400 + 7, 'fleet_end_planet' => 8, 'fleet_resource_metal' => 700,
+            'fleet_start_time' => time() - 900, 'fleet_end_time' => time() - 300,
+        ]);
+
+        $this->process($this->due('getArrivingFleets'));
+        $this->process($this->due('getReturningFleets'));
+
+        $this->assertSame(0, DB::table('fleets')->where('fleet_id', $fleet)->count());
+        $this->assertSame([0, 5], [$this->ships('ship_colony_ship'), $this->ships('ship_small_cargo_ship')]);
+        $this->assertSame(1000, $this->resource('planet_metal'));
+        $this->assertSame(2, DB::table('planets')->where('planet_user_id', $this->player->id)->count());
+    }
+
+    /**
+     * Regression: without any other defense the interceptors used up stayed.
+     */
+    public function testInterceptorsAreUsedUpOnABarePlanet(): void
+    {
+        DB::table('defenses')->where('defense_planet_id', $this->home['planet_id'])->update(['defense_anti-ballistic_missile' => 3]);
+        $this->fleet([
+            'fleet_mission' => 10, 'fleet_array' => FleetShips::encode([503 => 10]), 'fleet_amount' => 10, 'fleet_target_obj' => 0,
+            'fleet_start_time' => time() - 1, 'fleet_end_time' => time() - 1,
+        ]);
+
+        $this->process($this->due('getArrivingFleets'));
+
+        $this->assertSame(0, self::int(DB::table('defenses')->where('defense_planet_id', $this->home['planet_id'])->value('defense_anti-ballistic_missile')));
     }
 
     public function testADebrisFieldIsLoadedOnce(): void

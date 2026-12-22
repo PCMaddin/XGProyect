@@ -46,6 +46,8 @@ Route::prefix('account')->group(function () {
     Route::post('/reset', [RecoverController::class, 'reset'])->middleware('throttle:recover')->name('account.reset.update');
     Route::get('/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
         ->whereNumber('id')->middleware(['signed:relative', 'throttle:20,1'])->name('account.verify');
+    Route::get('/email/{token}', [VerifyEmailController::class, 'change'])
+        ->middleware(['signed:relative', 'throttle:20,1'])->name('account.email');
     Route::get('/two-factor', [TwoFactorChallengeController::class, 'show'])->name('account.two-factor');
     Route::post('/two-factor', [TwoFactorChallengeController::class, 'verify'])->name('account.two-factor.verify');
 
@@ -72,7 +74,7 @@ Route::prefix('admin')->group(function () {
     Route::post('/login', Admin\LoginController::class)->middleware('throttle:login')->name('admin.login');
     Route::get('/logout', Admin\LogoutController::class)->name('admin.logout');
 
-    Route::middleware(['admin.auth', 'admin.two_factor', 'admin.authorize'])
+    Route::middleware(['admin.auth', 'admin.authorize', 'admin.two_factor'])
         ->group(function () {
             Route::get('/announcement', [Admin\AnnouncementController::class, 'index'])->name('admin.announcement');
             Route::post('/announcement', [Admin\AnnouncementController::class, 'send'])->name('admin.announcement.send');

@@ -32,7 +32,7 @@ class DumpShell
      */
     public function run(string $script, array $env = []): string
     {
-        $process = new Process(['bash', '-o', 'pipefail', '-c', $script], base_path(), $env + [
+        $process = new Process(['bash', '-o', 'pipefail', '-c', $script], base_path(), $env + self::credentials() + [
             'RESTIC' => self::setting('restic'),
             'DUMP' => self::setting('dump'),
             'CLIENT' => self::setting('client'),
@@ -64,6 +64,9 @@ class DumpShell
     {
         try {
             $this->run('"$RESTIC" cat config >/dev/null');
+            // a backup killed by a restart leaves its lock: every later one
+            // would fail. Only locks nobody holds any more go.
+            $this->run('"$RESTIC" unlock --quiet');
         } catch (RuntimeException $e) {
             if (preg_match('/repository does not exist|Is there a repository/i', $e->getMessage()) !== 1) {
                 throw $e;
@@ -71,6 +74,19 @@ class DumpShell
 
             $this->run('"$RESTIC" init');
         }
+    }
+
+    /**
+     * Who we are at the storage (S3, B2). From the configuration: with it
+     * cached, the .env no longer reaches the environment.
+     *
+     * @return array<string, string>
+     */
+    private static function credentials(): array
+    {
+        $configured = config('offsite.credentials');
+
+        return array_filter(is_array($configured) ? $configured : [], static fn (mixed $value, mixed $name): bool => is_string($name) && is_string($value) && $value !== '', ARRAY_FILTER_USE_BOTH);
     }
 
     private static function setting(string $key): string

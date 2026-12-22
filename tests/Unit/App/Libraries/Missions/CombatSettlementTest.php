@@ -32,7 +32,9 @@ use App\Libraries\Missions\Destroy;
  * forces stay a fleet of their own; stationed fleets are updated instead of
  * being written to the planet) and "destroy wins" / "destroy wins 3" (only
  * the death stars are lost when the destruction fails, and they count as
- * lost units).
+ * lost units). In the five with loot the attackers have hyperspace
+ * technology: they now carry home all of it, not the part that would fit
+ * without the technology.
  */
 class CombatSettlementTest extends TestCase
 {

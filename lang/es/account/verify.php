@@ -16,4 +16,11 @@ return [
     'vf_resend' => 'Enviar el enlace de nuevo',
     'vf_resent' => 'El enlace está en camino. Revisa también la carpeta de spam.',
     'vf_resend_failed' => 'No se pudo enviar el correo. Inténtalo más tarde.',
+    // a new address of a player who confirmed the one before
+    'vf_new_subject' => ':game – confirma tu nueva dirección de correo',
+    'vf_new_text' => 'Hola :name, has indicado esta dirección en :game. Confírmala con un clic; hasta entonces sigue la anterior.',
+    'vf_new_deadline' => 'El enlace vale hasta el :date.',
+    'vf_new_not_you' => '¿No fuiste tú? Ignora este correo; no cambia nada.',
+    'vf_changed_subject' => ':game – tu dirección de correo ha cambiado',
+    'vf_changed_text' => 'Hola :name, la dirección de correo de tu cuenta en :game ha cambiado. Esta ya no se usa. ¿No fuiste tú? Escribe enseguida a :contact.',
 ];

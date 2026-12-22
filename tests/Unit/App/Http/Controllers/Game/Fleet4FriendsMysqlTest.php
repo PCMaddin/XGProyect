@@ -52,6 +52,21 @@ class Fleet4FriendsMysqlTest extends MysqlTestCase
     }
 
     /**
+     * Regression: the group's target was compared with what the form said it
+     * was: a fleet to the planet next door fought at the group's target.
+     */
+    public function testAnAcsFleetFliesToTheGroupsTarget(): void
+    {
+        $group = DB::table('acs')->insertGetId([
+            'acs_name' => 'AG1', 'acs_owner' => 1, 'acs_galaxy' => 5, 'acs_system' => 200, 'acs_planet' => 3, 'acs_planet_type' => 1,
+        ]);
+        DB::table('acs_members')->insert(['acs_group_id' => $group, 'acs_user_id' => 1]);
+        session(['fleet_data' => ['target' => ['galaxy' => 1, 'system' => 2, 'planet' => 3, 'type' => 1, 'group' => $group, 'acs_target' => 'g1s2p3t1']]]);
+
+        $this->assertFalse($this->acsValid(1));
+    }
+
+    /**
      * @param array<string, mixed> $user
      * @param array<string, mixed> $target
      */

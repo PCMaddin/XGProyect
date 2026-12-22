@@ -7,6 +7,8 @@ namespace App\Services\Premium;
 use App\Models\DarkMatterOrder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 /**
  * The orders of the dark matter shop in the database of the current
@@ -173,17 +175,67 @@ class DarkMatterOrders
                 return false;
             }
 
-            DarkMatterOrder::whereKey($order->id)->update(['status' => $status, 'refunded_at' => $now]);
-
             $premium = DB::table('premium')->where('premium_user_id', $order->user_id)->lockForUpdate()->first(['premium_dark_matter']);
+            $taken = $premium === null ? 0 : min(max(0, (int) $premium->premium_dark_matter), $order->dark_matter);
 
-            if ($premium !== null) {
-                $left = max(0, (int) $premium->premium_dark_matter - $order->dark_matter);
-                DB::table('premium')->where('premium_user_id', $order->user_id)->update(['premium_dark_matter' => $left]);
+            DarkMatterOrder::whereKey($order->id)->update(['status' => $status, 'refunded_at' => $now] + (self::keepsTaken() ? ['taken_back' => $taken] : []));
+
+            if ($taken > 0) {
+                DB::table('premium')->where('premium_user_id', $order->user_id)->decrement('premium_dark_matter', $taken);
             }
 
             return true;
         });
+    }
+
+    /**
+     * The chargeback was decided for the shop, the money is back: the order
+     * is paid again and the player gets the dark matter taken at that time.
+     *
+     * @return bool whether the order was disputed until now
+     */
+    public function reinstate(string $paymentId): bool
+    {
+        if ($paymentId === '') {
+            return false;
+        }
+
+        return DB::transaction(function () use ($paymentId): bool {
+            $order = DarkMatterOrder::where('provider_payment', $paymentId)->lockForUpdate()->first();
+
+            if ($order === null || $order->status !== DarkMatterOrder::DISPUTED) {
+                return false;
+            }
+
+            $keeps = self::keepsTaken();
+            DarkMatterOrder::whereKey($order->id)->update(['status' => DarkMatterOrder::PAID, 'refunded_at' => null] + ($keeps ? ['taken_back' => null] : []));
+
+            // disputed before this was kept: how much was taken is not known
+            if (!$keeps || $order->taken_back === null) {
+                report(new RuntimeException('The chargeback of order ' . $order->id . ' was won: give player ' . $order->user_id . ' back what was taken (at most ' . $order->dark_matter . ' dark matter).'));
+
+                return true;
+            }
+
+            if ($order->taken_back > 0) {
+                DB::table('premium')->where('premium_user_id', $order->user_id)->increment('premium_dark_matter', $order->taken_back);
+            }
+
+            return true;
+        });
+    }
+
+    public function knows(string $paymentId): bool
+    {
+        return $paymentId !== '' && DarkMatterOrder::where('provider_payment', $paymentId)->exists();
+    }
+
+    /**
+     * A universe on an older version of the code has no such column.
+     */
+    private static function keepsTaken(): bool
+    {
+        return Schema::hasColumn('dark_matter_orders', 'taken_back');
     }
 
     /**

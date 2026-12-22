@@ -47,6 +47,8 @@
                 @csrf
                 <label for="confirm-code">{{ __('account/two_factor.tf_step_confirm') }}</label>
                 <input type="text" id="confirm-code" name="code" class="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="10">
+                <label for="confirm-password">{{ __('account/two_factor.tf_password') }}</label>
+                <input type="password" id="confirm-password" name="password" autocomplete="current-password" required>
                 <div><button type="submit">{{ __('account/two_factor.tf_confirm') }}</button></div>
             </form>
         </section>

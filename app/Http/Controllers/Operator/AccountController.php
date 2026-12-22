@@ -25,7 +25,7 @@ use LogicException;
  */
 class AccountController extends BaseController
 {
-    public function __construct(private TwoFactor $twoFactor, private OperatorLog $log)
+    public function __construct(private TwoFactor $twoFactor, private OperatorLog $log, private OperatorLogin $login)
     {
     }
 
@@ -54,6 +54,7 @@ class AccountController extends BaseController
         }
 
         $operator->forceFill(['password' => $data['password']])->save();
+        $this->login->remember($request, $operator);
         $this->log->record($operator, $operator->email, OperatorLog::PASSWORD, (string) $request->ip());
 
         return redirect()->route('operator.account')->with('status', __('operator/operator.op_password_changed'));

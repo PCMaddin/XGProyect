@@ -217,6 +217,7 @@ return [
     'op_prune_help' => 'Deletes the folders below the oldest version a universe still plays on.',
     'op_pruned' => 'Deleted: :versions',
     'op_pruned_none' => 'Nothing to delete.',
+    'op_prune_kept' => ':version stays: its folder holds :what. Move that elsewhere first, then delete again.',
     'op_upgrade' => 'Move universe',
     'op_upgrade_to' => 'to version',
     'op_upgrade_help' => 'Forward only: first the migrations with the new code, then the universe plays on it. Pick a quiet minute.',

@@ -17,7 +17,11 @@ use RuntimeException;
  * - checkout.session.expired and checkout.session.async_payment_failed:
  *   the order expires;
  * - charge.refunded (in full): the order is refunded and the dark matter
- *   the player still has is taken back (never below zero).
+ *   the player still has is taken back (never below zero);
+ * - charge.dispute.created, charge.dispute.funds_withdrawn: a chargeback,
+ *   the same; a mere inquiry of the bank (status warning_…) takes nothing;
+ * - charge.dispute.closed (won), charge.dispute.funds_reinstated: the
+ *   money is back, and so is the dark matter that was taken.
  *
  * The universe of the order comes with the session's metadata; its
  * database is switched to before any order is read.
@@ -51,7 +55,8 @@ class StripeWebhookHandler
             'checkout.session.expired', 'checkout.session.async_payment_failed' => $this->inUniverse($object, fn (): string => $this->expired($object)),
             'charge.refunded' => $this->refunded($object, $now),
             // a chargeback: the money is gone, the dark matter must go too
-            'charge.dispute.created' => $this->reversed(self::str($object['payment_intent'] ?? null), self::arr($object['metadata'] ?? null), $now, DarkMatterOrder::DISPUTED),
+            'charge.dispute.created', 'charge.dispute.funds_withdrawn' => $this->disputed($object, $now),
+            'charge.dispute.closed', 'charge.dispute.funds_reinstated' => $this->disputeOver($object),
             default => 'ignored',
         };
     }
@@ -82,7 +87,8 @@ class StripeWebhookHandler
                 self::tax($session),
             );
         } catch (OrderNotCreditedException $exception) {
-            Log::error('Stripe webhook: paid order ' . $orderId . ' could not be credited: ' . $exception->getMessage());
+            // money came in and nobody got anything: the operators must see it
+            report(new RuntimeException('Stripe: paid order ' . $orderId . ' (' . $sessionId . ') could not be credited, refund it by hand: ' . $exception->getMessage(), 0, $exception));
 
             return 'not credited';
         }
@@ -100,7 +106,7 @@ class StripeWebhookHandler
             return 'already credited';
         }
 
-        Log::warning('Stripe webhook: session ' . $sessionId . ' does not match a pending order ' . $orderId, ['universe' => $this->universe()]);
+        report(new RuntimeException('Stripe: the paid session ' . $sessionId . ' does not match a pending order ' . $orderId . ' of the universe "' . $this->universe() . '": look into it by hand.'));
 
         return 'not credited';
     }
@@ -139,6 +145,37 @@ class StripeWebhookHandler
     }
 
     /**
+     * @param array<mixed> $dispute
+     */
+    private function disputed(array $dispute, int $now): string
+    {
+        $payment = self::str($dispute['payment_intent'] ?? null);
+
+        // the bank only asks: no money has moved, the dark matter stays
+        if (str_starts_with(self::str($dispute['status'] ?? null), 'warning_')) {
+            Log::warning('Stripe webhook: the bank asks about a payment, answer in the dashboard', ['payment' => $payment]);
+
+            return 'inquiry';
+        }
+
+        return $this->reversed($payment, self::arr($dispute['metadata'] ?? null), $now, DarkMatterOrder::DISPUTED);
+    }
+
+    /**
+     * @param array<mixed> $dispute
+     */
+    private function disputeOver(array $dispute): string
+    {
+        if (self::str($dispute['status'] ?? null) !== 'won') {
+            return 'ignored';
+        }
+
+        $payment = self::str($dispute['payment_intent'] ?? null);
+
+        return $this->wherePaid(self::arr($dispute['metadata'] ?? null), fn (): string => $this->orders->reinstate($payment) ? 'reinstated' : 'ignored');
+    }
+
+    /**
      * Takes a payment back (refund or chargeback) in the universe that knows it.
      *
      * @param array<mixed> $metadata
@@ -147,26 +184,50 @@ class StripeWebhookHandler
      */
     private function reversed(string $paymentId, array $metadata, int $now, string $status): string
     {
-        $reverse = fn (): string => $this->orders->refund($paymentId, $now, $status) ? $status : 'ignored';
+        $result = $this->wherePaid($metadata, fn (): string => match (true) {
+            $this->orders->refund($paymentId, $now, $status) => $status,
+            // Stripe tells of a chargeback more than once
+            $this->orders->knows($paymentId) => 'already taken back',
+            default => 'ignored',
+        });
 
-        // the charge may not carry the session's metadata: then the
-        // universe is the one that knows the payment
-        if (self::str($metadata['universe'] ?? null) !== '' || !$this->registry->enabled()) {
-            return $this->inUniverse(['metadata' => $metadata], $reverse);
-        }
+        if ($result !== 'ignored') {
+            Log::warning('Stripe webhook: payment ' . $result, ['payment' => $paymentId]);
 
-        foreach ($this->registry->withDatabase() as $instance) {
-            if ($this->context->runIn($instance, $reverse) === $status) {
-                Log::warning('Stripe webhook: payment ' . $status, ['universe' => $instance->slug, 'payment' => $paymentId]);
-
-                return $status;
-            }
+            return $result;
         }
 
         // no universe knows the payment (an archived one?): a chargeback is
         // money gone, so the operators see it among the errors
         if ($status === DarkMatterOrder::DISPUTED) {
             report(new RuntimeException('Stripe chargeback for a payment no universe knows: ' . $paymentId . ' (archived? xgp:instance:unarchive).'));
+        }
+
+        return 'ignored';
+    }
+
+    /**
+     * Runs the work in the universe the payment belongs to: the one the
+     * metadata names, else (the charge may not carry the session's
+     * metadata) the first that does anything with it.
+     *
+     * @param array<mixed>       $metadata
+     * @param callable(): string $work     'ignored' when it does not know the payment
+     *
+     * @throws UnknownUniverseException
+     */
+    private function wherePaid(array $metadata, callable $work): string
+    {
+        if (self::str($metadata['universe'] ?? null) !== '' || !$this->registry->enabled()) {
+            return $this->inUniverse(['metadata' => $metadata], $work);
+        }
+
+        foreach ($this->registry->withDatabase() as $instance) {
+            $result = $this->context->runIn($instance, $work);
+
+            if ($result !== 'ignored') {
+                return $result;
+            }
         }
 
         return 'ignored';

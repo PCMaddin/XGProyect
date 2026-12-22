@@ -159,4 +159,22 @@ class MerchantServiceTest extends DatabaseTestCase
 
         return [(int) $planet->planet_metal, (int) $planet->planet_crystal, (int) $planet->planet_deuterium];
     }
+
+    /**
+     * Regression: two requests at once both read the offer and both traded.
+     */
+    public function testAnOfferAnotherRequestJustUsedTradesNothing(): void
+    {
+        $this->offer('metal', 0.9);
+        $reads = 0;
+        DB::connection()->beforeExecuting(static function (string $sql) use (&$reads): void {
+            if (str_starts_with($sql, 'select "premium_merchant_offer"') && ++$reads === 2) {
+                DB::table('premium')->where('premium_user_id', self::USER)->update(['premium_merchant_offer' => null]);
+            }
+        });
+
+        $this->assertSame(['tr_no_merchant', ''], $this->merchant()->exchange(self::USER, self::PLANET, ['crystal' => 600]));
+        $this->assertSame(2, $reads);
+        $this->assertSame([100000, 1000, 0], $this->resources());
+    }
 }

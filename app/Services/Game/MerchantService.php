@@ -59,7 +59,14 @@ class MerchantService
      */
     public function offer(int $userId): ?array
     {
-        $raw = DB::table('premium')->where('premium_user_id', $userId)->value('premium_merchant_offer');
+        return self::parse(DB::table('premium')->where('premium_user_id', $userId)->value('premium_merchant_offer'));
+    }
+
+    /**
+     * @return array{sell: string, factor: float}|null
+     */
+    private static function parse(mixed $raw): ?array
+    {
         $offer = is_string($raw) ? json_decode($raw, true) : null;
 
         if (!is_array($offer) || !in_array($offer['sell'] ?? null, self::RESOURCES, true) || !is_numeric($offer['factor'] ?? null)) {
@@ -167,6 +174,11 @@ class MerchantService
         $cost = $this->cost($offer, $amounts);
 
         return DB::transaction(function () use ($userId, $planetId, $offer, $amounts, $cost): ?array {
+            // one exchange per offer: two at once used it twice
+            if (self::parse(DB::table('premium')->where('premium_user_id', $userId)->lockForUpdate()->value('premium_merchant_offer')) !== $offer) {
+                return ['tr_no_merchant', ''];
+            }
+
             $planet = DB::table('planets AS p')
                 ->join('buildings AS b', 'b.building_planet_id', '=', 'p.planet_id')
                 ->where('p.planet_id', $planetId)

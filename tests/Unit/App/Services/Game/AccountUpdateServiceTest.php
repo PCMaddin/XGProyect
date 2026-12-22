@@ -6,6 +6,7 @@ namespace Tests\Unit\App\Services\Game;
 
 use App\Models\Preferences;
 use App\Models\User;
+use App\Services\Account\EmailChange;
 use App\Services\Game\AccountUpdateService;
 use App\Services\Game\PreferencesService;
 use Illuminate\Http\Request;
@@ -52,7 +53,7 @@ class AccountUpdateServiceTest extends TestCase
 
     private function service(): AccountUpdateService
     {
-        return new AccountUpdateService(new PreferencesService(new Preferences()));
+        return new AccountUpdateService(new PreferencesService(new Preferences()), app(EmailChange::class));
     }
 
     private function translation(string $key): string

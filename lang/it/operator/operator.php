@@ -217,6 +217,7 @@ return [
     'op_prune_help' => 'Elimina le cartelle sotto la versione più vecchia su cui gioca ancora un universo.',
     'op_pruned' => 'Eliminate: :versions',
     'op_pruned_none' => 'Niente da eliminare.',
+    'op_prune_kept' => ':version resta: la sua cartella contiene :what. Spostalo prima altrove, poi elimina di nuovo.',
     'op_upgrade' => 'Sposta universo',
     'op_upgrade_to' => 'alla versione',
     'op_upgrade_help' => 'Solo in avanti: prima le migrazioni con il nuovo codice, poi l’universo gioca su di esso. Scegli un momento tranquillo.',

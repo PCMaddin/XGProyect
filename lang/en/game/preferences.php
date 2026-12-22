@@ -48,6 +48,7 @@ return [
     'pr_error_email_invalid_characters' => 'Email %s contains invalid characters or your email has an invalid length!',
     'pr_error_nick_in_use' => 'Ingame nick already in use!',
     'pr_error_email_in_use' => 'Ingame email already in use!',
+    'pr_email_link_sent' => 'We sent a link to :email. Your address changes once you open it; until then the old one stays.',
     'pr_delete_mode_active' => 'This account will be deleted on %s',
     'pr_fleet_escape' => 'Fleet flees from overwhelming attackers (5:1, with admiral 3:1)',
     'pr_two_factor' => 'Two-factor sign-in',

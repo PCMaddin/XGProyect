@@ -48,6 +48,7 @@ return [
     'pr_error_email_invalid_characters' => 'L’e-mail %s contiene caratteri non validi o ha una lunghezza non valida!',
     'pr_error_nick_in_use' => 'Questo nickname è già in uso nel gioco!',
     'pr_error_email_in_use' => 'Questa e-mail è già in uso nel gioco!',
+    'pr_email_link_sent' => 'Abbiamo inviato un link a :email. Il tuo indirizzo cambia quando lo apri; fino ad allora resta quello vecchio.',
     'pr_delete_mode_active' => 'Questo account verrà eliminato il %s',
     'pr_fleet_escape' => 'La flotta fugge davanti ad attaccanti schiaccianti (5:1, con ammiraglio 3:1)',
     'pr_two_factor' => 'Accesso in due passaggi',

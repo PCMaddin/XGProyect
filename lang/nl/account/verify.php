@@ -16,4 +16,11 @@ return [
     'vf_resend' => 'Link opnieuw sturen',
     'vf_resent' => 'De link is onderweg. Kijk ook in je spammap.',
     'vf_resend_failed' => 'De e-mail kon niet worden verstuurd. Probeer het later opnieuw.',
+    // a new address of a player who confirmed the one before
+    'vf_new_subject' => ':game – bevestig je nieuwe e-mailadres',
+    'vf_new_text' => 'Hallo :name, je hebt dit adres in :game ingevuld. Bevestig het met één klik; tot dan blijft je oude adres gelden.',
+    'vf_new_deadline' => 'De link is geldig tot :date.',
+    'vf_new_not_you' => 'Was jij dit niet? Negeer dan deze e-mail; er verandert niets.',
+    'vf_changed_subject' => ':game – je e-mailadres is gewijzigd',
+    'vf_changed_text' => 'Hallo :name, het e-mailadres van je account in :game is gewijzigd. Dit adres wordt niet meer gebruikt. Was jij dit niet? Schrijf dan meteen naar :contact.',
 ];

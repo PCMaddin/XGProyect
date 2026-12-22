@@ -38,12 +38,15 @@ composer create-project xgproyect/xgproyect
 
 ### Quick start
 
-The easiest way to run XG Proyect locally is with Docker through Laravel Sail. See this <a href="https://laravel.com/docs/12.x/sail">Laravel Sail guide</a> if you need to install or configure it first.
+The easiest way to run XG Proyect locally is with Docker through Laravel Sail. See this <a href="https://laravel.com/docs/13.x/sail">Laravel Sail guide</a> if you need to install or configure it first.
 
-1. Start the containers:
+1. Install the dependencies (Sail is one of them), create your settings and start the containers:
 
 ```bash
+composer install
+cp .env.example .env
 ./vendor/bin/sail up -d
+./vendor/bin/sail artisan key:generate
 ```
 
 If you already configured the Sail shell alias, you can use:

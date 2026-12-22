@@ -217,6 +217,7 @@ return [
     'op_prune_help' => 'Exclui as pastas abaixo da versão mais antiga em que um universo ainda joga.',
     'op_pruned' => 'Excluídas: :versions',
     'op_pruned_none' => 'Nada a excluir.',
+    'op_prune_kept' => ':version fica: a pasta contém :what. Mova isso antes para outro lugar e exclua de novo.',
     'op_upgrade' => 'Mover universo',
     'op_upgrade_to' => 'para a versão',
     'op_upgrade_help' => 'Só para frente: primeiro as migrações com o código novo, depois o universo joga nele. Escolha um momento calmo.',

@@ -79,7 +79,10 @@ Spiel. Alles hier ist also optional.
      --option=game_speed=5000 --option=fleet_speed=5000
    ```
 
-Sobald ein Universum eingetragen ist, zeigt der Server die Lobby.
+Sobald ein Universum eingetragen ist, zeigt der Server die Lobby, und nur
+die eingetragenen Universen sind noch spielbar. Spielen im installierten
+Spiel schon Leute, verweigert `create` deshalb das erste weitere Universum,
+bis du es mit `adopt` (Schritt 2) übernommen hast.
 
 ## Befehle
 
@@ -124,8 +127,9 @@ Zeitzone übernimmt er aus dem Basisspiel, wenn `--option` sie nicht setzt.
 
 Er bricht ab, ohne etwas zu verändern, wenn der Slug schon vergeben ist, die
 Datenbank einem anderen Universum gehört oder schon ein Spiel enthält. Bricht
-er mitten in der Einrichtung ab, bleibt die halb eingerichtete Datenbank
-liegen; dann die Datenbank von Hand löschen und den Befehl wiederholen.
+er mitten in der Einrichtung ab, löscht er die Datenbank wieder, die er
+angelegt hat; der Befehl lässt sich einfach wiederholen. Eine Datenbank, die
+es vorher schon gab, fasst er dabei nicht an.
 
 ### `xgp:instance:update`
 
@@ -248,9 +252,12 @@ weil seine Datenbank mit allen Tabellen eingerichtet wird.
 
 ## Monatlicher Start
 
-`xgp:instance:monthly` öffnet am Ersten jedes Monats um 00:05 Uhr ein neues
-Universum, wenn `XGP_MONTHLY_ENABLED=true` gesetzt ist. Läuft er öfter, legt
-er nichts doppelt an.
+`xgp:instance:monthly` öffnet am Ersten jedes Monats um 00:05 Uhr (UTC) ein
+neues Universum, wenn `XGP_MONTHLY_ENABLED=true` gesetzt ist. War der Server
+da gerade aus oder schlug der Versuch fehl, holt der Scheduler ihn bis zum
+7. des Monats nach. Je Monat entsteht ein Universum, auch mit `:number` im
+Slug. Schaltest du den Monatsstart nach dem 7. ein, beginnt er im nächsten
+Monat.
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
@@ -349,7 +356,10 @@ ein geänderter Preis sollte eine neue Paket-ID bekommen.
    `checkout.session.completed`, `checkout.session.expired`,
    `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`, `charge.refunded`,
-   `charge.dispute.created`.
+   `charge.dispute.created`, `charge.dispute.funds_withdrawn`,
+   `charge.dispute.closed`, `charge.dispute.funds_reinstated`.
+   Bei einem Endpunkt aus der Zeit vor Dezember 2026 die letzten drei
+   nachtragen.
    Sein Signatur-Schlüssel (`whsec_…`) kommt als `STRIPE_WEBHOOK_SECRET` in
    die `.env`. Ein Endpunkt dient allen Universen.
 3. Optional `STRIPE_CURRENCY` (Standard `eur`).
@@ -378,8 +388,15 @@ bestellen“ (§ 312j BGB).
 Gutgeschrieben wird automatisch per Webhook. Eine volle Erstattung zieht die
 Dunkle Materie wieder ab, soweit der Spieler sie noch hat; Teilerstattungen
 regelst du von Hand. Eine Rückbuchung der Bank (Chargeback) zieht die Dunkle
-Materie ebenso ab; die Bestellung steht dann auf „Rückbuchung“. Gewinnst
-du den Streitfall, schreibst du sie von Hand wieder gut.
+Materie ebenso ab; die Bestellung steht dann auf „Rückbuchung“. Fragt die
+Bank erst nur nach (Stripe: „Inquiry“, Status `warning_…`), passiert nichts,
+denn es ist noch kein Geld weg; antworte im Dashboard. Gewinnst du den
+Streitfall, ist die Bestellung wieder bezahlt, und der Spieler bekommt genau
+das zurück, was ihm abgezogen wurde. Bei einer Rückbuchung von vor diesem
+Stand, oder in einem Universum auf einer älteren Version, ist diese Menge
+nicht bekannt: Dann steht der Fall unter /operator → *Fehler*, und du
+schreibst sie von Hand gut. Dort steht auch eine Zahlung, die keiner offenen
+Bestellung zugeordnet werden konnte.
 
 ### WAX
 
@@ -482,13 +499,21 @@ Zahlungstag; Bestellung und Admin-Liste zeigen Euro-Preis und WAX-Betrag.
 Mit dem Docker-Stack: `deploy/deploy.sh` (siehe [deployment.md](deployment.md)).
 Sonst holt `xgp:versions:fetch` die neue Version per Git in einen neuen
 Ordner und `xgp:versions:use` schaltet um (Abschnitt „Versionen je
-Universum“). Ein einzelner Checkout ohne Versionen braucht wie bisher:
+Universum“). Ein einzelner Checkout mit Universen braucht:
 
 ```bash
+php artisan xgp:versions:sync           # VORHER: der alte Code in sein Verzeichnis
+git pull
 composer install --no-dev
 php artisan config:cache
-php artisan xgp:instance:migrate
+php artisan xgp:versions:migrate-base   # die Basisdatenbank
+php artisan xgp:versions:sync           # der neue Code und die Karte des Routers
+php artisan xgp:instance:migrate        # die Universen auf der laufenden Version
 ```
+
+Ohne den ersten Schritt fehlt der alte Code, sobald das Release eine neue
+Nummer hat: Alle bestehenden Universen spielen auf der alten Version und
+antworten mit 503, bis du sie mit `xgp:instance:upgrade <slug>` hebst.
 
 `xgp:instance:migrate` spielt die Update-Migrationen
 (`database/migrations/400`) in allen Universen ein, die auf der laufenden
@@ -507,21 +532,23 @@ kleinsten, auf der noch ein Universum spielt, bis zur neuesten, als eigenes
 Verzeichnis auf dem Server (`XGP_VERSIONS_PATH`, Standard
 `storage/versions`; im Docker-Stack das Volume `/srv/versions`). Die
 Versionsnummer ist `config/version.php` (`files`); **jedes Release braucht
-eine höhere Nummer**, sonst landet neuer Code nicht in einem eigenen
-Verzeichnis (`xgp:versions:sync` warnt dann).
+eine höhere Nummer**. Ohne neue Nummer ist es dieselbe Version: Alle
+Universen darauf bekommen den neuen Code sofort, und `xgp:versions:sync`
+erneuert auch das Verzeichnis (dessen Logs und Backups bleiben).
 
 Wie es läuft:
 
-- `php artisan xgp:versions:sync` kopiert den laufenden Code einmal in sein
-  Verzeichnis (ohne `storage/`, mit `vendor/` und den kompilierten Views;
-  die `.env` wird verlinkt), erneuert den Konfigurations-Cache der anderen
+- `php artisan xgp:versions:sync` kopiert den laufenden Code einmal je
+  Release in sein Verzeichnis (ohne `storage/`, mit `vendor/` und den
+  kompilierten Views; die `.env` und `config/xgp-db-config.php` werden
+  verlinkt), erneuert den Konfigurations-Cache der anderen
   Versionen und schreibt die Karte für den Router
   (`storage/framework/versions.json`). Im Docker-Stack läuft es bei jedem
   Containerstart und in `deploy.sh`; sonst nach jedem Update von Hand.
 - **Seiten:** `public/index.php` liest vor dem Framework die Karte und das
-  Universum aus der Anfrage (Lobby, Rechtstexte, Betreiberbereich und
-  Installer bleiben immer auf der laufenden Version) (Lobby-Cookie, `?universe=` aus Mail-Links,
-  bei Stripes Webhook das Universum in den Metadaten) und übergibt eine
+  Universum aus der Anfrage (Lobby-Cookie, `?universe=` aus Mail-Links, bei
+  Stripes Webhook das Universum in den Metadaten; Lobby, Rechtstexte,
+  Betreiberbereich und Installer bleiben immer auf der laufenden Version) und übergibt eine
   Anfrage für ein Universum auf einer anderen Version an deren
   `public/index.php`. Das läuft im selben php-fpm, mit dem Code und `vendor/`
   dieser Version. Fehlt das Verzeichnis, antwortet das Spiel mit 503 statt
@@ -535,7 +562,10 @@ Wie es läuft:
 - `php artisan xgp:versions` zeigt die Versionen auf dem Server, welche
   Universen darauf spielen und ob eine fehlt (`MISSING`).
   `xgp:versions --prune` löscht die Verzeichnisse unterhalb der kleinsten
-  genutzten Version; die laufende bleibt immer.
+  genutzten Version; die laufende bleibt immer. Ein Ordner, in dem die
+  echte `.env`, die Datenbank-Konfiguration oder Backups liegen (ohne Docker
+  meist der erste Checkout), bleibt ebenfalls, mit einem Hinweis: erst
+  dorthin verschieben, wo es bleiben soll, und die Links neu setzen.
 - `php artisan xgp:instance:upgrade <slug>` bewegt ein Universum auf die
   neueste Version: erst die Update-Migrationen mit dem neuen Code, dann die
   Umstellung. `--to=<version>` nimmt eine Version dazwischen, die die Arbeit
@@ -567,8 +597,9 @@ Versionsverzeichnis, und der Webserver zeigt auf den Ordner `current`:
 - `php artisan xgp:versions:fetch [tag|branch|commit] [--repo=URL]` holt
   die Version (Standard: das neueste Tag des `origin` dieses Checkouts;
   ein Commit auch als kurzer Hash) in einen Ordner mit ihrer Nummer, installiert die Abhängigkeiten
-  (`composer install --no-dev`), verlinkt die `.env`, legt `storage/` an,
-  merkt sich den Commit in `.release` und baut die Caches
+  (`composer install --no-dev`), verlinkt die `.env` und
+  `config/xgp-db-config.php` (vom Web-Installer geschrieben, nie im Git),
+  legt `storage/` an, merkt sich den Commit in `.release` und baut die Caches
   (`config:cache`, `route:cache`, `view:cache`). Ein Ordner, den es schon
   gibt, wird nie überschrieben: Jedes Release braucht eine neue Nummer in
   `config/version.php`. Bis hier bedient die neue Version niemanden.
@@ -587,6 +618,11 @@ Versionsverzeichnis, und der Webserver zeigt auf den Ordner `current`:
   die Version, auf die er zeigt (`bootstrap/version-current.php`). Das gilt
   für jede Version ab diesem Stand; eine ältere ohne diese Prüfung braucht
   nach dem Umschalten weg von ihr einmal `systemctl reload php8.5-fpm`.
+
+Startet eine Seite einen Befehl (Holen, Umschalten, ein Universum auf einer
+anderen Version), nimmt sie das PHP der Kommandozeile derselben Version
+(`php8.5` neben `php-fpm8.5`). Liegt es nicht im üblichen Ordner, zeigt die
+Umgebungsvariable `PHP_PATH` des php-fpm-Pools darauf.
 
 **Im Betreiberbereich** (`/operator` → *Versionen*) geht dasselbe im
 Browser: die Versionen auf dem Server mit den Universen darauf (eine
@@ -615,7 +651,7 @@ festpinnen.
 ### Backups auf einem zweiten Server
 
 `xgp:backup:run` sichert jede Nacht (Scheduler, `XGP_BACKUP_TIME`,
-Standard 03:17) die Basisdatenbank und die Datenbank jedes Universums,
+Standard 03:17 UTC) die Basisdatenbank und die Datenbank jedes Universums,
 offene wie geschlossene. Die Sicherung geht mit restic in ein Repository
 auf einem anderen Server:
 - verschlüsselt mit `XGP_BACKUP_PASSWORD`;
@@ -637,7 +673,9 @@ XGP_BACKUP_PASSWORD=<lang und zufällig>
 ```
 
 Ebenso gehen `b2:bucket:pfad` (Backblaze, `B2_ACCOUNT_ID`/`B2_ACCOUNT_KEY`)
-und `sftp:user@host:/pfad`. Der erste Lauf legt das Repository an. Bewahre
+und `sftp:user@host:/pfad` (im Docker-Stack mit dem Schlüssel in
+`deploy/ssh`, siehe [deployment.md](deployment.md)). Der erste Lauf legt das
+Repository an. Bewahre
 `XGP_BACKUP_PASSWORD` und `deploy/.env` (mit `APP_KEY`) getrennt vom Server
 auf, z. B. in einem Passwortmanager. Ohne das Passwort ist das Backup
 wertlos, ohne `APP_KEY` sind Sitzungen und Zwei-Faktor-Schlüssel nicht
@@ -645,7 +683,9 @@ lesbar.
 
 Jeder Lauf steht unter /operator → *Backups*. Schlägt einer fehl (falsches
 Passwort, Ziel nicht erreichbar, Dump abgebrochen), geht sofort eine Mail
-an `XGP_ERRORS_MAIL`.
+an `XGP_ERRORS_MAIL`. Bricht ein Neustart einen Lauf ab, räumt der nächste
+dessen Sperre im Repository weg (restic gibt sie nach 30 Minuten frei) und
+trägt ihn als fehlgeschlagen ein.
 
 ### Ein Universum wiederherstellen
 
@@ -701,11 +741,17 @@ Fehlt in der Sicherung eine Tabelle, bleibt die Datenbank stehen.
 ```bash
 php artisan xgp:instance:archive 2026-08            # ein geschlossenes Universum
 php artisan xgp:instance:archive 2026-08 --file=/backups/2026-08.sql.gz   # ohne Backup-Server
+docker compose exec app php artisan xgp:instance:archive 2026-08 --file=storage/app/backups/2026-08.sql.gz   # dasselbe im Docker-Stack
 php artisan xgp:instance:unarchive 2026-08          # zurückholen (danach geschlossen)
 ```
 
+Im Container bleibt nur, was in einem Volume liegt. Einen Pfad im Container
+selbst (`/tmp/…`) lehnt der Befehl ab: Die Datei wäre mit dem nächsten
+Update weg, und die Datenbank ist es dann schon. Kopiere die Datei danach
+auf einen anderen Rechner (`docker compose cp`).
+
 Automatisch: `XGP_ARCHIVE_AFTER_DAYS` in `deploy/.env` (Standard 0, also
-nie). Der Scheduler archiviert dann jede Nacht um 04:47 jedes Universum,
+nie). Der Scheduler archiviert dann jede Nacht um 04:47 (UTC) jedes Universum,
 das so lange geschlossen ist. Das geht nur mit Backup-Server, nie in eine
 Datei.
 
@@ -731,9 +777,11 @@ Datei.
   `storage/app/backups/<APP_NAME>_<slug>/`. Das ist eine schnelle Kopie
   auf demselben Server und ersetzt nicht die Sicherung oben.
 - **Logs:** Jedes Universum schreibt nach
-  `storage/logs/xgproyect-<slug>.log` (mit `LOG_CHANNEL=daily` eine Datei
-  je Tag); die Fehlerliste im Admin zeigt die neueste. Lobby, Befehle und
-  alles ohne Universum schreiben nach `storage/logs/xgproyect.log`. Alle
+  `storage/logs/xgproyect-<slug>.log`. Lobby, Befehle und alles ohne
+  Universum schreiben nach `storage/logs/xgproyect.log`. Mit
+  `LOG_CHANNEL=daily` (Standard) gibt es eine Datei je Tag, mit dem Datum vor
+  der Endung (`xgproyect-2026-12-22.log`); die Fehlerliste im Admin zeigt die
+  neueste. Alle
   Fehler aller Universen sammelt zusätzlich /operator → *Fehler*.
 
 ## Mail-Links
@@ -804,9 +852,17 @@ Aufräumen gelöscht. Das erschwert Wegwerf- und Zweitkonten.
 Als bestätigt gelten:
 - Admins, Bots und Spieler, die der Admin anlegt;
 - eine Adresse, die der Admin ändert;
+- eine neue Adresse des Spielers, sobald er den Link darin geöffnet hat;
 - ein Konto nach einem abgeschlossenen Passwort-Zurücksetzen (der Link kam
   ja per E-Mail);
 - alle Konten, die es beim Update schon gab.
+
+**Adresse ändern** (Einstellungen, mit Passwort): Wer bestätigt ist, bekommt
+einen Link an die neue Adresse, der 24 Stunden gilt (höchstens 3 pro
+Stunde). Bis er geöffnet ist, gilt die alte. Danach geht ein Hinweis an die
+alte Adresse, damit eine Übernahme auffällt. Wer noch nicht bestätigt ist,
+hat sich vielleicht nur vertippt: Seine Adresse ändert sich sofort und
+bekommt den Link der Registrierung.
 
 Abschalten unter Admin → Registrierung → *E-Mail-Adresse bestätigen
 lassen* (Option `reg_verify_email`). Ohne die Option gilt jede neue Adresse
@@ -943,6 +999,12 @@ Geldwege so:
   `/operator`, wo der Admin es nicht löschen kann.
 - **Seiten:** Keine fremde Seite darf das Spiel einbetten (Klick-Fallen auf
   Kauf-Buttons); über HTTPS gilt HSTS.
+- **Admins und Mitarbeiter:** Welche Seiten ein Rang öffnet, steht in den
+  Rechten. Dazu gilt fest: Nur ein Admin ändert oder sperrt Gleich- und
+  Höhergestellte, und niemand vergibt einen Rang über dem eigenen.
+- **Sitzungen:** Ein neues Passwort beendet alle anderen Sitzungen, auch im
+  Admin- und im Betreiberbereich. Die Zwei-Faktor-Anmeldung einzuschalten
+  verlangt das Passwort.
 - **Eingaben:** Namen, Texte und Nachrichten erscheinen als Text, nie als
   Code, auch in Tooltips. Admins können keine Namen mit `< > " ' & \`
   mehr setzen. Der Sprach-Editor im Admin ist geschlossen, sobald
@@ -1000,8 +1062,9 @@ dann ein weiteres Universum. Mit 1 Mio. Spielern in einem (absichtlich
   `allkeys-lru`. Platzbedarf der Sitzungen: etwa 1 KB je angemeldetem
   Spieler. Beim Umstellen von `database` auf `redis` melden sich alle
   einmal neu an. `cache:clear` leert den Cache aller Universen.
-- **Cache in Dateien:** Ohne Redis bekommt jedes Universum einen eigenen
-  Ordner (`storage/framework/cache/data_<slug>`).
+- **Cache und Sitzungen in Dateien:** Ohne Redis bekommt jedes Universum
+  einen eigenen Ordner (`storage/framework/cache/data_<slug>`, mit
+  `SESSION_DRIVER=file` auch `storage/framework/sessions_<slug>`).
 - **Datenbank:** `innodb_buffer_pool_size` etwa so groß wie die Daten
   (1 Mio. Spieler ≈ 2,5 GB).
 - **Betrugserkennung:** Browser und Adressen mit mehr als
@@ -1022,9 +1085,10 @@ dann ein weiteres Universum. Mit 1 Mio. Spielern in einem (absichtlich
   Belegung steht unter /operator → *Versionen*; wird er zu klein,
   `PHP_OPCACHE_MB` (und bei sehr vielen Versionen `PHP_OPCACHE_FILES`) in
   `deploy/.env` erhöhen.
-- **PHP 8.5 und 8.6:** laufen ohne Änderungen (alle Tests grün); 8.5 war im
-  Lasttest gut 3 % schneller als 8.4 (siehe `MIGRATION.md`). Der
-  Docker-Stack nutzt 8.5.
+- **PHP 8.5 und 8.6:** laufen ohne Änderungen. 8.5 ist nicht messbar
+  schneller als 8.4: im Lasttest mit Laravel 13 je knapp 68 Seiten pro
+  Sekunde (siehe `MIGRATION.md`). Der Docker-Stack nutzt 8.5, weil es länger
+  gepflegt wird.
 
 ## Häufige Fehler
 
@@ -1033,6 +1097,7 @@ dann ein weiteres Universum. Mit 1 Mio. Spielern in einem (absichtlich
 | `Universes need a MySQL or MariaDB server.` | Spiel läuft mit SQLite | auf MySQL oder MariaDB umstellen |
 | `Access denied … to database 'xgp_uni_…'` | Datenbank-Benutzer darf keine Datenbanken anlegen | Rechte wie unter Voraussetzungen vergeben |
 | `The universe … exists already.` | Slug vergeben | anderen Slug wählen |
+| `Players play in the base game already …` | im installierten Spiel sind echte Spieler; mit dem ersten Universum wären sie ausgesperrt | erst `xgp:instance:adopt <slug> --name=…` |
 | `The database … holds a game already.` | Datenbank enthält Tabellen | andere Datenbank wählen oder die alte von Hand löschen |
 | Spieler landen immer in der Lobby | Universum geschlossen oder Cookie fehlt | `xgp:instance:list` prüfen, ggf. `--status=open` |
 | Kein Kauf-Button | Play2Win, keine erlaubte oder keine eingerichtete Zahlungsart | Admin → Premium-Einstellungen zeigt, was fehlt |

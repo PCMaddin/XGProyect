@@ -254,7 +254,7 @@ class StripeWebhookControllerTest extends DatabaseTestCase
         $this->assertSame(3_000, $this->darkMatter());
 
         $this->webhook($this->refunded(true))->assertOk()->assertJson(['result' => 'refunded']);
-        $this->webhook($this->refunded(true))->assertOk()->assertJson(['result' => 'ignored']);
+        $this->webhook($this->refunded(true))->assertOk()->assertJson(['result' => 'already taken back']);
 
         $this->assertSame(0, $this->darkMatter());
         $this->assertSame(DarkMatterOrder::REFUNDED, $order->refresh()->status);
@@ -271,9 +271,9 @@ class StripeWebhookControllerTest extends DatabaseTestCase
             'data' => ['object' => ['id' => 'dp_test_1', 'object' => 'dispute', 'amount' => 199, 'charge' => 'ch_test_1', 'payment_intent' => 'pi_test_1', 'reason' => 'fraudulent', 'metadata' => []]],
         ];
         $this->webhook($dispute)->assertOk()->assertJson(['result' => 'disputed']);
-        $this->webhook($dispute)->assertOk()->assertJson(['result' => 'ignored']);
+        $this->webhook($dispute)->assertOk()->assertJson(['result' => 'already taken back']);
         // a refund after the chargeback takes nothing twice
-        $this->webhook($this->refunded(true))->assertOk()->assertJson(['result' => 'ignored']);
+        $this->webhook($this->refunded(true))->assertOk()->assertJson(['result' => 'already taken back']);
 
         $this->assertSame(5_000, $this->darkMatter());
         $this->assertSame(DarkMatterOrder::DISPUTED, $order->refresh()->status);
@@ -408,5 +408,59 @@ class StripeWebhookControllerTest extends DatabaseTestCase
         $value = DB::table('premium')->where('premium_user_id', self::PLAYER)->value('premium_dark_matter');
 
         return is_numeric($value) ? (int) $value : -1;
+    }
+
+    /**
+     * A bank that only asks has taken no money; a chargeback the shop wins
+     * brings it back, and with it exactly what was taken from the player.
+     */
+    public function testAnInquiryTakesNothingAndAWonChargebackGivesBack(): void
+    {
+        $order = $this->order();
+        $this->webhook($this->completed($order))->assertOk();
+        DB::table('premium')->update(['premium_dark_matter' => 4_000]);
+
+        $this->webhook($this->dispute('created', 'warning_needs_response'))->assertOk()->assertJson(['result' => 'inquiry']);
+        $this->webhook($this->dispute('closed', 'warning_closed'))->assertOk()->assertJson(['result' => 'ignored']);
+        $this->assertSame([4_000, DarkMatterOrder::PAID], [$this->darkMatter(), $order->refresh()->status]);
+
+        // the inquiry became a chargeback: only what was left is taken
+        $this->webhook($this->dispute('funds_withdrawn', 'needs_response'))->assertOk()->assertJson(['result' => 'disputed']);
+        $this->assertSame([0, 4_000], [$this->darkMatter(), $order->refresh()->taken_back]);
+
+        $this->webhook($this->dispute('closed', 'lost'))->assertOk()->assertJson(['result' => 'ignored']);
+        $this->assertSame(0, $this->darkMatter());
+
+        // both events tell of the same: given back once
+        $this->webhook($this->dispute('closed', 'won'))->assertOk()->assertJson(['result' => 'reinstated']);
+        $this->webhook($this->dispute('funds_reinstated', 'won'))->assertOk()->assertJson(['result' => 'ignored']);
+        $this->assertSame([4_000, DarkMatterOrder::PAID], [$this->darkMatter(), $order->refresh()->status]);
+    }
+
+    public function testOnAnOlderVersionTheOperatorsAreToldToGiveBack(): void
+    {
+        $order = $this->order();
+        $this->webhook($this->completed($order))->assertOk();
+        \Illuminate\Support\Facades\Schema::table('dark_matter_orders', static function ($table): void {
+            $table->dropColumn('taken_back');
+        });
+        \Illuminate\Support\Facades\Exceptions::fake();
+
+        $this->webhook($this->dispute('created', 'needs_response'))->assertOk()->assertJson(['result' => 'disputed']);
+        $this->webhook($this->dispute('closed', 'won'))->assertOk()->assertJson(['result' => 'reinstated']);
+
+        \Illuminate\Support\Facades\Exceptions::assertReported(static fn (\RuntimeException $e): bool => str_contains($e->getMessage(), 'was won'));
+        $this->assertSame(DarkMatterOrder::PAID, $order->refresh()->status);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function dispute(string $event, string $status): array
+    {
+        return [
+            'id' => 'evt_' . $event, 'type' => 'charge.dispute.' . $event,
+            'data' => ['object' => ['id' => 'dp_test_1', 'object' => 'dispute', 'amount' => 199, 'charge' => 'ch_test_1', 'payment_intent' => 'pi_test_1', 'status' => $status, 'metadata' => []]],
+        ];
     }
 }

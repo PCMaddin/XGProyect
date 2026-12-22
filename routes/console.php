@@ -27,8 +27,11 @@ Artisan::command('inspire', function () {
 
 // the universe of the month, see config/instances.php; needs the scheduler
 // in the server's crontab: * * * * * php artisan schedule:run
+// the whole first week, not only on the first: a server that was down then,
+// or a first try that failed, is made up for. The month's universe is made
+// once; switched on later in the month, it waits for the next one
 Schedule::command('xgp:instance:monthly')
-    ->monthlyOn(1, '00:05')
+    ->cron('5 0 1-7 * *')
     ->when(static fn (): bool => (bool) config('instances.monthly.enabled'))
     ->withoutOverlapping(30);
 

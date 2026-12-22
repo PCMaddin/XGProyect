@@ -42,7 +42,7 @@ class VersionFetcher
         }
 
         $log = $this->logFile();
-        $command = [PHP_BINARY, ($this->source ?? base_path()) . '/artisan', 'xgp:versions:fetch', '--no-interaction'];
+        $command = [PhpCli::binary(), ($this->source ?? base_path()) . '/artisan', 'xgp:versions:fetch', '--no-interaction'];
 
         if ($ref !== null && $ref !== '') {
             $command[] = $ref;
@@ -156,15 +156,16 @@ class VersionFetcher
             $done[] = 'Version ' . $version . ' (' . trim($this->run(['git', 'rev-parse', '--short=12', 'HEAD'], $temporary)) . ').';
             $done[] = $this->install($temporary);
             $this->settle($temporary, trim($this->run(['git', 'rev-parse', 'HEAD'], $temporary)));
-            $done[] = $this->cache($temporary);
 
             if (!rename($temporary, $target)) {
                 throw new RuntimeException('Cannot move the clone to ' . $target);
             }
-        } catch (RuntimeException $e) {
-            $this->delete($temporary);
 
-            throw $e;
+            // still going on: see inProgress()
+            mkdir($temporary, 0o750);
+            $done[] = $this->cacheInPlace($target);
+        } finally {
+            $this->delete($temporary);
         }
 
         $done[] = 'Version ' . $version . ' is in ' . $target . '. Serve it with: php artisan xgp:versions:use ' . $version;
@@ -271,7 +272,9 @@ class VersionFetcher
             throw new RuntimeException('No config/version.php in the clone: not the game.');
         }
 
-        $version = trim($this->run([PHP_BINARY, '-r', 'echo (require $argv[1])["files"] ?? "";', $file], $checkout));
+        // read without the framework: its env() is not there, and the version
+        // never comes from the settings
+        $version = trim($this->run([PhpCli::binary(), '-r', 'function env($key, $default = null) { return $default; } echo (require $argv[1])["files"] ?? "";', $file], $checkout));
 
         if (preg_match(Versions::PATTERN, $version) !== 1) {
             throw new RuntimeException('The version in config/version.php is no directory name: "' . $version . '".');
@@ -311,10 +314,22 @@ class VersionFetcher
 
         file_put_contents($checkout . '/.release', $commit . "\n");
 
-        $settings = ($this->source ?? base_path()) . '/.env';
+        VersionFiles::linkSettings($this->source ?? base_path(), $checkout);
+    }
 
-        if (is_file($settings) && !file_exists($checkout . '/.env')) {
-            symlink(realpath($settings) ?: $settings, $checkout . '/.env');
+    /**
+     * Only in its final folder: the cached configuration and views hold
+     * full paths. Built in the temporary folder, the version looked for
+     * its logs and views where nothing was any more.
+     */
+    private function cacheInPlace(string $target): string
+    {
+        try {
+            return $this->cache($target);
+        } catch (RuntimeException $e) {
+            $this->delete($target);
+
+            throw $e;
         }
     }
 
@@ -325,7 +340,7 @@ class VersionFetcher
         }
 
         foreach (['config:cache', 'route:cache', 'view:cache'] as $command) {
-            $this->run([PHP_BINARY, $checkout . '/artisan', $command, '--no-interaction'], $checkout);
+            $this->run([PhpCli::binary(), $checkout . '/artisan', $command, '--no-interaction'], $checkout);
         }
 
         return 'Configuration, routes and views cached.';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Core\Enumerators\UserRanksEnumerator as UserRanks;
 use App\Models\User;
 use App\Services\SettingsService;
 use Closure;
@@ -11,8 +12,16 @@ use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Http\Request;
 use App\Libraries\Adm\Permissions;
 
+/**
+ * The admin area is for the staff only, each page for the ranks the
+ * permissions name.
+ *
+ * Bugfix: the start page and the search asked for no rank at all, so any
+ * player could search the names and e-mail addresses of all the others.
+ */
 class AdminAuthorize
 {
+    /** open to every rank of the staff */
     private const ALWAYS_ALLOWED = ['home', 'search'];
 
     public function __construct(
@@ -23,6 +32,12 @@ class AdminAuthorize
 
     public function handle(Request $request, Closure $next): mixed
     {
+        $user = $this->auth->user();
+
+        if (!$user instanceof User || (int) $user->authlevel < UserRanks::GO) {
+            abort(403);
+        }
+
         $action = $request->route()?->getAction();
 
         if (!is_array($action)) {
@@ -50,10 +65,7 @@ class AdminAuthorize
 
             $permissions = new Permissions($this->settingsService->getString('admin_permissions'));
 
-            /** @var User $authUser */
-            $authUser = $this->auth->user();
-
-            if ($permissions->isAccessAllowed($module, (int) $authUser->authlevel)) {
+            if ($permissions->isAccessAllowed($module, (int) $user->authlevel)) {
                 return $next($request);
             }
         }

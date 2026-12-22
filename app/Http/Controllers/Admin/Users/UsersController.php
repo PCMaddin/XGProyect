@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\Users\UserInfoRequest;
 use App\Http\Requests\Admin\Users\UserSettingsRequest;
 use App\Models\User;
 use App\Services\Admin\PlayerChoices;
+use App\Services\Admin\StaffRanks;
 use App\Services\Admin\UsersManagementService;
 use App\Services\SettingsService;
 use Illuminate\Contracts\View\View;
@@ -85,13 +86,18 @@ class UsersController extends BaseController
         $error = '';
         $errors = 0;
 
+        if (!StaffRanks::mayGrant(self::actor(), $auth)) {
+            $error = (string) __('admin/users.us_error_authlevel');
+            $errors++;
+        }
+
         if (
             $galaxy > MAX_GALAXY_IN_WORLD ||
             $system > MAX_SYSTEM_IN_GALAXY ||
             $planet > MAX_PLANET_IN_SYSTEM ||
             $galaxy < 1 || $system < 1 || $planet < 1
         ) {
-            $error = (string) __('admin/users.us_create_wrong_coords');
+            $error .= (string) __('admin/users.us_create_wrong_coords');
             $errors++;
         }
 
@@ -170,14 +176,12 @@ class UsersController extends BaseController
         /** @var array{username: string, email: string, authlevel: int|string, home_planet_id: int|string, current_planet: int|string, ally_id: int|string, password?: string} $validated */
         $validated = $request->validated();
 
-        /** @var User $actor */
-        $actor = Auth::user();
-        $actorLevel = $actor->authlevel;
+        $actor = self::actor();
         $isSelf = $actor->id === $user->id;
         // form values arrive as strings
         $newLevel = (int) $validated['authlevel'];
 
-        if ($isSelf || $newLevel > $actorLevel) {
+        if ($isSelf || !StaffRanks::mayGrant($actor, $newLevel) || !StaffRanks::mayChange($actor, $user)) {
             session()->flash('danger', __('admin/users.us_error_authlevel'));
             return redirect()->route('admin.users.info', $user->id);
         }
@@ -246,6 +250,12 @@ class UsersController extends BaseController
     /** @SuppressWarnings("PHPMD.StaticAccess") */
     public function updateSettings(UserSettingsRequest $request, User $user): RedirectResponse
     {
+        if (!StaffRanks::mayChange(self::actor(), $user)) {
+            session()->flash('danger', __('admin/users.us_error_authlevel'));
+
+            return redirect()->route('admin.users.settings', $user->id);
+        }
+
         $vacationOn = $request->input('preference_vacations_status') === 'on';
         $deleteOn = $request->input('preference_delete_mode') === 'on';
         $vacationTime = Functions::getDefaultVacationTime();
@@ -286,10 +296,17 @@ class UsersController extends BaseController
         return redirect()->route('admin.users.settings', $user->id);
     }
 
+    /** @SuppressWarnings("PHPMD.StaticAccess") */
     public function destroy(User $user): RedirectResponse
     {
         if ((int) $user->authlevel === UserRanks::ADMIN) {
             session()->flash('danger', __('admin/users.us_cannot_delete_admin'));
+            return redirect()->route('admin.users');
+        }
+
+        if (!StaffRanks::mayChange(self::actor(), $user)) {
+            session()->flash('danger', __('admin/users.us_error_authlevel'));
+
             return redirect()->route('admin.users');
         }
 
@@ -308,8 +325,7 @@ class UsersController extends BaseController
      */
     private function buildUserRolesList(User $user): array
     {
-        /** @var User $actor */
-        $actor = Auth::user();
+        $actor = self::actor();
         $actorLevel = $actor->authlevel;
         $targetLevel = $user->authlevel;
         $isSelf = $actor->id === $user->id;
@@ -365,6 +381,17 @@ class UsersController extends BaseController
     private function dateFormatExtended(): string
     {
         return $this->settings->getString('date_format_extended') ?: 'Y-m-d H:i:s';
+    }
+
+    /**
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private static function actor(): User
+    {
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        return $actor;
     }
 
     /**

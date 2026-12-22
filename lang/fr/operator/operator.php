@@ -217,6 +217,7 @@ return [
     'op_prune_help' => 'Supprime les dossiers sous la plus ancienne version sur laquelle un univers joue encore.',
     'op_pruned' => 'Supprimées : :versions',
     'op_pruned_none' => 'Rien à supprimer.',
+    'op_prune_kept' => ':version reste : son dossier contient :what. Déplacez-le d’abord ailleurs, puis supprimez à nouveau.',
     'op_upgrade' => 'Faire monter l’univers',
     'op_upgrade_to' => 'vers la version',
     'op_upgrade_help' => 'En avant seulement : d’abord les migrations avec le nouveau code, puis l’univers joue dessus. Choisissez un moment calme.',

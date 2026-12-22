@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Instances;
 
+use App\Services\Instances\PhpCli;
 use App\Console\Commands\Instances\FetchVersion;
 use App\Console\Commands\Instances\UseVersion;
 use App\Services\Instances\InstanceRegistry;
@@ -24,6 +25,7 @@ use Tests\DatabaseTestCase;
  * folder "current" (the web root) at it and lets it write the router map.
  */
 #[CoversClass(VersionFetcher::class)]
+#[CoversClass(PhpCli::class)]
 #[CoversClass(FetchVersion::class)]
 #[CoversClass(UseVersion::class)]
 class VersionFetcherTest extends DatabaseTestCase
@@ -199,5 +201,63 @@ class VersionFetcherTest extends DatabaseTestCase
         $this->assertInstanceOf(PendingCommand::class, $pending);
 
         return $pending;
+    }
+
+    /**
+     * Regression: config/version.php reads the .env, and env() exists only
+     * in the framework: with the real file no version was ever fetched.
+     */
+    public function testTheRealVersionFileIsRead(): void
+    {
+        file_put_contents($this->repository . '/config/version.php', str_replace("'4.0.0'", "'4.3.0'", (string) file_get_contents(base_path('config/version.php'))));
+        $this->git(['commit', '-q', '-am', 'real']);
+
+        $this->command('xgp:versions:fetch', ['ref' => 'HEAD', '--repo' => $this->repository])->expectsOutputToContain('Version 4.3.0 (')->assertSuccessful();
+        $this->assertDirectoryExists($this->folder . '/versions/4.3.0');
+    }
+
+    /**
+     * The caches hold full paths: built in the temporary folder, they led
+     * to where nothing was any more. And a version whose caches fail is
+     * not left behind half done.
+     */
+    public function testTheCachesAreBuiltWhereTheVersionStays(): void
+    {
+        File::makeDirectory($this->folder . '/source/config');
+        file_put_contents($this->folder . '/source/config/xgp-db-config.php', "<?php return ['by' => 'the installer'];");
+        $built = 'file_put_contents(__DIR__ . "/built-in", __DIR__);';
+        file_put_contents($this->repository . '/artisan', '<?php ' . $built);
+        file_put_contents($this->repository . '/config/version.php', "<?php return ['files' => '4.4.0'];");
+        $this->git(['commit', '-q', '-am', 'paths']);
+
+        $this->command('xgp:versions:fetch', ['ref' => 'HEAD', '--repo' => $this->repository])->assertSuccessful();
+        $folder = $this->folder . '/versions/4.4.0';
+        $this->assertSame($folder, file_get_contents($folder . '/built-in'));
+        // the database the web installer wrote down is not in git
+        $this->assertTrue(is_link($folder . '/config/xgp-db-config.php'));
+        $this->assertStringContainsString('the installer', (string) file_get_contents($folder . '/config/xgp-db-config.php'));
+
+        file_put_contents($this->repository . '/artisan', '<?php fwrite(STDERR, "no cache"); exit(1);');
+        file_put_contents($this->repository . '/config/version.php', "<?php return ['files' => '4.5.0'];");
+        $this->git(['commit', '-q', '-am', 'broken']);
+        $this->command('xgp:versions:fetch', ['ref' => 'HEAD', '--repo' => $this->repository])->expectsOutputToContain('no cache')->assertFailed();
+        $this->assertDirectoryDoesNotExist($this->folder . '/versions/4.5.0');
+        $this->assertFalse(app(VersionFetcher::class)->inProgress());
+    }
+
+    public function testAPageStartsThePhpOfTheCommandLine(): void
+    {
+        $this->assertSame(PHP_BINARY, PhpCli::binary());
+
+        $folder = $this->folder . '/bin';
+        File::makeDirectory($folder);
+        file_put_contents($folder . '/php', '');
+        chmod($folder . '/php', 0o755);
+        $this->assertSame($folder . '/php', PhpCli::binary('fpm-fcgi', $folder));
+        $own = $folder . '/php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+        copy($folder . '/php', $own);
+        chmod($own, 0o755);
+        $this->assertSame($own, PhpCli::binary('fpm-fcgi', $folder));
+        $this->assertStringNotContainsString('fpm', PhpCli::binary('fpm-fcgi', '/nowhere'));
     }
 }

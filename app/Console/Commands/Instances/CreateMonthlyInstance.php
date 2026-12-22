@@ -38,8 +38,10 @@ class CreateMonthlyInstance extends Command
         $placeholders = [':year' => date('Y', $time), ':month' => date('m', $time), ':number' => (string) (count($registry->all()) + 1)];
         $slug = strtr(self::config('slug'), $placeholders);
 
-        if ($registry->find($slug) !== null) {
-            $this->info('The universe ' . $slug . ' exists already.');
+        $existing = $registry->find($slug) ?? $this->ofTheMonth($registry, $time);
+
+        if ($existing !== null) {
+            $this->info('The universe ' . $existing->slug . ' exists already.');
 
             return self::SUCCESS;
         }
@@ -63,6 +65,23 @@ class CreateMonthlyInstance extends Command
         $this->closeOlder($provisioner, $registry);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * A slug with :number is another one at every try: the universe made
+     * from the same pattern that opened this month counts.
+     */
+    private function ofTheMonth(InstanceRegistry $registry, int $time): ?Instance
+    {
+        $pattern = strtr(preg_quote(self::config('slug'), '/'), ['\\:year' => '\\d{4}', '\\:month' => '\\d{2}', '\\:number' => '\\d+']);
+
+        foreach ($registry->all() as $instance) {
+            if (date('Y-m', $instance->openedAt) === date('Y-m', $time) && preg_match('/^' . $pattern . '$/', $instance->slug) === 1) {
+                return $instance;
+            }
+        }
+
+        return null;
     }
 
     /**

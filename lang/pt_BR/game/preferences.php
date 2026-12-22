@@ -48,6 +48,7 @@ return [
     'pr_error_email_invalid_characters' => 'O e-mail %s contém caracteres inválidos ou tem tamanho inválido!',
     'pr_error_nick_in_use' => 'Este apelido já está em uso no jogo!',
     'pr_error_email_in_use' => 'Este e-mail já está em uso no jogo!',
+    'pr_email_link_sent' => 'Enviamos um link para :email. Seu endereço muda assim que você o abrir; até lá vale o antigo.',
     'pr_delete_mode_active' => 'Esta conta será excluída em %s',
     'pr_fleet_escape' => 'A frota foge de atacantes muito superiores (5:1, com almirante 3:1)',
     'pr_two_factor' => 'Login em duas etapas',

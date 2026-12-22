@@ -16,4 +16,11 @@ return [
     'vf_resend' => 'リンクを再送',
     'vf_resent' => 'リンクを送信しました。迷惑メールフォルダも確認してください。',
     'vf_resend_failed' => 'メールを送信できませんでした。後でもう一度お試しください。',
+    // a new address of a player who confirmed the one before
+    'vf_new_subject' => ':game – 新しいメールアドレスの確認をお願いします',
+    'vf_new_text' => ':name さん、:game でこのアドレスが入力されました。クリックして確認してください。それまでは以前のアドレスのままです。',
+    'vf_new_deadline' => 'リンクの有効期限は :date です。',
+    'vf_new_not_you' => '心当たりがない場合はこのメールを無視してください。何も変わりません。',
+    'vf_changed_subject' => ':game – メールアドレスが変更されました',
+    'vf_changed_text' => ':name さん、:game のアカウントのメールアドレスが変更されました。このアドレスは今後使われません。心当たりがない場合は、すぐに :contact までご連絡ください。',
 ];

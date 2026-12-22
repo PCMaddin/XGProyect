@@ -217,6 +217,7 @@ return [
     'op_prune_help' => 'Usuwa foldery poniżej najstarszej wersji, na której jeszcze gra jakieś uniwersum.',
     'op_pruned' => 'Usunięto: :versions',
     'op_pruned_none' => 'Nie ma czego usuwać.',
+    'op_prune_kept' => ':version zostaje: jej folder zawiera :what. Najpierw przenieś to gdzie indziej, potem usuń ponownie.',
     'op_upgrade' => 'Podnieś uniwersum',
     'op_upgrade_to' => 'do wersji',
     'op_upgrade_help' => 'Tylko do przodu: najpierw migracje nowym kodem, potem uniwersum gra na nim. Wybierz spokojną chwilę.',

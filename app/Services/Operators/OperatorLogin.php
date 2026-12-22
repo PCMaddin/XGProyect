@@ -29,6 +29,9 @@ class OperatorLogin
 
     private const PENDING = 'operator_pending';
 
+    /** what the password and the app were at the sign-in: new ones end the session */
+    private const FINGERPRINT = 'operator_fingerprint';
+
     /** the code must follow the password within this many seconds */
     private const TIMEOUT = 600;
 
@@ -117,12 +120,50 @@ class OperatorLogin
         $request->session()->regenerateToken();
     }
 
+    /**
+     * Whether the session was opened with the password and the app the
+     * operator has now: after a change here or with xgp:operator:reset
+     * every other session ends.
+     */
+    public function current(Request $request, Operator $operator): bool
+    {
+        $stored = $request->session()->get(self::FINGERPRINT);
+
+        return is_string($stored) && hash_equals(self::fingerprint($operator), $stored);
+    }
+
+    /**
+     * This session goes on after the operator's own change.
+     */
+    public function remember(Request $request, Operator $operator): void
+    {
+        $request->session()->put(self::FINGERPRINT, self::fingerprint($operator));
+    }
+
+    private static function fingerprint(Operator $operator): string
+    {
+        $key = config('app.key');
+
+        return hash_hmac('sha256', $operator->password . '|' . $operator->two_factor_secret, is_string($key) ? $key : '');
+    }
+
+    /**
+     * Whose code is awaited in this session, for the limit of tries.
+     */
+    public static function pendingId(Request $request): int
+    {
+        $pending = $request->hasSession() ? $request->session()->get(self::PENDING) : null;
+
+        return is_array($pending) && is_int($pending['operator'] ?? null) ? $pending['operator'] : 0;
+    }
+
     private function complete(Request $request, Operator $operator): void
     {
         $request->session()->forget(self::PENDING);
         Auth::guard(self::GUARD)->login($operator);
         $request->session()->regenerate();
         $request->session()->put(self::SIGNED_IN_AT, now()->getTimestamp());
+        $this->remember($request, $operator);
 
         $operator->forceFill(['last_login_at' => now()->getTimestamp(), 'last_login_ip' => (string) $request->ip()])->save();
         $this->log->record($operator, $operator->email, OperatorLog::LOGIN, (string) $request->ip());

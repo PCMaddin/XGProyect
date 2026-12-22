@@ -217,6 +217,7 @@ return [
     'op_prune_help' => 'Verwijdert de mappen onder de oudste versie waarop nog een universum speelt.',
     'op_pruned' => 'Verwijderd: :versions',
     'op_pruned_none' => 'Niets te verwijderen.',
+    'op_prune_kept' => ':version blijft: de map bevat :what. Verplaats dat eerst naar elders en verwijder dan opnieuw.',
     'op_upgrade' => 'Universum overzetten',
     'op_upgrade_to' => 'naar versie',
     'op_upgrade_help' => 'Alleen vooruit: eerst de migraties met de nieuwe code, daarna speelt het universum erop. Kies een rustig moment.',

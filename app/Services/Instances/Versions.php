@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Instances;
 
-use FilesystemIterator;
-use RecursiveCallbackFilterIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use RuntimeException;
-use SplFileInfo;
 use Symfony\Component\Process\Process;
 
 /**
@@ -35,12 +30,6 @@ class Versions
     /** a version is a directory name: nothing that leaves the versions path */
     public const PATTERN = '/^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$/';
 
-    /** not copied into a version's directory: written at runtime, or bound to this checkout */
-    private const SKIP = ['storage', 'node_modules', '.git', 'bootstrap/cache/config.php', 'bootstrap/cache/packages.php', 'bootstrap/cache/services.php', '.env'];
-
-    /** what a version's directory needs to hold once copied */
-    private const STORAGE = ['storage/app/backups', 'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs', 'bootstrap/cache'];
-
     /** an artisan call of another version: a tick, a scan, the migrations */
     private const TIMEOUT = 3600;
 
@@ -49,6 +38,7 @@ class Versions
         private ?string $root = null,
         private ?string $source = null,
         private ?string $mapFile = null,
+        private VersionFiles $files = new VersionFiles(),
     ) {
     }
 
@@ -215,12 +205,12 @@ class Versions
             throw new RuntimeException('The folder of version ' . $version . ' holds the code of version ' . $this->current() . '; rename it after config/version.php.');
         }
 
-        return new Process([PHP_BINARY, $directory . '/artisan', $command, ...$arguments, '--no-interaction'], $directory, ['XGP_VERSION_CALL' => $version] + $environment, null, self::TIMEOUT);
+        return new Process([PhpCli::binary(), $directory . '/artisan', $command, ...$arguments, '--no-interaction'], $directory, ['XGP_VERSION_CALL' => $version] + $environment, null, self::TIMEOUT);
     }
 
     /**
      * Puts the running code into its directory under the versions path
-     * (once per version) and writes the map for the router. Returns what
+     * (once per release) and writes the map for the router. Returns what
      * was done, one line each.
      *
      * @return list<string>
@@ -251,24 +241,85 @@ class Versions
 
     private function keepOwnDirectory(string $version): string
     {
+        $source = $this->source ?? base_path();
         $directory = $this->root() . '/' . $version;
+
+        // a server without Docker: each version is a checkout in its folder
+        if (realpath($source) === realpath($directory)) {
+            return 'Version ' . $version . ' runs from ' . $directory . '.';
+        }
+
+        $lock = $this->lock();
+
+        try {
+            $release = self::release($source);
+
+            if (!is_file($directory . '/artisan')) {
+                $this->files->copy($source, $directory, $release);
+
+                return 'Version ' . $version . ' copied to ' . $directory . '.';
+            }
+
+            $there = is_file($directory . '/.release') ? trim((string) file_get_contents($directory . '/.release')) : '';
+
+            if ($there === $release || $release === '') {
+                return 'Version ' . $version . ' is in ' . $directory . '.';
+            }
+
+            // published again without a new number: the universes of this
+            // number played on this code last, so they go on with it
+            $this->files->copy($source, $directory, $release);
+
+            return 'Version ' . $version . ' in ' . $directory . ' renewed (release ' . $release . ', before: ' . ($there === '' ? 'unknown' : $there) . ').'
+                . ' Raise config/version.php to leave running universes on the old code.';
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    /**
+     * What tells two builds of one version number apart: the release
+     * deploy.sh made, else the commit of the checkout.
+     */
+    private static function release(string $source): string
+    {
         $release = getenv('XGP_RELEASE');
-        $release = is_string($release) ? $release : '';
 
-        if (!is_file($directory . '/artisan')) {
-            $this->copy($this->source ?? base_path(), $directory, $release);
-
-            return 'Version ' . $version . ' copied to ' . $directory . '.';
+        if (is_string($release) && $release !== '') {
+            return $release;
         }
 
-        $there = is_file($directory . '/.release') ? trim((string) file_get_contents($directory . '/.release')) : '';
-
-        if ($there === $release || $release === '') {
-            return 'Version ' . $version . ' is in ' . $directory . '.';
+        if (!is_dir($source . '/.git')) {
+            return '';
         }
 
-        return 'WARNING: ' . $directory . ' holds release ' . ($there === '' ? '(unknown)' : $there) . ', this is ' . $release
-            . ': the version was not raised (config/version.php). Universes pinned to ' . $version . ' keep the code there.';
+        try {
+            $git = new Process(['git', 'rev-parse', 'HEAD'], $source);
+
+            return $git->run() === 0 ? trim($git->getOutput()) : '';
+        } catch (RuntimeException) {
+            return '';
+        }
+    }
+
+    /**
+     * One copy at a time: the containers of a release start together.
+     *
+     * @return resource
+     */
+    private function lock()
+    {
+        if (!is_dir($this->root()) && !mkdir($this->root(), 0o750, true) && !is_dir($this->root())) {
+            throw new RuntimeException('Cannot create ' . $this->root());
+        }
+
+        $lock = fopen($this->root() . '/.lock', 'c');
+
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            throw new RuntimeException('Cannot lock ' . $this->root());
+        }
+
+        return $lock;
     }
 
     private function cacheConfiguration(string $version): string
@@ -284,27 +335,62 @@ class Versions
 
     /**
      * Deletes the directories of the versions below the oldest in use; the
-     * running one stays whatever is in use.
+     * running one stays whatever is in use, and so does a folder that holds
+     * something found nowhere else (heldBack).
      *
      * @return list<string> the versions deleted
      */
     public function prune(): array
     {
-        $oldest = $this->oldestInUse();
-        $deleted = [];
-        // the folder the web server serves (xgp:versions:use) stays too
-        $served = realpath($this->root() . '/current');
+        $deleted = array_values(array_diff($this->unused(), array_keys($this->heldBack())));
 
-        foreach ($this->available() as $version) {
-            if ($version === $this->current() || version_compare($version, $oldest, '>=') || realpath($this->root() . '/' . $version) === $served) {
-                continue;
-            }
-
-            $this->deleteDirectory($this->root() . '/' . $version);
-            $deleted[] = $version;
+        foreach ($deleted as $version) {
+            $this->files->delete($this->root() . '/' . $version);
         }
 
         return $deleted;
+    }
+
+    /**
+     * The unused versions whose folder holds the settings the others link
+     * to, or backups: on a server without Docker the first checkout is
+     * where the .env was written. Deleting it took the game down.
+     *
+     * @return array<string, string> version => what it holds
+     */
+    public function heldBack(): array
+    {
+        $held = [];
+
+        foreach ($this->unused() as $version) {
+            $directory = $this->root() . '/' . $version;
+            $what = array_values(array_filter(VersionFiles::SETTINGS, fn (string $file): bool => $this->files->isTheOnlyOne($this->source ?? base_path(), $directory, $file)));
+
+            if ($this->files->holdsFiles($directory . '/storage/app')) {
+                $what[] = 'storage/app';
+            }
+
+            if ($what !== []) {
+                $held[$version] = implode(', ', $what);
+            }
+        }
+
+        return $held;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function unused(): array
+    {
+        $oldest = $this->oldestInUse();
+        // the folder the web server serves (xgp:versions:use) stays too
+        $served = realpath($this->root() . '/current');
+
+        return array_values(array_filter(
+            $this->available(),
+            fn (string $version): bool => $version !== $this->current() && version_compare($version, $oldest, '<') && realpath($this->root() . '/' . $version) !== $served,
+        ));
     }
 
     /**
@@ -355,107 +441,5 @@ class Versions
         }
 
         return $pinned;
-    }
-
-    /**
-     * Copies the code without what is written at runtime, into a temporary
-     * directory first: a half copy is never taken for a version.
-     */
-    private function copy(string $from, string $to, string $release): void
-    {
-        // the containers of a release share the volume and their pids alike
-        $temporary = $this->root() . '/.copying-' . basename($to) . '-' . bin2hex(random_bytes(6));
-        $this->deleteDirectory($temporary);
-
-        if (!is_dir($this->root()) && !mkdir($this->root(), 0o750, true) && !is_dir($this->root())) {
-            throw new RuntimeException('Cannot create ' . $this->root());
-        }
-
-        $from = rtrim($from, '/');
-
-        try {
-            if (!mkdir($temporary, 0o750, true)) {
-                throw new RuntimeException('Cannot create ' . $temporary);
-            }
-
-            $this->copyTree($from, $temporary);
-        } catch (RuntimeException $e) {
-            $this->deleteDirectory($temporary);
-
-            throw $e;
-        }
-
-        $this->finish($from, $temporary, $release);
-
-        // another container copied the same version meanwhile: its copy counts
-        if (is_dir($to)) {
-            $this->deleteDirectory($temporary);
-        } elseif (!rename($temporary, $to)) {
-            $this->deleteDirectory($temporary);
-
-            throw new RuntimeException('Cannot move the copy to ' . $to);
-        }
-    }
-
-    /**
-     * What a copied version needs besides the code: the storage folders,
-     * its release mark, and the settings.
-     */
-    private function finish(string $from, string $copy, string $release): void
-    {
-        foreach (self::STORAGE as $directory) {
-            if (!is_dir($copy . '/' . $directory)) {
-                mkdir($copy . '/' . $directory, 0o770, true);
-            }
-        }
-
-        file_put_contents($copy . '/.release', $release . "\n");
-
-        // the settings stay one file: a changed password reaches every version
-        if (is_file($from . '/.env')) {
-            symlink($from . '/.env', $copy . '/.env');
-        }
-    }
-
-    private function copyTree(string $from, string $to): void
-    {
-        $files = new RecursiveIteratorIterator(
-            new RecursiveCallbackFilterIterator(
-                new RecursiveDirectoryIterator($from, FilesystemIterator::SKIP_DOTS),
-                static fn (SplFileInfo $file): bool => !in_array(substr($file->getPathname(), strlen($from) + 1), self::SKIP, true),
-            ),
-            RecursiveIteratorIterator::SELF_FIRST,
-        );
-
-        foreach ($files as $file) {
-            if (!$file instanceof SplFileInfo) {
-                continue;
-            }
-
-            $target = $to . substr($file->getPathname(), strlen($from));
-
-            if ($file->isDir()) {
-                mkdir($target, 0o750, true);
-            } elseif (!copy($file->getPathname(), $target)) {
-                throw new RuntimeException('Cannot copy ' . $file->getPathname() . ' to ' . $target);
-            }
-        }
-    }
-
-    private function deleteDirectory(string $directory): void
-    {
-        if (!is_dir($directory)) {
-            return;
-        }
-
-        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-
-        foreach ($files as $file) {
-            if ($file instanceof SplFileInfo) {
-                $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
-            }
-        }
-
-        rmdir($directory);
     }
 }

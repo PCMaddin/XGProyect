@@ -52,10 +52,12 @@ class TwoFactorTest extends DatabaseTestCase
         $this->assertIsString($secret);
         $this->actingAs($player)->get('/account/security')->assertOk()->assertSee('<svg', false)->assertSee(substr($secret, 0, 4));
 
-        $this->actingAs($player)->post('/account/security/confirm', ['code' => '000000'])->assertSessionHas('error');
+        $this->actingAs($player)->post('/account/security/confirm', ['code' => '000000', 'password' => self::PASSWORD])->assertSessionHas('error');
+        // whoever only got hold of the session cannot lock the player out
+        $this->actingAs($player)->post('/account/security/confirm', ['code' => $this->code($secret), 'password' => 'guessed'])->assertSessionHas('error');
         $this->assertFalse($this->isOn($player));
 
-        $this->actingAs($player)->post('/account/security/confirm', ['code' => $this->code($secret)])
+        $this->actingAs($player)->post('/account/security/confirm', ['code' => $this->code($secret), 'password' => self::PASSWORD])
             ->assertRedirect(route('account.security'))->assertSessionHas('recovery_codes');
         $codes = session('recovery_codes');
         $this->assertIsArray($codes);

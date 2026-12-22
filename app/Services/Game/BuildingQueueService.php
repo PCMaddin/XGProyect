@@ -19,6 +19,7 @@ use App\Core\Enumerators\ResearchEnumerator;
 use App\Libraries\Functions;
 use App\Libraries\StatisticsLibrary;
 use Illuminate\Contracts\Database\Query\Expression;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,6 +31,9 @@ class BuildingQueueService
     use ReadsMixedValues;
 
     private const MAX_QUEUE_SIZE = 5;
+
+    /** never torn down: what they gave (fields) is built upon */
+    private const KEPT = [BuildingsEnumerator::BUILDING_TERRAFORMER, BuildingsEnumerator::BUILDING_MONDBASIS];
 
     public function __construct(
         private QueueSequenceService $queueSequenceService,
@@ -57,7 +61,8 @@ class BuildingQueueService
 
     /**
      * Queue a building order (mode 'build' or 'destroy'); the first order is
-     * paid right away, later ones when they start.
+     * paid right away, later ones when they start. One request at a time
+     * per planet: two at once paid twice for the one place in the queue.
      *
      * @param  array<string,mixed>  $user
      *
@@ -65,14 +70,24 @@ class BuildingQueueService
      */
     public function add(Planets $planet, array $user, int $buildingId, string $mode = 'build'): bool
     {
-        $queue = $planet->buildingQueue()->get();
+        return DB::transaction(function () use ($planet, $user, $buildingId, $mode): bool {
+            $this->lock($planet);
+
+            return $this->addLocked($planet, $user, $buildingId, $mode);
+        });
+    }
+
+    /**
+     * @param  array<string,mixed>  $user
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function addLocked(Planets $planet, array $user, int $buildingId, string $mode): bool
+    {
+        $queue = $planet->buildingQueue()->orderBy('position')->get();
         $count = $queue->count();
 
-        // the space dock is in orbit and takes no field
-        $needsField = $mode === 'build' && $buildingId !== BuildingsEnumerator::BUILDING_SPACE_DOCK;
-        $fieldOrders = $queue->where('building_id', '!=', BuildingsEnumerator::BUILDING_SPACE_DOCK)->count();
-
-        if ($count >= self::MAX_QUEUE_SIZE || ($needsField && !$this->hasFreeField($planet, $fieldOrders))) {
+        if ($count >= self::MAX_QUEUE_SIZE || !$this->hasPlace($planet, $queue, $buildingId, $mode)) {
             return false;
         }
 
@@ -80,12 +95,33 @@ class BuildingQueueService
             return false;
         }
 
-        $order = $this->plannedOrder($planet, $buildingId, $mode, $queue->where('building_id', $buildingId)->count());
+        $same = $queue->where('building_id', $buildingId);
+        $order = $this->plannedOrder($planet, $buildingId, $mode, $same->where('mode', 'build')->count() - $same->where('mode', 'destroy')->count());
+
+        // nothing to tear down: the level went below zero, each time with a
+        // field gained; the page does not offer it, a request could ask
+        if ($mode === 'destroy' && ($order['level'] < 1 || in_array($buildingId, self::KEPT, true))) {
+            return false;
+        }
 
         if ($count === 0 && !$this->pay($planet, $user, $buildingId, $order['level'], $mode === 'destroy')) {
             return false;
         }
 
+        $this->enqueue($planet, $queue, $buildingId, $mode, $order);
+
+        return true;
+    }
+
+    /**
+     * @param  Collection<int, BuildingQueue>  $queue
+     * @param  array{level: int, target: int, duration: int}  $order
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function enqueue(Planets $planet, Collection $queue, int $buildingId, string $mode, array $order): void
+    {
+        $count = $queue->count();
         $endTime = $count === 0
             ? time() + $order['duration']
             : ($queue->last()->end_time ?? time()) + $order['duration'];
@@ -104,8 +140,25 @@ class BuildingQueueService
             $planet->planet_b_building = $endTime;
             $planet->save();
         }
+    }
 
-        return true;
+    /**
+     * The space dock is in orbit and takes no field.
+     *
+     * @param  Collection<int, BuildingQueue>  $queue
+     */
+    private function hasPlace(Planets $planet, Collection $queue, int $buildingId, string $mode): bool
+    {
+        if ($mode !== 'build' || $buildingId === BuildingsEnumerator::BUILDING_SPACE_DOCK) {
+            return true;
+        }
+
+        return $this->hasFreeField($planet, $queue->where('building_id', '!=', BuildingsEnumerator::BUILDING_SPACE_DOCK)->count());
+    }
+
+    private function lock(Planets $planet): void
+    {
+        Planets::whereKey($planet->planet_id)->lockForUpdate()->toBase()->value('planet_id');
     }
 
     /**
@@ -121,12 +174,13 @@ class BuildingQueueService
     }
 
     /**
-     * The level the order starts from (after the $alreadyQueued orders of the
-     * same building), its target level and its duration.
+     * The level the order starts from ($queued levels up or down after the
+     * orders of the same building before it), its target level and its
+     * duration.
      *
      * @return array{level: int, target: int, duration: int}
      */
-    private function plannedOrder(Planets $planet, int $buildingId, string $mode, int $alreadyQueued): array
+    private function plannedOrder(Planets $planet, int $buildingId, string $mode, int $queued): array
     {
         $buildingCol = $this->registry->get($buildingId)->getName();
         $roboticsCol = $this->registry->get(BuildingsEnumerator::BUILDING_ROBOT_FACTORY)->getName();
@@ -134,18 +188,15 @@ class BuildingQueueService
         $currentLevel = (int) ($planet->buildings->$buildingCol ?? 0);
         $robotics = (int) ($planet->buildings->$roboticsCol ?? 0);
         $nanite = (int) ($planet->buildings->$naniteCol ?? 0);
+        $level = $currentLevel + $queued;
 
         if ($mode === 'build') {
-            $level = $currentLevel + $alreadyQueued;
-
             return [
                 'level' => $level,
                 'target' => $level + 1,
                 'duration' => $this->developmentsService->developmentTime($buildingId, $level, $robotics, $nanite, 0, 0, false),
             ];
         }
-
-        $level = $currentLevel - $alreadyQueued;
 
         return [
             'level' => $level,
@@ -187,82 +238,79 @@ class BuildingQueueService
     }
 
     /**
+     * Cancels the running order and gives its price back; the next one is
+     * paid and starts.
+     *
+     * Bugfix: the next one started unpaid. Cancelled in turn it gave back a
+     * price nobody had paid (resources without end), left alone it was
+     * built for nothing.
+     *
      * @param  array<string,mixed>  $user
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     public function cancelFirst(Planets $planet, array $user): bool
     {
-        $firstItem = $planet->buildingQueue()->where('position', 1)->first();
+        return DB::transaction(function () use ($planet, $user): bool {
+            $this->lock($planet);
+            $first = $planet->buildingQueue()->where('position', 1)->first();
 
-        if (!$firstItem) {
-            return false;
-        }
+            // refunded once: only the request that removed the order gets it back
+            if (!$first instanceof BuildingQueue || BuildingQueue::whereKey($first->getKey())->delete() !== 1) {
+                return false;
+            }
 
-        $forDestroy = $firstItem->mode === 'destroy';
-        $ionTechCol = $this->registry->get(ResearchEnumerator::RESEARCH_IONIC_TECHNOLOGY)->getName();
-        $ionTech = $forDestroy ? self::asInt($user[$ionTechCol] ?? 0) : 0;
-        $buildingCol = $this->registry->get($firstItem->building_id)->getName();
-        $currentLevel = (int) ($planet->buildings->$buildingCol ?? 0);
+            $forDestroy = $first->mode === 'destroy';
+            $ionTechCol = $this->registry->get(ResearchEnumerator::RESEARCH_IONIC_TECHNOLOGY)->getName();
+            $ionTech = $forDestroy ? self::asInt($user[$ionTechCol] ?? 0) : 0;
+            $buildingCol = $this->registry->get($first->building_id)->getName();
+            $currentLevel = (int) ($planet->buildings->$buildingCol ?? 0);
 
-        $refund = $this->developmentsService->developmentPrice(
-            $firstItem->building_id,
-            $currentLevel,
-            true,
-            $forDestroy,
-            $ionTech
-        );
-
-        // refunded once: only the request that removed the order gets it back
-        if (BuildingQueue::whereKey($firstItem->getKey())->delete() !== 1) {
-            return false;
-        }
-
-        $this->stock->refund($planet, $refund);
-
-        $remaining = $planet->buildingQueue()->orderBy('position')->get();
-
-        if ($remaining->isEmpty()) {
+            $this->stock->refund($planet, $this->developmentsService->developmentPrice($first->building_id, $currentLevel, true, $forDestroy, $ionTech));
             $planet->planet_b_building = 0;
             $planet->save();
 
+            $this->moveUp($planet, $first);
+            $this->advanceQueue($planet, $user);
+
             return true;
+        });
+    }
+
+    /**
+     * The orders behind a cancelled one move up and are timed again; those
+     * of the same building start a level lower (or, behind a teardown, a
+     * level higher).
+     */
+    private function moveUp(Planets $planet, BuildingQueue $removed): void
+    {
+        $remaining = $planet->buildingQueue()->orderBy('position')->get();
+
+        if ($remaining->isEmpty()) {
+            return;
         }
 
+        $step = $removed->mode === 'destroy' ? 1 : -1;
         $roboticsCol = $this->registry->get(BuildingsEnumerator::BUILDING_ROBOT_FACTORY)->getName();
         $naniteCol = $this->registry->get(BuildingsEnumerator::BUILDING_NANO_FACTORY)->getName();
         $robotics = (int) ($planet->buildings->$roboticsCol ?? 0);
         $nanite = (int) ($planet->buildings->$naniteCol ?? 0);
         $this->queueSequenceService->rebuildAfterHeadRemoval(
             $remaining,
-            $firstItem->building_id,
+            $removed->building_id,
             time(),
             static fn (BuildingQueue $item): int => $item->building_id,
-            static function (BuildingQueue $item): void {
-                $item->target_level -= 1;
+            static function (BuildingQueue $item) use ($step): void {
+                $item->target_level += $step;
             },
-            function (BuildingQueue $item) use ($planet, $robotics, $nanite): int {
-                $itemCol = $this->registry->get($item->building_id)->getName();
-                $itemLvl = (int) ($planet->buildings->$itemCol ?? 0);
-
-                return $item->mode === 'build'
-                    ? $this->developmentsService->developmentTime($item->building_id, $itemLvl, $robotics, $nanite, 0, 0, false)
-                    : (int) $this->developmentsService->tearDownTime($item->building_id, $itemLvl, $robotics, $nanite);
-            }
+            fn (BuildingQueue $item): int => $item->mode === 'build'
+                ? $this->developmentsService->developmentTime($item->building_id, max(0, $item->target_level - 1), $robotics, $nanite, 0, 0, false)
+                : (int) $this->developmentsService->tearDownTime($item->building_id, max(1, $item->target_level + 1), $robotics, $nanite)
         );
 
         foreach ($remaining as $item) {
             $item->save();
         }
-
-        $nextItem = $remaining->first();
-
-        if (!$nextItem instanceof BuildingQueue) {
-            return true;
-        }
-
-        $planet->planet_b_building = $nextItem->end_time;
-        $planet->save();
-
-        return true;
     }
 
     /**
@@ -395,7 +443,7 @@ class BuildingQueueService
             $buildingCol = $this->registry->get($first->building_id)->getName();
             $currentLevel = (int) ($planet->buildings->$buildingCol ?? 0);
 
-            if ($forDestroy && $currentLevel === 0) {
+            if ($forDestroy && ($currentLevel < 1 || in_array($first->building_id, self::KEPT, true))) {
                 $first->delete();
                 $this->shiftPositionsDown($planet, 1);
 

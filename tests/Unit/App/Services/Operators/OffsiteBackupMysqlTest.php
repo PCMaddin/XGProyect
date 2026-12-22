@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Operators;
 
+use Symfony\Component\Process\InputStream;
+use Symfony\Component\Process\Process;
+use App\Services\Operators\DumpShell;
 use App\Console\Commands\Operators\RestoreBackup;
 use App\Console\Commands\Operators\RunBackup;
 use App\Services\Operators\OffsiteBackup;
@@ -22,6 +25,7 @@ use Tests\MysqlTestCase;
  * password fails the run (recorded). Needs restic and mariadb-dump.
  */
 #[CoversClass(OffsiteBackup::class)]
+#[CoversClass(DumpShell::class)]
 #[CoversClass(RunBackup::class)]
 #[CoversClass(RestoreBackup::class)]
 class OffsiteBackupMysqlTest extends MysqlTestCase
@@ -119,5 +123,39 @@ class OffsiteBackupMysqlTest extends MysqlTestCase
         }
 
         return $sums;
+    }
+
+    /**
+     * Regression: a backup ended by a restart left its lock in the
+     * repository, and no later one ran.
+     */
+    public function testABackupThatBrokeOffDoesNotBlockTheNext(): void
+    {
+        $this->assertSame(0, Artisan::call('xgp:backup:run'));
+        DB::connection('central')->table('backup_runs')->insert(['started_at' => time() - 86400, 'status' => 'running', 'databases' => '', 'message' => '']);
+
+        // what a killed restic leaves: a lock of a process that is gone
+        $env = ['RESTIC_REPOSITORY' => $this->repository, 'RESTIC_PASSWORD' => 'test-password'];
+        $restic = new Process(['restic', 'backup', '--stdin', '--stdin-filename', 'slow.sql'], null, $env, new InputStream());
+        $restic->start();
+
+        for ($try = 0; $try < 100 && (glob($this->repository . '/locks/*') ?: []) === []; $try++) {
+            usleep(100_000);
+        }
+
+        $restic->signal(SIGKILL);
+        $restic->wait();
+        $this->assertNotSame([], glob($this->repository . '/locks/*') ?: []);
+
+        $this->assertSame(0, Artisan::call('xgp:backup:run'), Artisan::output());
+        $this->assertSame([], glob($this->repository . '/locks/*') ?: []);
+        $this->assertSame(['ok', 'failed', 'ok'], DB::connection('central')->table('backup_runs')->orderBy('id')->pluck('status')->all());
+    }
+
+    public function testResticGetsTheKeysOfTheStorageFromTheConfiguration(): void
+    {
+        config(['offsite.credentials' => ['AWS_ACCESS_KEY_ID' => 'who', 'B2_ACCOUNT_ID' => '']]);
+
+        $this->assertSame('who-unset', app(DumpShell::class)->run('printf %s "$AWS_ACCESS_KEY_ID-${B2_ACCOUNT_ID-unset}"'));
     }
 }

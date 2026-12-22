@@ -170,4 +170,53 @@ class BuildingQueueServiceTest extends DatabaseTestCase
         $this->assertSame(1, $data['to_destroy']);
         $this->assertCount(2, $data['items']);
     }
+
+    /**
+     * Regression: the next order moved up without being paid, and cancelled
+     * in turn it gave its price "back": resources without end.
+     */
+    public function testCancellingOneOrderAfterTheOtherGivesBackNoMoreThanWasPaid(): void
+    {
+        $planet = $this->makePlanet();
+        $service = $this->service();
+        $service->add($planet, [], BuildingsEnum::BUILDING_CRYSTAL_MINE, 'build');
+        $service->add($planet, [], self::METAL_MINE, 'build');
+
+        $this->assertTrue($service->cancelFirst($planet, []));
+
+        // the second one runs now, and is paid
+        $first = BuildingQueue::query()->where('planet_id', 1)->sole();
+        $this->assertSame([1, self::METAL_MINE, 1], [$first->position, $first->building_id, $first->target_level]);
+        $this->assertLessThan(100000, (float) $planet->fresh()?->planet_metal);
+        $this->assertSame($first->end_time, (int) $planet->fresh()?->planet_b_building);
+
+        $this->assertTrue($service->cancelFirst($planet, []));
+        $this->assertSame([100000.0, 100000.0], [(float) $planet->fresh()?->planet_metal, (float) $planet->fresh()?->planet_crystal]);
+        $this->assertSame(0, (int) $planet->fresh()?->planet_b_building);
+    }
+
+    /**
+     * Regression: a level below zero for every request, each with a field
+     * gained; a moon base torn down gave three more fields every time.
+     */
+    public function testNothingIsTornDownThatIsNotThere(): void
+    {
+        $planet = $this->makePlanet(1.0e9, 1.0e9, 1.0e9);
+        $service = $this->service();
+        Buildings::where('building_planet_id', 1)->update(['building_metal_mine' => 2, 'building_terraformer' => 3, 'building_mondbasis' => 3]);
+        $planet = $planet->fresh() ?? $planet;
+
+        $this->assertFalse($service->add($planet, [], BuildingsEnum::BUILDING_CRYSTAL_MINE, 'destroy'));
+        $this->assertFalse($service->add($planet, [], BuildingsEnum::BUILDING_MONDBASIS, 'destroy'));
+        $this->assertFalse($service->add($planet, [], BuildingsEnum::BUILDING_TERRAFORMER, 'destroy'));
+
+        $this->assertTrue($service->add($planet, [], self::METAL_MINE, 'destroy'));
+        $this->assertTrue($service->add($planet, [], self::METAL_MINE, 'destroy'));
+        $this->assertFalse($service->add($planet, [], self::METAL_MINE, 'destroy'));
+        $this->assertSame([1, 0], BuildingQueue::query()->orderBy('position')->pluck('target_level')->all());
+
+        // the first teardown cancelled: the second starts a level higher
+        $service->cancelFirst($planet, []);
+        $this->assertSame([1], BuildingQueue::query()->pluck('target_level')->all());
+    }
 }

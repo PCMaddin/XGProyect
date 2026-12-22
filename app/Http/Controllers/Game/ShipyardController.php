@@ -129,6 +129,12 @@ class ShipyardController extends BaseController
             return null;
         }
 
+        // the page hides the button; nobody attacks on vacation, so nothing
+        // is built, and not while the shipyard itself is
+        if ($this->buildingInProgress || $this->userLibrary->isOnVacations($this->user)) {
+            return redirect('game.php?page=' . $this->page);
+        }
+
         $this->resourcesConsumed = [
             'metal' => (float) $this->planetInt('planet_metal'),
             'crystal' => (float) $this->planetInt('planet_crystal'),
@@ -352,21 +358,15 @@ class ShipyardController extends BaseController
 
     private function detectFacilityInProgress(): void
     {
-        $this->buildingInProgress = false;
+        // the order under way; the old column was never filled any more, so
+        // the shipyard went on building while it was itself rebuilt
+        $running = DB::table('building_queues')->where('planet_id', $this->planetInt('planet_id'))->where('position', 1)->value('building_id');
 
-        if ($this->planetInt('planet_b_building_id') === 0) {
-            return;
-        }
-
-        foreach (explode(';', $this->planetStr('planet_b_building_id')) as $entry) {
-            $building = (int) explode(',', $entry)[0];
-
-            if (in_array($building, [14, 15, 21], true)) {
-                $this->buildingInProgress = true;
-
-                return;
-            }
-        }
+        $this->buildingInProgress = in_array($this->asInt($running), [
+            Buildings::BUILDING_ROBOT_FACTORY,
+            Buildings::BUILDING_NANO_FACTORY,
+            Buildings::BUILDING_HANGAR,
+        ], true);
     }
 
     private function getMaxBuildableItems(int $itemId, int $requested): int

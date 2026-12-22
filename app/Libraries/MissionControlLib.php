@@ -18,6 +18,7 @@ use App\Libraries\Missions\Recycle;
 use App\Libraries\Missions\Spy;
 use App\Libraries\Missions\Stay;
 use App\Libraries\Missions\Transport;
+use App\Core\Enumerators\MissionsEnumerator;
 
 /**
  * Fleet-mission dispatcher for the tick. Ported from the legacy static class:
@@ -33,6 +34,18 @@ class MissionControlLib
 
     /** what a mission changes about a fleet: if any of it moved, it was processed */
     private const STATE = ['fleet_mess', 'fleet_start_time', 'fleet_end_time', 'fleet_end_stay', 'fleet_array', 'fleet_amount', 'fleet_resource_metal', 'fleet_resource_crystal', 'fleet_resource_deuterium'];
+
+    /** missions that need a planet or moon at their target */
+    private const NEEDS_TARGET = [
+        MissionsEnumerator::ATTACK,
+        MissionsEnumerator::ACS,
+        MissionsEnumerator::TRANSPORT,
+        MissionsEnumerator::DEPLOY,
+        MissionsEnumerator::STAY,
+        MissionsEnumerator::SPY,
+        MissionsEnumerator::DESTROY,
+        MissionsEnumerator::MISSILE,
+    ];
 
     public function arrivingFleets(): void
     {
@@ -133,7 +146,7 @@ class MissionControlLib
             try {
                 DB::transaction(function () use ($fleet, $mission): void {
                     $current = $this->claim($fleet);
-                    $dispatch = $current === null ? null : $this->dispatcherFor($mission, $current);
+                    $dispatch = $current === null || $this->turnedBack($mission, $current) ? null : $this->dispatcherFor($mission, $current);
 
                     if ($dispatch instanceof \Closure) {
                         $dispatch();
@@ -144,6 +157,61 @@ class MissionControlLib
                 report($e);
             }
         }
+    }
+
+    /**
+     * A fleet whose target is no longer there (moved away, given up, its
+     * player gone, a moon destroyed) flies home; missiles are lost. Before,
+     * the mission failed on every run, and the fleet never came back.
+     *
+     * @param array<string, mixed> $fleet
+     */
+    private function turnedBack(int $mission, array $fleet): bool
+    {
+        if (self::text($fleet['fleet_mess'] ?? '') !== '0' || !in_array($mission, self::NEEDS_TARGET, true)) {
+            return false;
+        }
+
+        $there = DB::table('planets')
+            ->where('planet_galaxy', $fleet['fleet_end_galaxy'] ?? 0)
+            ->where('planet_system', $fleet['fleet_end_system'] ?? 0)
+            ->where('planet_planet', $fleet['fleet_end_planet'] ?? 0)
+            ->where('planet_type', $fleet['fleet_end_type'] ?? 0)
+            ->exists();
+
+        if ($there) {
+            return false;
+        }
+
+        $row = DB::table('fleets')->where('fleet_id', $fleet['fleet_id'] ?? 0);
+
+        if ($mission === MissionsEnumerator::MISSILE) {
+            $row->delete();
+
+            return true;
+        }
+
+        $row->update([
+            'fleet_mess' => 1,
+            'fleet_group' => 0,
+            'fleet_end_stay' => 0,
+            // no holding time where there is nothing to hold at
+            'fleet_end_time' => $this->homeAt($fleet),
+        ]);
+
+        return true;
+    }
+
+    /**
+     * @param array<string, mixed> $fleet
+     */
+    private function homeAt(array $fleet): int
+    {
+        $arrival = (int) self::text($fleet['fleet_start_time'] ?? 0);
+        $end = (int) self::text($fleet['fleet_end_time'] ?? 0);
+        $stay = (int) self::text($fleet['fleet_end_stay'] ?? 0);
+
+        return $stay > $arrival ? $end - ($stay - $arrival) : $end;
     }
 
     /**

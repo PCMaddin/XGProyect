@@ -31,6 +31,10 @@ class ListVersions extends Command
                 return self::FAILURE;
             }
 
+            foreach ($versions->heldBack() as $version => $what) {
+                $this->warn('Version ' . $version . ' stays: its folder holds ' . $what . '. Move that to a folder that stays, then prune again.');
+            }
+
             $this->info($deleted === [] ? 'Nothing to prune.' : 'Deleted: ' . implode(', ', $deleted) . '.');
         }
 

@@ -16,4 +16,11 @@ return [
     'vf_resend' => '重新发送链接',
     'vf_resent' => '链接已发送，也请检查垃圾邮件文件夹。',
     'vf_resend_failed' => '邮件发送失败，请稍后再试。',
+    // a new address of a player who confirmed the one before
+    'vf_new_subject' => ':game – 请确认你的新电子邮件地址',
+    'vf_new_text' => ':name，你好！你在 :game 中填写了此地址。请点击确认；在此之前仍使用旧地址。',
+    'vf_new_deadline' => '链接有效期至 :date。',
+    'vf_new_not_you' => '不是你操作的？请忽略此邮件，不会有任何更改。',
+    'vf_changed_subject' => ':game – 你的电子邮件地址已更改',
+    'vf_changed_text' => ':name，你好！你在 :game 的账户的电子邮件地址已更改，此地址不再使用。不是你操作的？请立即联系 :contact。',
 ];

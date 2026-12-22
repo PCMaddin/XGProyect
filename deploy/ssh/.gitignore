@@ -1,0 +1,3 @@
+# the key for backups over sftp stays on the server
+*
+!.gitignore

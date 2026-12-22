@@ -217,6 +217,7 @@ return [
     'op_prune_help' => 'Löscht die Ordner unterhalb der kleinsten Version, auf der noch ein Universum spielt.',
     'op_pruned' => 'Gelöscht: :versions',
     'op_pruned_none' => 'Nichts zu löschen.',
+    'op_prune_kept' => ':version bleibt: Im Ordner liegt :what. Erst woandershin verschieben, dann noch einmal löschen.',
     'op_upgrade' => 'Universum heben',
     'op_upgrade_to' => 'auf Version',
     'op_upgrade_help' => 'Nur vorwärts: erst die Migrationen mit dem neuen Code, dann spielt das Universum darauf. In einer ruhigen Minute.',

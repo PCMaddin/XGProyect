@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  * of their own (the cache prefix or folder, the backup folder,
  * xgproyect-<slug>.log),
  * so nothing is shared between universes but the registry. Sessions live in
- * the universe's database or, on Redis, under its cache prefix: a session
+ * the universe's database, on Redis under its cache prefix, or in a folder
+ * of its own (SESSION_DRIVER=file): a session
  * of one universe is unknown in the others (player 5 there is someone else).
  */
 class InstanceContext
@@ -30,9 +31,10 @@ class InstanceContext
 
     /**
      * settings that get the universe's slug appended (log files before
-     * .log); the cache in files knows no prefix, it gets a folder of its own
+     * .log); the cache and the sessions in files know no prefix, they get a
+     * folder of their own (the player signed in here is another one there)
      */
-    private const PER_UNIVERSE = ['cache.prefix', 'cache.stores.file.path', 'backup.backup.name', 'logging.channels.single.path', 'logging.channels.daily.path'];
+    private const PER_UNIVERSE = ['cache.prefix', 'cache.stores.file.path', 'session.files', 'backup.backup.name', 'logging.channels.single.path', 'logging.channels.daily.path'];
 
     /** log channels that write the files above */
     private const LOG_CHANNELS = ['stack', 'single', 'daily'];
@@ -74,6 +76,12 @@ class InstanceContext
         }
 
         config($settings);
+
+        // unlike the cache, the session files do not make their folder
+        if (config('session.driver') === 'file' && !is_dir($settings['session.files'])) {
+            app('files')->ensureDirectoryExists($settings['session.files'], 0o770);
+        }
+
         $this->forgetLogChannels();
         DB::purge($connection);
         $this->forgetStores();

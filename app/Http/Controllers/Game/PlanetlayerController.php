@@ -183,6 +183,14 @@ class PlanetlayerController extends BaseController
             return;
         }
 
+        // the research goes with the planet, unpaid back, and the player
+        // counted as still researching: no laboratory could be built again
+        if (DB::table('research_queues')->whereIn('planet_id', array_filter([$this->int($this->planet, 'planet_id'), $this->int($this->planet, 'moon_id')]))->exists()) {
+            Functions::popupMessage(__('game/planetlayer.rl_error_research'), self::REDIRECT_TARGET, 3);
+
+            return;
+        }
+
         $destroyAt = time() + (PLANETS_LIFE_TIME * 3600);
         $currentPlanet = $this->int($this->user, 'current_planet');
         $userId = $this->int($this->user, 'id');

@@ -148,11 +148,27 @@ class UniverseArchive
             throw new RuntimeException('Not under public/, the web server would serve it: ' . $file);
         }
 
+        if (self::goesWithTheContainer(dirname($file))) {
+            throw new RuntimeException('Not in the container itself, the file would be gone with the next update: name one under ' . storage_path('app/backups') . '.');
+        }
+
         $this->shell->run(DumpShell::DUMP . ' | gzip > "$FILE"', ['DB' => $database, 'FILE' => $file]);
         $found = $this->shell->run('gzip -dc "$FILE" | grep -c "^CREATE TABLE" || true', ['FILE' => $file]);
         self::check($database, $tables, $found);
 
         return 'file:' . realpath($file);
+    }
+
+    /**
+     * In Docker only what is mounted outlives the container; its own files
+     * lie on the same device as its root.
+     */
+    public static function goesWithTheContainer(string $folder, string $mark = '/.dockerenv', string $root = '/'): bool
+    {
+        $of = stat($folder);
+        $own = stat($root);
+
+        return is_file($mark) && $of !== false && $own !== false && $of['dev'] === $own['dev'];
     }
 
     /**

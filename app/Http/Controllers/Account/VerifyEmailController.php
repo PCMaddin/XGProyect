@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Account;
 
 use App\Models\User;
+use App\Services\Account\EmailChange;
 use App\Services\Account\EmailVerification;
 use App\Services\Instances\InstanceContext;
 use Illuminate\Contracts\View\View;
@@ -35,6 +36,16 @@ class VerifyEmailController extends BaseController
         if ($user->email_verified_at === null) {
             $this->verification->confirm($user);
         }
+
+        return view('account.verified', ['game' => $this->context->link(url('game.php?page=overview'))]);
+    }
+
+    /**
+     * The link sent to the new address of a player (EmailChange).
+     */
+    public function change(string $token, EmailChange $change): View
+    {
+        abort_unless($change->confirm($token), 403);
 
         return view('account.verified', ['game' => $this->context->link(url('game.php?page=overview'))]);
     }

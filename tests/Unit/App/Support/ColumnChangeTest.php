@@ -60,4 +60,16 @@ class ColumnChangeTest extends DatabaseTestCase
             'no number' => ['metal', NAN],
         ];
     }
+
+    /**
+     * Regression: a float as text has 14 digits; a stock of a few hundred
+     * billions lost its last units with every booking.
+     */
+    public function testEveryDigitOfALargeAmountCounts(): void
+    {
+        DB::table('deep_space_debris')->insert(['galaxy' => 1, 'system' => 1, 'metal' => 0, 'crystal' => 0, 'updated_at' => 1]);
+        DB::table('deep_space_debris')->update(['metal' => ColumnChange::add('metal', 123456789012345.67)]);
+
+        $this->assertEqualsWithDelta(123456789012345.67, DB::table('deep_space_debris')->value('metal'), 0.02);
+    }
 }

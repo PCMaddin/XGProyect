@@ -48,6 +48,7 @@ return [
     'pr_error_email_invalid_characters' => 'E-mail %s zawiera niedozwolone znaki lub ma niedozwoloną długość!',
     'pr_error_nick_in_use' => 'Ta nazwa jest już używana w grze!',
     'pr_error_email_in_use' => 'Ten e-mail jest już używany w grze!',
+    'pr_email_link_sent' => 'Wysłaliśmy link na adres :email. Twój adres zmieni się, gdy go otworzysz; do tego czasu obowiązuje stary.',
     'pr_delete_mode_active' => 'To konto zostanie usunięte %s',
     'pr_fleet_escape' => 'Flota ucieka przed przeważającymi agresorami (5:1, z admirałem 3:1)',
     'pr_two_factor' => 'Logowanie dwuetapowe',

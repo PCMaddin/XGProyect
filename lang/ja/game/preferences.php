@@ -48,6 +48,7 @@ return [
     'pr_error_email_invalid_characters' => 'メールアドレス %s に無効な文字が含まれているか、長さが不正です！',
     'pr_error_nick_in_use' => 'このニックネームはすでに使用されています！',
     'pr_error_email_in_use' => 'このメールアドレスはすでに使用されています！',
+    'pr_email_link_sent' => ':email にリンクを送信しました。リンクを開くとアドレスが変わります。それまでは以前のアドレスのままです。',
     'pr_delete_mode_active' => 'このアカウントは %s に削除されます',
     'pr_fleet_escape' => '圧倒的な攻撃側から艦隊を退避させる（5:1、アドミラル雇用時は 3:1）',
     'pr_two_factor' => '2段階認証',

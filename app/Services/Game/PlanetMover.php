@@ -104,7 +104,8 @@ class PlanetMover
     {
         $fleets = DB::table('fleets')
             ->where('fleet_mission', MissionsEnumerator::STAY)
-            ->where('fleet_mess', 0)
+            // on the way there, or there already (2)
+            ->whereIn('fleet_mess', [0, 2])
             ->where('fleet_end_galaxy', $origin[0])
             ->where('fleet_end_system', $origin[1])
             ->where('fleet_end_planet', $origin[2])

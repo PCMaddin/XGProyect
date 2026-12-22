@@ -27,6 +27,11 @@ class Colonize extends Missions
     {
         if ($fleetRow['fleet_mess'] == 0) {
             $this->tryToColonize($fleetRow);
+
+            // bugfix: when the flight home was over too (nobody looked for
+            // that long), the fleet as it was before landed as well: cargo
+            // twice, and the colony ship back. It lands on the next run
+            return;
         }
 
         if ($fleetRow['fleet_end_time'] < time()) {

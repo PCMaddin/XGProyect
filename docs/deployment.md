@@ -72,7 +72,7 @@ Danach:
 
 ```bash
 cd deploy
-docker compose exec app php artisan xgp:operator:create   # Zugang zu /operator
+docker compose exec app php artisan xgp:operator:create du@example.com   # Zugang zu /operator
 docker compose exec app php artisan xgp:instance:create nov --name="November" …
 ```
 
@@ -80,6 +80,10 @@ Universen, Betreiber und alle anderen Befehle aus
 [universes.md](universes.md) laufen so mit `docker compose exec app php
 artisan …`. Der Datenbank-Benutzer darf die Datenbanken der Universen
 (`xgp_uni_<slug>`) anlegen; das setzt `deploy.sh` bei jedem Lauf.
+
+In `deploy/.env` stehen Werte mit `$` (etwa ein Passwort) in einfachen
+Anführungszeichen, sonst ersetzt Compose das Zeichen und was darauf folgt:
+`MAIL_PASSWORD='ab$cd'`. Alle Uhrzeiten des Schedulers sind UTC.
 
 ## Updates
 
@@ -104,7 +108,9 @@ Ablauf:
    braucht jedes Release eine höhere Nummer in `config/version.php`.
 3. Neue App-Container neben den alten starten. Jeder rendert zuerst
    intern die Startseite und nimmt erst danach Anfragen an. Ein Container,
-   der das nicht schafft, bekommt nie eine Anfrage.
+   der das nicht schafft, bekommt nie eine Anfrage. Bricht `deploy.sh` bis
+   hierher irgendwo ab, trägt es wieder das vorige Release in `deploy/.env`
+   ein; auch ein Neustart des Servers startet dann das alte.
 4. Erst wenn alle neuen bereit sind, beenden die alten ihre laufenden
    Anfragen und gehen. Caddy findet die Container über das interne DNS und
    wiederholt eine Anfrage, die einen gerade stoppenden Container trifft,
@@ -151,7 +157,7 @@ cd deploy
 docker compose ps                         # Zustand, „healthy“ bei app und web
 docker compose logs -f web                # Zugriffe
 docker compose logs -f scheduler          # xgp:tick jede Minute
-docker compose exec app tail -f storage/logs/xgproyect.log
+docker compose exec app sh -c 'tail -f storage/logs/xgproyect-$(date +%F).log'
 docker compose exec app php artisan xgp:instance:list
 ```
 
@@ -163,6 +169,19 @@ docker compose exec app php artisan xgp:instance:list
   Image). Wiederherstellen und Einrichten: [universes.md](universes.md),
   Abschnitt „Backups auf einem zweiten Server“.
 
+  **Backups über sftp:** Der Schlüssel liegt in `deploy/ssh/` (nicht im Git,
+  nicht im Image) und muss dem Benutzer `www-data` (33) gehören:
+
+  ```bash
+  cd deploy/ssh
+  ssh-keygen -t ed25519 -N '' -f id_ed25519
+  ssh-keyscan backup.example.com > known_hosts   # Fingerabdruck mit dem des Anbieters vergleichen
+  sudo chown 33:33 id_ed25519 known_hosts && sudo chmod 600 id_ed25519
+  ```
+
+  `id_ed25519.pub` auf dem Backup-Server eintragen, dann
+  `XGP_BACKUP_REPOSITORY=sftp:user@backup.example.com:/pfad`.
+
   Dazu `deploy/.env` getrennt vom Server aufbewahren: Ohne `APP_KEY` und
   `XGP_SECRETWORD` sind Sitzungen und gespeicherte Geheimnisse (z. B.
   Zwei-Faktor) nicht mehr lesbar, ohne `XGP_BACKUP_PASSWORD` das Backup.
@@ -173,7 +192,9 @@ docker compose exec app php artisan xgp:instance:list
 
 Wie viele Spieler trägt der Server? Das misst du auf dem Zielserver selbst,
 bevor Tester kommen. Der Test läuft in einem eigenen Universum, nie in einem
-mit echten Spielern:
+mit echten Spielern. Mit dem ersten Universum zeigt der Server die Lobby
+statt des installierten Spiels; spielen dort schon Leute, verweigert der
+erste Befehl deshalb, bis du es mit `xgp:instance:adopt` übernommen hast:
 
 ```bash
 cd deploy

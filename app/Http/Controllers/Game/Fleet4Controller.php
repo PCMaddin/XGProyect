@@ -8,6 +8,7 @@ use App\Libraries\Missions\CombatMission;
 use App\Services\Game\SystemEspionageService;
 use App\Services\Game\DeepSpaceDebrisService;
 use App\Support\FleetShips;
+use App\Services\Game\FleetRoute;
 use App\Services\Game\PlayerClassService;
 use App\Enums\Module;
 use App\Services\FormatService;
@@ -43,6 +44,7 @@ use App\Libraries\Users;
  * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  * @SuppressWarnings("PHPMD.ExcessiveClassLength")
  * @SuppressWarnings("PHPMD.TooManyMethods")
+ * @SuppressWarnings("PHPMD.TooManyFields")
  */
 class Fleet4Controller extends BaseController
 {
@@ -100,6 +102,9 @@ class Fleet4Controller extends BaseController
     /** the plunder priority an admiral chose */
     private string $lootPriority = '';
 
+    /** seconds the other fleets of the group wait for this one */
+    private int $groupWait = 0;
+
     private bool $ownPlanet = false;
 
     private bool $occupiedPlanet = false;
@@ -150,6 +155,13 @@ class Fleet4Controller extends BaseController
         }
 
         $this->setInputsData($request);
+
+        // the target, the ships or the planet changed since the third step
+        // (another tab), or a mission it did not offer
+        if (!FleetRoute::matches($this->sessionFleetData(), $this->planetInt('planet_id'), $this->cleanInput['mission'])) {
+            return redirect('game.php?page=fleet1');
+        }
+
         $this->getTarget();
 
         if ($this->runValidations()) {
@@ -286,16 +298,13 @@ class Fleet4Controller extends BaseController
         $target = $this->sessionTarget();
         $group = $this->asInt($target['group'] ?? 0);
 
-        if ($group <= 0 || $this->cleanInput['mission'] !== Missions::ACS) {
+        if ($this->cleanInput['mission'] !== Missions::ACS) {
             return true;
         }
 
-        $targetString = 'g' . $this->asInt($target['galaxy'] ?? 0)
-            . 's' . $this->asInt($target['system'] ?? 0)
-            . 'p' . $this->asInt($target['planet'] ?? 0)
-            . 't' . $this->asInt($target['type'] ?? 0);
-
-        if ($this->asString($target['acs_target'] ?? '') === $targetString && $this->acsGroupCount($group) > 0 && $this->invitedTo($group)) {
+        // bugfix: the target of the group came from the form; a fleet to a
+        // planet next door fought at the group's far away target
+        if ($group > 0 && $this->isTargetOfGroup($group, $target) && $this->invitedTo($group)) {
             $this->fleetData['fleet_group'] = $group;
 
             return true;
@@ -354,7 +363,7 @@ class Fleet4Controller extends BaseController
 
         $this->applyMissionMessages($mission, $fleet);
 
-        if ($mission === Missions::EXPEDITION && !$this->occupiedPlanet) {
+        if ($mission === Missions::EXPEDITION) {
             $this->validateExpedition();
         } elseif ($mission === Missions::RECYCLE && $this->inDeepSpace()) {
             // the debris in deep space belongs to nobody
@@ -390,9 +399,10 @@ class Fleet4Controller extends BaseController
     private function isMissionShipValid(int $mission, array $fleet): bool
     {
         return match ($mission) {
-            Missions::ATTACK => !$this->ownPlanet,
+            Missions::ATTACK, Missions::ACS => !$this->ownPlanet,
             Missions::SPY => isset($fleet[Ships::SHIP_ESPIONAGE_PROBE]) && !$this->ownPlanet,
             Missions::COLONIZE => isset($fleet[Ships::SHIP_COLONY_SHIP]),
+            Missions::EXPEDITION => $this->asInt($this->sessionTarget()['planet'] ?? 0) === MAX_PLANET_IN_SYSTEM + 1 && !$this->inDeepSpace(),
             Missions::RECYCLE => $this->inDeepSpace()
                 ? isset($fleet[Ships::SHIP_PATHFINDER]) && $this->deepSpaceDebris() > 0
                 : !$this->isEmptyDebris(),
@@ -588,7 +598,8 @@ class Fleet4Controller extends BaseController
         $stayTime = 0;
 
         if ($this->cleanInput['mission'] === Missions::EXPEDITION) {
-            $stayDuration = $this->cleanInput['expeditiontime'] * 3600;
+            // at least an hour out there, also when the form names none
+            $stayDuration = max(1, $this->cleanInput['expeditiontime']) * 3600;
             $stayTime = $startTime + $stayDuration;
         }
 
@@ -598,7 +609,9 @@ class Fleet4Controller extends BaseController
         }
 
         $endTime = $stayDuration + (2 * $duration) + $baseTime;
-        $group = $this->asInt($this->sessionTarget()['group'] ?? 0);
+        // only a fleet accepted into the group: a transport with the group's
+        // number in its form put off the attack of strangers
+        $group = $this->asInt($this->fleetData['fleet_group']);
 
         if ($group !== 0) {
             [$startTime, $endTime] = $this->syncAcsGroupTimes($group, $startTime, $endTime);
@@ -652,13 +665,8 @@ class Fleet4Controller extends BaseController
             return [$startTime, $endTime];
         }
 
-        DB::update(
-            $this->prepareSql(
-                'UPDATE `' . FLEETS . '` SET `fleet_start_time` = ?, `fleet_end_time` = `fleet_end_time` + ?
-                WHERE `fleet_group` = ?;'
-            ),
-            [$startTime, $startTime - $acsStartTime, $group]
-        );
+        // the others wait for this one, once it really flies (sendFleet)
+        $this->groupWait = $startTime - $acsStartTime;
 
         return [$startTime, $endTime + ($startTime - $acsStartTime)];
     }
@@ -666,6 +674,16 @@ class Fleet4Controller extends BaseController
     private function sendFleet(): void
     {
         DB::transaction(function (): void {
+            if ($this->groupWait > 0) {
+                DB::update(
+                    $this->prepareSql(
+                        'UPDATE `' . FLEETS . '` SET `fleet_start_time` = ?, `fleet_end_time` = `fleet_end_time` + ?
+                        WHERE `fleet_group` = ? AND `fleet_mess` = 0;'
+                    ),
+                    [$this->fleetData['fleet_start_time'], $this->groupWait, $this->fleetData['fleet_group']]
+                );
+            }
+
             $assignments = array_map(fn (string $column): string => '`' . $column . '` = ?', array_keys($this->fleetData));
 
             DB::insert(
@@ -730,14 +748,18 @@ class Fleet4Controller extends BaseController
         return DB::table('acs_members')->where('acs_group_id', $group)->where('acs_user_id', $this->userInt('id'))->exists();
     }
 
-    private function acsGroupCount(int $group): int
+    /**
+     * @param array<string, mixed> $target
+     */
+    private function isTargetOfGroup(int $group, array $target): bool
     {
-        $row = DB::selectOne(
-            $this->prepareSql('SELECT COUNT(`acs_id`) AS `acs_amount` FROM `' . ACS . '` WHERE `acs_id` = ?;'),
-            [$group]
-        );
-
-        return is_object($row) ? $this->asInt(get_object_vars($row)['acs_amount'] ?? 0) : 0;
+        return DB::table('acs')
+            ->where('acs_id', $group)
+            ->where('acs_galaxy', $this->asInt($target['galaxy'] ?? 0))
+            ->where('acs_system', $this->asInt($target['system'] ?? 0))
+            ->where('acs_planet', $this->asInt($target['planet'] ?? 0))
+            ->where('acs_planet_type', $this->asInt($target['type'] ?? 0))
+            ->exists();
     }
 
     /**
@@ -838,10 +860,5 @@ class Fleet4Controller extends BaseController
     private function asInt(mixed $value): int
     {
         return is_numeric($value) ? (int) $value : 0;
-    }
-
-    private function asString(mixed $value): string
-    {
-        return is_scalar($value) ? (string) $value : '';
     }
 }

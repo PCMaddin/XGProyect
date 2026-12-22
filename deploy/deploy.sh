@@ -82,6 +82,11 @@ else
 fi
 export XGP_RELEASE="$release"
 
+# whatever ends this before the new release serves: the next start of a
+# container (a reboot, "docker compose up") takes the release before
+keep_previous() { sed -i "s|^XGP_RELEASE=.*|XGP_RELEASE=$previous|" .env; }
+trap keep_previous EXIT
+
 # --- database and Redis ------------------------------------------------------
 
 say "Database and Redis"
@@ -117,6 +122,13 @@ app_containers() {
     docker ps -q --filter label=com.docker.compose.project=xgproyect \
         --filter label=com.docker.compose.service=app --filter label=com.docker.compose.oneoff=False
 }
+
+# a stopped one of an older release: "up" would start it again instead of a
+# new one, and the old code would go on serving beside the new
+for state in exited created dead; do
+    docker ps -aq --filter label=com.docker.compose.project=xgproyect \
+        --filter label=com.docker.compose.service=app --filter label=com.docker.compose.oneoff=False --filter "status=$state"
+done | xargs -r docker rm >/dev/null
 
 mapfile -t old < <(app_containers)
 
@@ -168,10 +180,11 @@ if [ -n "$broken" ] || [ "$ready" -ne "${#new[@]}" ]; then
     echo "The new app containers did not get healthy or did not render the start page; they are removed, $previous keeps serving."
     docker logs --tail 50 "${broken:-${new[0]}}" || true
     docker rm -f "${new[@]}" >/dev/null
-    sed -i "s|^XGP_RELEASE=.*|XGP_RELEASE=$previous|" .env
     docker image rm "xgproyect-app:$release" >/dev/null 2>&1 || true
     exit 1
 fi
+
+trap - EXIT
 
 if [ "${#old[@]}" -gt 0 ]; then
     say "Stopping the ${#old[@]} app containers of the previous release"

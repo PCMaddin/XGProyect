@@ -41,7 +41,7 @@ use Tests\MysqlTestCase;
 #[CoversClass(SelectInstance::class)]
 class InstancesMysqlTest extends MysqlTestCase
 {
-    private const DATABASES = ['xgp_test_u1', 'xgp_test_u2', 'xgp_uni_zz_test_2030_05', 'xgp_uni_zz_test_2030_06'];
+    private const DATABASES = ['xgp_test_u1', 'xgp_test_u2', 'xgp_uni_zz_test_2030_05', 'xgp_uni_zz_test_2030_06', 'xgp_uni_zz_test_1'];
 
     /** skipped without MariaDB: nothing to clean up */
     private bool $prepared = false;
@@ -423,6 +423,17 @@ class InstancesMysqlTest extends MysqlTestCase
         $this->assertSame(['Beta', 'Alpha'], array_column(app(SeasonResults::class)->forUniverse('u1')['buildings'] ?? [], 'name'));
 
         $this->get('/universes')->assertOk()->assertSee('Hall of fame')->assertSeeInOrder(['Total', 'Beta', '+600 DM', 'Alpha', '+400 DM']);
+
+        // opened once more and closed again: without a prize handed out the
+        // rankings are new, afterwards they stay (each prize was paid twice)
+        $results = fn () => DB::connection('central')->table('season_results')->where('universe', 'u1');
+        $results()->update(['frozen_at' => 1]);
+        app(SeasonResults::class)->freeze($universe, 2);
+        $this->assertSame(0, $results()->where('frozen_at', 1)->count());
+
+        $results()->where('category', 'total')->where('rank', 1)->update(['claimed_at' => 3]);
+        app(SeasonResults::class)->freeze($universe, 4);
+        $this->assertSame([0, 1], [$results()->where('frozen_at', 4)->count(), $results()->whereNotNull('claimed_at')->count()]);
     }
 
     public function testTheInstalledGameIsAdopted(): void
@@ -551,5 +562,62 @@ class InstancesMysqlTest extends MysqlTestCase
         foreach (self::DATABASES as $database) {
             DB::connection('central')->statement('DROP DATABASE IF EXISTS `' . $database . '`');
         }
+    }
+
+    /**
+     * Regression: a test universe beside a single game sent every player
+     * to a lobby where their game was not listed.
+     */
+    public function testNoUniverseIsPutBesideASingleGameWithPlayers(): void
+    {
+        $user = new User(['name' => 'Resident', 'email' => 'resident@example.com', 'password' => 'secret-password', 'home_planet_id' => 1, 'current_planet' => 1]);
+        $user->save();
+
+        try {
+            $this->createUniverse('u1', 'xgp_test_u1')->expectsOutputToContain('xgp:instance:adopt')->assertFailed();
+            $this->assertFalse(app(InstanceRegistry::class)->enabled());
+
+            // bots and the staff are no players
+            $user->forceFill(['user_is_bot' => 1])->save();
+            $this->createUniverse('u1', 'xgp_test_u1')->assertSuccessful();
+        } finally {
+            User::whereKey($user->id)->delete();
+        }
+    }
+
+    public function testAFailedCreationLeavesNothingInTheWay(): void
+    {
+        $this->command('xgp:instance:create', [
+            'slug' => 'u1', '--name' => 'Universe One', '--database' => 'xgp_test_u1',
+            '--admin-name' => 'Admin1', '--admin-email' => str_repeat('a', 300) . '@example.com', '--admin-password' => 'secret-password',
+        ])->assertFailed();
+
+        $this->createUniverse('u1', 'xgp_test_u1')->assertSuccessful();
+    }
+
+    public function testAMonthlyNumberCountsUpOnceAMonth(): void
+    {
+        config(['instances.monthly' => ['slug' => 'zz-test-:number', 'name' => 'Universe :number', 'mode' => 'play2win', 'payments' => '', 'options' => '', 'keep_open' => 0, 'duration' => '', 'bots' => 0,
+            'admin' => ['name' => 'Monthly', 'email' => 'monthly@example.com', 'password' => 'secret-password']]]);
+
+        $this->command('xgp:instance:monthly', ['--date' => '2030-05-01'])->expectsOutputToContain('zz-test-1')->assertSuccessful();
+        $this->command('xgp:instance:monthly', ['--date' => '2030-05-02'])->expectsOutputToContain('zz-test-1 exists already')->assertSuccessful();
+        $this->assertCount(1, app(InstanceRegistry::class)->all());
+    }
+
+    public function testInFilesEveryUniverseKeepsItsOwnSessions(): void
+    {
+        $folder = sys_get_temp_dir() . '/xgp-sessions-' . getmypid();
+        config(['session.driver' => 'file', 'session.files' => $folder]);
+        $this->createUniverse('u1', 'xgp_test_u1')->assertSuccessful();
+        $universe = app(InstanceRegistry::class)->find('u1');
+        $this->assertNotNull($universe);
+
+        app(InstanceContext::class)->runIn($universe, function () use ($folder): void {
+            $this->assertSame($folder . '_u1', config('session.files'));
+            $this->assertDirectoryExists($folder . '_u1');
+        });
+        $this->assertSame($folder, config('session.files'));
+        rmdir($folder . '_u1');
     }
 }

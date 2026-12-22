@@ -157,10 +157,19 @@ class VersionsTest extends DatabaseTestCase
         $map = json_decode((string) file_get_contents($this->folder . '/map.json'), true);
         $this->assertSame(['current' => '4.0.0', 'root' => $this->folder . '/versions', 'universes' => ['old' => '3.9.0']], $map);
 
-        // the same version from another build: a warning, the code there stays
+        // the same number from another build: its universes played on this code
+        // last. What was written there since stays
+        file_put_contents($copy . '/storage/logs/laravel.log', 'written there');
+        file_put_contents($this->folder . '/source/README.md', 'read me again');
+        $this->command('xgp:versions:sync')->expectsOutputToContain('is in ' . $copy)->assertSuccessful();
+        $this->assertSame('read me', file_get_contents($copy . '/README.md'));
         putenv('XGP_RELEASE=abc-2');
-        $this->command('xgp:versions:sync')->expectsOutputToContain('WARNING')->assertSuccessful();
-        $this->assertSame("abc-1\n", file_get_contents($copy . '/.release'));
+        $this->command('xgp:versions:sync')->expectsOutputToContain('renewed (release abc-2, before: abc-1)')->assertSuccessful();
+        $this->assertSame("abc-2\n", file_get_contents($copy . '/.release'));
+        $this->assertSame('read me again', file_get_contents($copy . '/README.md'));
+        $this->assertSame('written there', file_get_contents($copy . '/storage/logs/laravel.log'));
+        $this->assertTrue(is_link($copy . '/.env'));
+        $this->assertSame([], glob($this->folder . '/versions/.{copying,before}-*', GLOB_BRACE) ?: []);
         putenv('XGP_RELEASE');
 
         // nothing pinned any more: no map
@@ -372,5 +381,44 @@ class VersionsTest extends DatabaseTestCase
         $this->assertInstanceOf(PendingCommand::class, $pending);
 
         return $pending;
+    }
+
+    /**
+     * Regression: on a server without Docker the first checkout holds the
+     * real .env the others link to. Pruned, the game was down, its key and
+     * the database password gone.
+     */
+    public function testAFolderWithTheOnlySettingsOrBackupsIsNotPruned(): void
+    {
+        $this->stubVersion('3.7.0');
+        unlink($this->folder . '/source/.env');
+        file_put_contents($this->folder . '/versions/3.8.0/.env', 'APP_KEY=x');
+        symlink($this->folder . '/versions/3.8.0/.env', $this->folder . '/source/.env');
+        symlink($this->folder . '/versions/3.8.0/.env', $this->folder . '/versions/3.7.0/.env');
+        File::makeDirectory($this->folder . '/versions/3.9.0/storage/app/backups', 0o755, true);
+        file_put_contents($this->folder . '/versions/3.9.0/storage/app/backups/.gitignore', '*');
+        $this->assertSame(['3.8.0' => '.env'], $this->versions->heldBack());
+        file_put_contents($this->folder . '/versions/3.9.0/storage/app/backups/u1.sql.gz', 'x');
+        // a link to a folder is removed as a link
+        symlink($this->folder . '/source', $this->folder . '/versions/3.7.0/public/storage');
+
+        $this->command('xgp:versions', ['--prune' => true])
+            ->expectsOutputToContain('Version 3.8.0 stays: its folder holds .env')
+            ->expectsOutputToContain('Version 3.9.0 stays: its folder holds storage/app')
+            ->expectsOutputToContain('Deleted: 3.7.0.')
+            ->assertSuccessful();
+        $this->assertSame('APP_KEY=x', file_get_contents($this->folder . '/source/.env'));
+        $this->assertFileExists($this->folder . '/source/artisan');
+    }
+
+    public function testACheckoutInTheVersionsFolderIsNotCopiedOverItself(): void
+    {
+        $this->stubVersion('4.0.0');
+        putenv('XGP_RELEASE=abc-3');
+        $versions = new Versions($this->registry, $this->folder . '/versions', $this->folder . '/versions/4.0.0', $this->folder . '/map.json');
+
+        $this->assertStringContainsString('runs from', $versions->sync()[0]);
+        putenv('XGP_RELEASE');
+        $this->assertFileDoesNotExist($this->folder . '/versions/4.0.0/.release');
     }
 }

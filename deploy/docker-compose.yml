@@ -39,6 +39,8 @@ services:
       - public:/srv/public
       # every version of the code a universe still plays on (xgp:versions)
       - versions:/srv/versions
+      # the key for backups over sftp (docs/deployment.md)
+      - ./ssh:/var/www/.ssh:ro
     deploy:
       replicas: ${APP_REPLICAS:-2}
     # php-fpm ends the requests it is serving, then stops
@@ -54,6 +56,7 @@ services:
     volumes:
       - storage:/srv/app/storage
       - versions:/srv/versions
+      - ./ssh:/var/www/.ssh:ro
     healthcheck:
       disable: true
     stop_grace_period: 120s

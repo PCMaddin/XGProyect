@@ -8,6 +8,7 @@
 .env.*
 !.env.example
 deploy/.env
+deploy/ssh
 config/xgp-db-config.php
 bootstrap/cache/*.php
 node_modules

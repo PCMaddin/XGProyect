@@ -90,9 +90,9 @@ abstract class BuildingsController extends BaseController
             return redirect('game.php?page=' . $this->page);
         }
 
-        if ($cmd === 'insert' && $this->canInitBuildAction($building, $user, $planet)) {
+        if ($cmd === 'insert' && $this->mayOrder($building, $user, $planet)) {
             $this->queueService->add($planetModel, $user, $building, 'build');
-        } elseif ($cmd === 'destroy' && $this->canInitBuildAction($building, $user, $planet)) {
+        } elseif ($cmd === 'destroy' && $this->mayOrder($building, $user, $planet)) {
             $this->queueService->add($planetModel, $user, $building, 'destroy');
         } elseif ($cmd === 'cancel') {
             $this->queueService->cancelFirst($planetModel, $user);
@@ -354,9 +354,13 @@ abstract class BuildingsController extends BaseController
      * @param  array<string,mixed>  $user
      * @param  array<string,mixed>  $planet
      */
-    private function canInitBuildAction(int $buildingId, array $user, array $planet): bool
+    private function mayOrder(int $buildingId, array $user, array $planet): bool
     {
-        return in_array($buildingId, $this->resolveAllowedBuildings($user, $planet), true);
+        // what the page does not offer cannot be ordered by hand either: on
+        // vacation nobody attacks, so nothing is built
+        return self::asInt($user['preference_vacation_mode'] ?? 0) === 0 &&
+            in_array($buildingId, $this->resolveAllowedBuildings($user, $planet), true) &&
+            !$this->isWorkInProgress($buildingId, $user, $planet);
     }
 
     /**

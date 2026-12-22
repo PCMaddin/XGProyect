@@ -20,6 +20,7 @@ use Throwable;
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
  * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 class InstanceProvisioner
 {
@@ -89,10 +90,33 @@ class InstanceProvisioner
             }
         }
 
-        $this->createDatabase($instance->database);
+        $this->refuseBesidePlayers();
+        $isNew = $this->createDatabase($instance->database);
         $options += $this->inheritedOptions();
 
-        $this->context->runIn($instance, function () use ($instance, $adminName, $adminEmail, $adminPassword, $options, $bots): void {
+        try {
+            $this->install($instance, [$adminName, $adminEmail, $adminPassword], $options, $bots);
+        } catch (Throwable $e) {
+            // a half game would refuse every other try ("holds a game already")
+            if ($isNew) {
+                DB::connection(InstanceRegistry::CONNECTION)->statement('DROP DATABASE IF EXISTS `' . $instance->database . '`');
+            }
+
+            throw $e;
+        }
+
+        $this->registry->register($instance);
+        $this->registry->setRewardPlan($instance->slug, RewardPlan::configured());
+        app(Versions::class)->writeMap();
+    }
+
+    /**
+     * @param array{0: string, 1: string, 2: string} $admin   name, e-mail and password
+     * @param array<string, string>                  $options
+     */
+    private function install(Instance $instance, array $admin, array $options, int $bots): void
+    {
+        $this->context->runIn($instance, function () use ($instance, $admin, $options, $bots): void {
             if (DB::connection()->getSchemaBuilder()->hasTable('migrations')) {
                 throw new RuntimeException('The database ' . $instance->database . ' holds a game already.');
             }
@@ -104,7 +128,7 @@ class InstanceProvisioner
             // the options were read before the seeders wrote them
             $this->context->activate($instance);
 
-            $this->admins->create($adminName, $adminEmail, $adminPassword);
+            $this->admins->create(...$admin);
             $this->writeOptions(['game_name' => $instance->name, 'premium_mode' => $instance->mode] + $options);
 
             if ($bots > 0) {
@@ -112,10 +136,30 @@ class InstanceProvisioner
                 app(BotService::class)->createBots($bots, 1, MAX_GALAXY_IN_WORLD);
             }
         });
+    }
 
-        $this->registry->register($instance);
-        $this->registry->setRewardPlan($instance->slug, RewardPlan::configured());
-        app(Versions::class)->writeMap();
+    /**
+     * With the first universe the lobby takes over, and the base database
+     * is played only as a universe of its own. A single game with players
+     * would be gone for all of them, a test universe on the side included.
+     */
+    private function refuseBesidePlayers(): void
+    {
+        $base = DB::connection(InstanceRegistry::CONNECTION);
+
+        if ($this->registry->all() !== [] || !$base->getSchemaBuilder()->hasTable('users')) {
+            return;
+        }
+
+        $players = $base->table('users')->where('authlevel', 0);
+
+        if ($base->getSchemaBuilder()->hasColumn('users', 'user_is_bot')) {
+            $players->where('user_is_bot', 0);
+        }
+
+        if ($players->exists()) {
+            throw new RuntimeException('Players play in the base game already; with a universe beside it only the universes of the lobby are open. Make it one first: php artisan xgp:instance:adopt <slug> --name=<name>.');
+        }
     }
 
     /**
@@ -262,7 +306,10 @@ class InstanceProvisioner
         return array_filter($values, static fn (mixed $value): bool => is_string($value) && $value !== '');
     }
 
-    private function createDatabase(string $database): void
+    /**
+     * @return bool whether it was not there before
+     */
+    private function createDatabase(string $database): bool
     {
         $connection = DB::connection(InstanceRegistry::CONNECTION);
 
@@ -270,8 +317,12 @@ class InstanceProvisioner
             throw new RuntimeException('Universes need a MySQL or MariaDB server.');
         }
 
+        // raw: the table prefix must not reach information_schema
+        $isNew = $connection->select('SELECT 1 FROM information_schema.schemata WHERE schema_name = ?', [$database]) === [];
         // the name is checked against self::DATABASE: nothing to escape
         $connection->statement('CREATE DATABASE IF NOT EXISTS `' . $database . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+
+        return $isNew;
     }
 
     /**

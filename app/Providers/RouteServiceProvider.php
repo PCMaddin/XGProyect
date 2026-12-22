@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Services\Operators\OperatorLogin;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
 use Illuminate\Http\Request;
@@ -54,6 +55,8 @@ class RouteServiceProvider extends ServiceProvider
 
     /**
      * Configure the rate limiters for the application.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
      */
     protected function configureRateLimiting(): void
     {
@@ -85,14 +88,23 @@ class RouteServiceProvider extends ServiceProvider
             ];
         });
 
-        // the operators' sign-in: few tries per address and per account
+        // the operators' sign-in: few tries per address and per account. The
+        // code names no account: it counts for the operator whose password
+        // was right in this session. (Counted for the empty e-mail, five
+        // requests a minute of a stranger kept every operator out.)
         RateLimiter::for('operator-login', function (Request $request) {
             $email = $request->input('email');
+            $email = is_string($email) ? mb_strtolower(trim($email)) : '';
+            $pending = OperatorLogin::pendingId($request);
+            $limits = [Limit::perMinute(10)->by('ip:' . $request->ip())];
 
-            return [
-                Limit::perMinute(10)->by('ip:' . $request->ip()),
-                Limit::perMinute(5)->by('email:' . mb_strtolower(is_string($email) ? $email : '')),
-            ];
+            if ($email !== '') {
+                $limits[] = Limit::perMinute(5)->by('email:' . $email);
+            } elseif ($pending > 0) {
+                $limits[] = Limit::perMinute(5)->by('operator:' . $pending);
+            }
+
+            return $limits;
         });
     }
 }

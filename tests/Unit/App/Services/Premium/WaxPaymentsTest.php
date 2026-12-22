@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Premium;
 
+use RuntimeException;
+use Illuminate\Support\Facades\Exceptions;
 use App\Services\Premium\WaxChain;
 use App\Models\DarkMatterOrder;
 use App\Services\Instances\SeasonPayouts;
@@ -371,5 +373,46 @@ class WaxPaymentsTest extends DatabaseTestCase
         return DB::connection('central')->table('wax_transfers')->orderBy('sequence')->get(['sequence', 'order_id', 'result', 'universe', 'units'])
             ->map(static fn (object $row): array => array_map(static fn (mixed $value): mixed => is_numeric($value) ? (int) $value : $value, (array) $row))
             ->values()->all();
+    }
+
+    /**
+     * Regression: a payment behind a thousand known tiny transfers of the
+     * same two minutes was never read.
+     */
+    public function testKnownTransfersDoNotHideTheNewOnes(): void
+    {
+        for ($i = 1; $i <= 1100; $i++) {
+            $this->actions[] = self::action(['global_sequence' => $i, 'memo' => 'dust ' . $i]);
+        }
+
+        $this->assertSame(['unknown' => 1000], $this->check());
+        $this->actions[] = self::action(['global_sequence' => 9000, 'memo' => 'xgp:1']);
+        $this->assertSame(['unknown' => 100, 'credited' => 1], $this->check());
+    }
+
+    /**
+     * Regression: one transfer that broke off ended every check at the same
+     * place; no later payment was credited any more.
+     */
+    public function testOneTransferThatFailsDoesNotHoldUpTheOthers(): void
+    {
+        $this->order(2, self::PLAYER);
+        $this->actions = [self::action(['global_sequence' => 1, 'memo' => 'xgp:1']), self::action(['global_sequence' => 2, 'memo' => 'xgp:2'])];
+        Exceptions::fake();
+        $tries = 0;
+        DB::connection()->beforeExecuting(static function (string $sql, array $bindings) use (&$tries): void {
+            if (str_starts_with($sql, 'select * from "dark_matter_orders"') && in_array(1, $bindings, true)) {
+                $tries++;
+
+                throw new RuntimeException('a broken row');
+            }
+        });
+
+        $this->assertSame(['failed' => 1, 'credited' => 1], $this->check());
+        $this->assertSame(2, $tries);
+        $this->assertSame(10_000, $this->darkMatter());
+        Exceptions::assertReported(RuntimeException::class);
+        // it is kept for the admin and not tried again
+        $this->assertSame([], $this->check());
     }
 }

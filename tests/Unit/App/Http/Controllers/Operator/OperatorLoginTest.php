@@ -222,4 +222,29 @@ class OperatorLoginTest extends DatabaseTestCase
 
         return $counts;
     }
+
+    public function testANewPasswordEndsTheOtherSessions(): void
+    {
+        $this->signIn($this->code(-30));
+        $elsewhere = session('operator_fingerprint');
+
+        $this->post('/operator/account/password', ['current_password' => self::PASSWORD, 'code' => $this->code(), 'password' => 'a new long password', 'password_confirmation' => 'a new long password'])
+            ->assertSessionHas('status');
+        // this one goes on, the one opened with the old password does not
+        $this->get('/operator/universes')->assertOk();
+        $this->withSession(['operator_fingerprint' => $elsewhere])->get('/operator/universes')->assertRedirect(route('operator.login'));
+    }
+
+    public function testAStrangerWithoutAPasswordDoesNotBlockTheCodes(): void
+    {
+        $this->post('/operator/login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+
+        // someone else sends codes without having passed the password
+        for ($try = 1; $try <= 6; $try++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.' . $try])->withSession(['operator_pending' => null])->post('/operator/code', ['code' => '000000']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])->post('/operator/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertRedirect(route('operator.code'));
+        $this->post('/operator/code', ['code' => $this->code()])->assertRedirect(route('operator.universes'));
+    }
 }

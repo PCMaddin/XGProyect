@@ -151,7 +151,8 @@ class RelocationService
             ->pluck('planet_id');
 
         foreach ($due as $planetId) {
-            $this->settle(self::asInt($planetId), $now);
+            // one that fails must not keep the others where they are
+            rescue(fn () => $this->settle(self::asInt($planetId), $now));
         }
     }
 

@@ -65,8 +65,9 @@ final class ColumnChange
             throw new InvalidArgumentException('Not a finite amount');
         }
 
-        // in brackets: a negative amount after a minus would start a comment
-        return '(' . $amount . ')';
+        // in brackets: a negative amount after a minus would start a comment;
+        // all digits: a float as text has 14, short of what big stocks hold
+        return '(' . (is_float($amount) ? var_export($amount, true) : $amount) . ')';
     }
 
     /**

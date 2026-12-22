@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\BanRequest;
 use App\Models\Ban;
 use App\Models\User;
 use App\Services\Admin\PlayerChoices;
+use App\Services\Admin\StaffRanks;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,8 +47,7 @@ class BanController extends BaseController
 
     public function ban(BanRequest $request): View
     {
-        /** @var User $targetUser */
-        $targetUser = User::where('name', $request->input('ban_name'))->firstOrFail();
+        $targetUser = self::target((string) $request->string('ban_name'));
 
         return view('admin.ban_result', [
             'target_user' => $targetUser,
@@ -57,8 +57,7 @@ class BanController extends BaseController
 
     public function storeBan(BanRequest $request): RedirectResponse
     {
-        /** @var User $targetUser */
-        $targetUser = User::where('name', $request->input('ban_name'))->firstOrFail();
+        $targetUser = self::target((string) $request->string('ban_name'));
 
         return $this->applyBan($request, $targetUser, $this->getBanWithPreferences($targetUser->id));
     }
@@ -74,10 +73,35 @@ class BanController extends BaseController
             return redirect()->route('admin.ban');
         }
 
+        self::allowed($user);
         Ban::where('user_id', $user->id)->delete();
         session()->flash('success', __('admin/ban.bn_lift_ban_success', ['user' => $username]));
 
         return redirect()->route('admin.ban');
+    }
+
+    /**
+     * The player to suspend: nobody of the own rank or above. The list only
+     * left them out, the form took any name.
+     */
+    private static function target(string $name): User
+    {
+        /** @var User $user */
+        $user = User::where('name', $name)->firstOrFail();
+        self::allowed($user);
+
+        return $user;
+    }
+
+    /**
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private static function allowed(User $user): void
+    {
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        abort_unless(StaffRanks::mayChange($actor, $user), 403);
     }
 
     private function applyBan(BanRequest $request, User $targetUser, ?\stdClass $existingBan): RedirectResponse

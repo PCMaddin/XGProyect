@@ -10,6 +10,7 @@ use App\Services\Security\Suspicions;
 use App\Services\SettingsService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The end of a season: the statistics are worked out once more and the
@@ -42,10 +43,19 @@ class SeasonResults
     }
 
     /**
-     * Freezes the rankings of the universe; again replaces them.
+     * Freezes the rankings of the universe; again replaces them, unless a
+     * prize was redeemed, reserved for a payout or paid already: a universe
+     * opened once more and closed again would hand out every prize a second
+     * time.
      */
     public function freeze(Instance $instance, int $now): void
     {
+        if ($this->table()->where('universe', $instance->slug)->whereNotNull('claimed_at')->exists()) {
+            Log::warning('The rankings of ' . $instance->slug . ' stay as they were frozen: prizes were redeemed or paid already.');
+
+            return;
+        }
+
         $plan = $this->registry->rewardPlan($instance->slug) ?? RewardPlan::configured();
         $rows = $this->context->runIn($instance, function () use ($instance, $now, $plan): array {
             (new StatisticsLibrary())->makeStats();

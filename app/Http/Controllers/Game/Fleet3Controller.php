@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Support\OfficerBonuses;
 use App\Enums\Module;
+use App\Services\Game\FleetRoute;
 use App\Services\Game\PlayerClassService;
 use App\Services\FormatService;
 use App\Services\Game\Formulas\FleetsService;
@@ -82,6 +83,9 @@ class Fleet3Controller extends BaseController
         $title = $this->buildTitleBlock();
         $missionSelector = $this->buildMissionBlock();
         $stayBlock = $this->buildStayBlock();
+
+        // the last step sends only what this one worked out
+        session(['fleet_data' => FleetRoute::seal($this->sessionFleetData(), $this->planetInt('planet_id'), $this->allowedMissions)]);
 
         return view('fleet.fleet3_view', array_merge(
             [

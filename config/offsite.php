@@ -23,6 +23,13 @@ declare(strict_types=1);
 return [
     'repository' => (string) env('XGP_BACKUP_REPOSITORY', ''),
     'password' => (string) env('XGP_BACKUP_PASSWORD', ''),
+    // who signs in at the storage, handed to restic
+    'credentials' => [
+        'AWS_ACCESS_KEY_ID' => (string) env('AWS_ACCESS_KEY_ID', ''),
+        'AWS_SECRET_ACCESS_KEY' => (string) env('AWS_SECRET_ACCESS_KEY', ''),
+        'B2_ACCOUNT_ID' => (string) env('B2_ACCOUNT_ID', ''),
+        'B2_ACCOUNT_KEY' => (string) env('B2_ACCOUNT_KEY', ''),
+    ],
     // when the scheduler runs it (server time)
     'time' => (string) env('XGP_BACKUP_TIME', '03:17'),
     // snapshots kept per database

@@ -115,7 +115,8 @@ class Missile extends Missions
         $impact = $this->impactDefenses($attack, $this->setAttackOrder(self::int($fleetRow['fleet_target_obj'])), $targetData);
         $result += $impact['destroyed'];
 
-        if ($impact['query'] != '') {
+        // also without any other defense: the interceptors are used up
+        if ($impact['query'] != '' || $antiBallistic > 0) {
             $this->updatePlanetDefenses([
                 'destroyed_query' => $impact['query'],
                 'amount' => 0,

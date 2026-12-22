@@ -48,6 +48,7 @@ return [
     'pr_error_email_invalid_characters' => 'L’e-mail %s contient des caractères invalides ou sa longueur est invalide !',
     'pr_error_nick_in_use' => 'Ce pseudo est déjà utilisé dans le jeu !',
     'pr_error_email_in_use' => 'Cet e-mail est déjà utilisé dans le jeu !',
+    'pr_email_link_sent' => 'Nous avons envoyé un lien à :email. Ton adresse change dès que tu l’ouvres ; d’ici là, l’ancienne reste valable.',
     'pr_delete_mode_active' => 'Ce compte sera supprimé le %s',
     'pr_fleet_escape' => 'La flotte fuit devant des attaquants écrasants (5:1, avec amiral 3:1)',
     'pr_two_factor' => 'Connexion en deux étapes',

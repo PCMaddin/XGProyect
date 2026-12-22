@@ -91,7 +91,10 @@ class ResearchController extends BaseController
             return redirect('game.php?page=research');
         }
 
-        if ($cmd === 'search' && $this->registry->has($techId) && $this->registry->research()->has($techId)) {
+        // what the page does not offer cannot be ordered by hand either
+        $blocked = self::asInt($userData['preference_vacation_mode'] ?? 0) > 0 || $this->laboratoryInQueue($planetModel);
+
+        if ($cmd === 'search' && !$blocked && $this->registry->has($techId) && $this->registry->research()->has($techId)) {
             $technocrateActive = $this->officerService->isOfficerActive(
                 self::asInt($userData['premium_officier_technocrat'] ?? 0),
                 time()
@@ -105,6 +108,11 @@ class ResearchController extends BaseController
         }
 
         return redirect('game.php?page=research');
+    }
+
+    private function laboratoryInQueue(Planets $planet): bool
+    {
+        return $planet->buildingQueue()->where('building_id', BuildingsEnumerator::BUILDING_LABORATORY)->exists();
     }
 
     /**
@@ -141,7 +149,7 @@ class ResearchController extends BaseController
         $activeItem = $queue->firstWhere('position', 1);
         $queueCount = $queue->count();
 
-        $labInQueue = $planetModel->buildingQueue()->where('building_id', BuildingsEnumerator::BUILDING_LABORATORY)->exists();
+        $labInQueue = $this->laboratoryInQueue($planetModel);
         $isOnVacation = self::asInt($userData['preference_vacation_mode'] ?? 0) > 0;
         $commanderActive = $this->officerService->isOfficerActive(
             self::asInt($userData['premium_officier_commander'] ?? 0),

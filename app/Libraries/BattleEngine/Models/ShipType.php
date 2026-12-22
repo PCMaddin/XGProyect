@@ -360,8 +360,8 @@ class ShipType extends Type
         $this->lastShots += $shotsToThisShipType;
         $ps = new PhysicShot($this, $damage, (int) $shotsToThisShipType);
         $ps->start();
-        $this->currentShield = self::withoutRoundingError($this->currentShield - $ps->getAssorbedDamage());
-        $this->currentLife = self::withoutRoundingError($this->currentLife - $ps->getHullDamage());
+        $this->currentShield = self::withoutRoundingError($this->currentShield - $ps->getAssorbedDamage(), $this->currentShield);
+        $this->currentLife = self::withoutRoundingError($this->currentLife - $ps->getHullDamage(), $this->currentLife);
         $this->lastShipHit += $ps->getHitShips();
 
         if ($this->currentLife < 0 || $this->currentShield < 0 || $this->lastShipHit < 0) {
@@ -371,11 +371,13 @@ class ShipType extends Type
     }
 
     /**
-     * A tiny negative value left by floating point arithmetic is zero.
+     * A tiny negative value left by floating point arithmetic is zero; tiny
+     * compared to what it was taken from: with millions of ships the last
+     * digit alone is more than a fixed limit, and the battle broke off.
      */
-    private static function withoutRoundingError(int | float $value): int | float
+    private static function withoutRoundingError(int | float $value, int | float $before): int | float
     {
-        return $value < 0 && $value > -EPSILON ? 0 : $value;
+        return $value < 0 && $value > -max(EPSILON, $before * 1.0e-12) ? 0 : $value;
     }
 
     /**

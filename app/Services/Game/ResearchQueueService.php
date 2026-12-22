@@ -17,6 +17,7 @@ use App\Models\UsersStatistics;
 use App\Services\Game\Formulas\DevelopmentsService;
 use App\Support\Concerns\ReadsMixedValues;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use App\Core\Enumerators\BuildingsEnumerator;
 use App\Core\Enumerators\ResearchEnumerator;
 use App\Libraries\StatisticsLibrary;
@@ -41,9 +42,24 @@ class ResearchQueueService
     }
 
     /**
+     * One request at a time per player: two at once paid twice for the one
+     * place in the queue.
+     *
      * @param  array<string,mixed>  $userData
      */
     public function add(User $user, Planets $planet, array $userData, int $techId, bool $technocrateActive): bool
+    {
+        return DB::transaction(function () use ($user, $planet, $userData, $techId, $technocrateActive): bool {
+            User::whereKey($user->id)->lockForUpdate()->toBase()->value('id');
+
+            return $this->addLocked($user, $planet, $userData, $techId, $technocrateActive);
+        });
+    }
+
+    /**
+     * @param  array<string,mixed>  $userData
+     */
+    private function addLocked(User $user, Planets $planet, array $userData, int $techId, bool $technocrateActive): bool
     {
         $queue = $user->researchQueue()->orderBy('position')->get();
         $count = $queue->count();
@@ -120,6 +136,15 @@ class ResearchQueueService
     }
 
     public function cancel(User $user): bool
+    {
+        return DB::transaction(function () use ($user): bool {
+            User::whereKey($user->id)->lockForUpdate()->toBase()->value('id');
+
+            return $this->cancelLocked($user);
+        });
+    }
+
+    private function cancelLocked(User $user): bool
     {
         $item = $user->researchQueue()->where('position', 1)->first();
 

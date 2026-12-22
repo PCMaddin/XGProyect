@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Http\Controllers\Account;
 
+use App\Services\Account\EmailChange;
+use App\Mail\NewEmail;
+use App\Mail\EmailChanged;
 use App\Http\Controllers\Account\VerifyEmailController;
 use App\Libraries\Users;
 use App\Mail\VerifyEmail;
@@ -34,6 +37,7 @@ use Tests\MysqlTestCase;
  * counts as confirmed.
  */
 #[CoversClass(EmailVerification::class)]
+#[CoversClass(EmailChange::class)]
 #[CoversClass(VerifyEmailController::class)]
 #[CoversClass(VerifyEmailBanner::class)]
 class EmailVerificationMysqlTest extends MysqlTestCase
@@ -207,5 +211,83 @@ class EmailVerificationMysqlTest extends MysqlTestCase
             'user_id' => $user->id,
             'user_password' => Hash::make($password . '-test-secret'),
         ]);
+    }
+
+    /**
+     * Regression: a confirmed player entered any address and stayed
+     * "confirmed" with it.
+     */
+    public function testANewAddressCountsOnceItsLinkIsOpened(): void
+    {
+        $player = $this->confirmed('Veteran');
+        $change = fn (string $email) => $this->asPlayer($player->refresh())->post('/game.php?page=preferences', ['new_user_email' => $email, 'confirmation_email_password' => 'secret-password']);
+
+        $change('new@example.com')->assertOk()->assertSee('We sent a link to new@example.com');
+        $this->assertSame('veteran@example.com', $player->refresh()->email);
+        $link = '';
+        Mail::assertSent(NewEmail::class, function (NewEmail $mail) use (&$link): bool {
+            $link = $mail->link;
+
+            return $mail->hasTo('new@example.com');
+        });
+        // no address in the logs of a web server
+        $this->assertStringNotContainsString('new%40', $link);
+        $this->assertStringNotContainsString('new@', $link);
+
+        // a link changed on the way, or one past its day, does nothing
+        $this->get($link . 'x')->assertForbidden();
+        $this->travel(25)->hours();
+        $this->get($link)->assertForbidden();
+        $this->travelBack();
+        $this->assertSame('veteran@example.com', $player->refresh()->email);
+
+        $this->get($link)->assertOk();
+        $this->assertSame('new@example.com', $player->refresh()->email);
+        $this->assertNotNull($player->email_verified_at);
+        Mail::assertSent(EmailChanged::class, static fn (EmailChanged $mail): bool => $mail->hasTo('veteran@example.com'));
+        // the mail program opened it first: the player's own click is fine too
+        $this->get($link)->assertOk();
+    }
+
+    public function testAnOldLinkOrATakenAddressChangesNothing(): void
+    {
+        $player = $this->confirmed('Veteran');
+        $change = app(EmailChange::class);
+        $link = $change->link($player, 'first@example.com', time() + 60);
+        $taken = $change->link($player, 'other@example.com', time() + 60);
+        $this->confirmed('Other');
+
+        $this->get($taken)->assertForbidden();
+        $player->email = 'meanwhile@example.com';
+        $player->save();
+        $this->get($link)->assertForbidden();
+        $this->assertSame('meanwhile@example.com', $player->refresh()->email);
+        $this->assertFalse($change->confirm('garbage'));
+    }
+
+    public function testLinksToOtherAddressesAreFewAndWithoutTheOptionNoneIsNeeded(): void
+    {
+        $player = $this->confirmed('Veteran');
+        $change = app(EmailChange::class);
+        $this->assertSame([true, true, true, false], array_map(static fn (int $n): bool => $change->request($player, 'n' . $n . '@example.com', time()), [1, 2, 3, 4]));
+
+        $this->assertTrue($change->needsConfirmation($player));
+        app(SettingsService::class)->write(EmailVerification::OPTION, '0');
+        $this->assertFalse(app(EmailChange::class)->needsConfirmation($player));
+        // never confirmed: a typing mistake is put right at once
+        $player->email_verified_at = null;
+        app(SettingsService::class)->write(EmailVerification::OPTION, '1');
+        $this->assertFalse(app(EmailChange::class)->needsConfirmation($player));
+        app(EmailChange::class)->changedAtOnce($player, 'typo@example.com');
+        Mail::assertSent(VerifyEmail::class, static fn (VerifyEmail $mail): bool => $mail->hasTo('veteran@example.com'));
+    }
+
+    private function confirmed(string $name): User
+    {
+        $player = app(RegistrationService::class)->register(['name' => $name, 'email' => strtolower($name) . '@example.com', 'password' => 'secret-password']);
+        $this->assertInstanceOf(User::class, $player);
+        app(EmailVerification::class)->confirm($player);
+
+        return $player->refresh();
     }
 }
