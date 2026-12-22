@@ -30,10 +30,15 @@ abstract class AdminPagesEnumerator
         'errors',
         'fleets',
         'messages',
+        'suspicions',
     ];
 
     public const EDITION = [
         'users',
+        // the pages behind a player: research and dark matter, planets, moons
+        'userprogress',
+        'userplanet',
+        'usermoon',
         'bots',
         'alliances',
         'languages',

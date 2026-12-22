@@ -77,14 +77,14 @@ class LanguagesService
     /**
      * Reconstruct and overwrite a language file from an ordered list of key/value pairs.
      *
-     * @param list<array{key: string, value: string}> $pairs
+     * @param list<array{key: string, value: string|null}> $pairs an emptied text arrives as null
      */
     public function saveTranslations(string $relativePath, array $pairs): void
     {
         $path = $this->resolvePath($relativePath);
 
         $flat = collect($pairs)
-            ->mapWithKeys(fn (array $pair) => [$pair['key'] => $pair['value']])
+            ->mapWithKeys(fn (array $pair) => [$pair['key'] => $pair['value'] ?? ''])
             ->all();
 
         $data = $this->unflatten($flat);

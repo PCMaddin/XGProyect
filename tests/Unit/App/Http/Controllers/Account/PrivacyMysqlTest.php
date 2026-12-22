@@ -107,7 +107,8 @@ class PrivacyMysqlTest extends MysqlTestCase
         $this->assertSame(0, DB::table('suspicions')->count());
         $this->assertSame(0, DB::table('password_reset_tokens')->count());
         $this->assertSame(0, DB::connection('central')->table('wax_links')->where('user_id', $id)->count());
-        $this->assertSame('-', DB::connection('central')->table('season_results')->where('user_id', $id)->value('name'));
+        $this->assertSame(0, DB::connection('central')->table('season_results')->where('user_id', $id)->count());
+        $this->assertSame('-', DB::connection('central')->table('season_results')->where('user_id', 0)->value('name'));
         $report = DB::connection('central')->table('bug_reports')->sole();
         $this->assertSame(['Broken', 0, '-', ''], [$report->description, (int) $report->user_id, $report->user_name, $report->user_agent]);
         // kept for the books, without anything else about the player
@@ -163,6 +164,38 @@ class PrivacyMysqlTest extends MysqlTestCase
         $this->asPlayer()->post('/account/privacy/delete', ['password' => self::PASSWORD, 'confirm' => '1'])
             ->assertRedirect(route('account.privacy'))->assertSessionHas('error', __('account/privacy.pv_admin'));
         $this->assertNotNull(DB::table('users')->find($this->player->id));
+    }
+
+    /**
+     * Regression: in a closed universe nobody signs in, so a request for
+     * the data or its deletion could not be served; battle reports and
+     * token payments were missing in the download.
+     */
+    public function testTheOperatorServesARequestForTheData(): void
+    {
+        $id = $this->player->id;
+        DB::table('reports')->insert([
+            ['report_owners' => $id . ',999', 'report_rid' => 'mine', 'report_content' => 'x', 'report_destroyed' => 0, 'report_time' => time()],
+            ['report_owners' => '9' . $id . ',999', 'report_rid' => 'not-mine', 'report_content' => 'x', 'report_destroyed' => 0, 'report_time' => time()],
+        ]);
+        $file = storage_path('app/privacy-' . getmypid() . '.json');
+
+        try {
+            $this->assertSame(0, Artisan::call('xgp:account:privacy', ['email' => 'leaver@example.com', '--export' => $file]));
+            $data = json_decode((string) file_get_contents($file), true);
+            $this->assertSame('leaver@example.com', data_get($data, 'data.account.email'));
+            $this->assertSame(['mine'], data_get($data, 'data.reports.*.report_rid'));
+            $this->assertSame(0600, fileperms($file) & 0777);
+            // never over a file that is there
+            $this->assertSame(1, Artisan::call('xgp:account:privacy', ['email' => 'leaver@example.com', '--export' => $file]));
+        } finally {
+            unlink($file);
+        }
+
+        $this->assertNotNull(DB::table('users')->find($id));
+        $this->assertSame(0, Artisan::call('xgp:account:privacy', ['email' => 'leaver@example.com', '--erase' => true, '--no-interaction' => true]));
+        $this->assertNull(DB::table('users')->find($id));
+        $this->assertSame(1, Artisan::call('xgp:account:privacy', ['email' => 'leaver@example.com']));
     }
 
     private function register(string $name, string $email): User

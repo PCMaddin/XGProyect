@@ -97,7 +97,7 @@ class BotMissiles
 
         return $this->planner->targetQuery($user)
             ->where('p.planet_galaxy', self::asInt($home->planet_galaxy))
-            ->whereBetween('p.planet_system', [$system - $range + 1, $system + $range - 1])
+            ->whereBetween('p.planet_system', [$system - $range, $system + $range])
             ->exists();
     }
 
@@ -176,7 +176,7 @@ class BotMissiles
                 ->join('research AS r', 'r.research_user_id', '=', 'p.planet_user_id')
                 ->addSelect('d.*', 'r.research_shielding_technology')
                 ->where('p.planet_galaxy', self::asInt($planet['planet_galaxy'] ?? 0))
-                ->whereBetween('p.planet_system', [$system - $range + 1, $system + $range - 1])
+                ->whereBetween('p.planet_system', [$system - $range, $system + $range])
                 ->whereExists(fn ($spied) => $spied->from('espionage_log AS e')
                     ->whereColumn('e.planet_id', 'p.planet_id')
                     ->whereIn('e.user_id', $spies)

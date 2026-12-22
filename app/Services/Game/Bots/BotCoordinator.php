@@ -169,7 +169,7 @@ class BotCoordinator
         $allies = $this->alliance->allies($user);
 
         return $this->defend($user, $planet, $allies, $now) ||
-            $this->joinAttack($user, $planet, $now) ||
+            $this->joinAttack($user, $planet, $allies, $now) ||
             $this->missiles->fire($user, $planet, $allies, $now) ||
             $this->leadAttack($user, $planet, $allies, $now) ||
             $this->support($user, $planet, $allies, $now) ||
@@ -221,10 +221,14 @@ class BotCoordinator
     }
 
     /**
+     * Only attacks an ally leads: anyone can invite a bot, and it sent its
+     * whole fleet along for any player.
+     *
      * @param array<string, mixed> $user
      * @param array<string, mixed> $planet
+     * @param list<int>            $allies
      */
-    private function joinAttack(array $user, array $planet, int $now): bool
+    private function joinAttack(array $user, array $planet, array $allies, int $now): bool
     {
         $userId = self::asInt($user['id'] ?? 0);
         $warships = $this->available($planet, self::WARSHIPS);
@@ -236,7 +240,7 @@ class BotCoordinator
         $groups = DB::table('acs AS a')
             ->join('acs_members AS m', 'm.acs_group_id', '=', 'a.acs_id')
             ->where('m.acs_user_id', $userId)
-            ->where('a.acs_owner', '<>', $userId)
+            ->whereIn('a.acs_owner', $allies)
             ->whereNotExists(fn ($own) => $own->from('fleets AS f')->whereColumn('f.fleet_group', 'a.acs_id')->where('f.fleet_owner', $userId))
             ->select('a.*')
             ->get();
@@ -253,7 +257,7 @@ class BotCoordinator
             $duration = $this->sender->duration($user, $planet, $warships, $target, Missions::ACS);
 
             if ($arrival <= $now || $duration === null || $now + $duration > $arrival + ($arrival - $now) * self::MAX_DELAY ||
-                !$this->planner->targetAllowed($user, $this->ownerOf($target), $now)) {
+                !$this->mayJoinAgainst($user, $target, $now)) {
                 continue;
             }
 
@@ -261,6 +265,23 @@ class BotCoordinator
         }
 
         return false;
+    }
+
+    /**
+     * The rules for the bot's own targets hold in a group too.
+     *
+     * @param array<string, mixed>                                      $user
+     * @param array{galaxy: int, system: int, planet: int, type: int} $target
+     */
+    private function mayJoinAgainst(array $user, array $target, int $now): bool
+    {
+        $allowed = $this->planner->targetQuery($user, $target['type'])
+            ->where('p.planet_galaxy', $target['galaxy'])
+            ->where('p.planet_system', $target['system'])
+            ->where('p.planet_planet', $target['planet'])
+            ->exists();
+
+        return $allowed && $this->planner->targetAllowed($user, $this->ownerOf($target), $now);
     }
 
     /**

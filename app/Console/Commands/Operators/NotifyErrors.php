@@ -7,6 +7,7 @@ namespace App\Console\Commands\Operators;
 use App\Mail\ErrorDigest;
 use App\Services\Feedback\BugReports;
 use App\Services\Operators\ErrorMonitor;
+use App\Services\Operators\OperatorLog;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -30,6 +31,7 @@ class NotifyErrors extends Command
         $now = time();
         $monitor->prune($now);
         $reports->prune($now);
+        app(OperatorLog::class)->prune($now);
 
         $configured = config('operators.errors_mail');
         $to = array_values(array_filter(array_map('trim', explode(',', is_string($configured) ? $configured : '')), static fn (string $address): bool => filter_var($address, FILTER_VALIDATE_EMAIL) !== false));
@@ -48,6 +50,7 @@ class NotifyErrors extends Command
         try {
             Mail::to($to)->send(new ErrorDigest($due));
         } catch (Throwable $e) {
+            $monitor->giveBack($due);
             $this->error('The mail could not be sent: ' . $e->getMessage());
 
             return self::FAILURE;

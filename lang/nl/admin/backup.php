@@ -13,6 +13,7 @@ return [
     'bku_save' => 'Wijzigingen opslaan',
     'bku_settings_saved' => 'Back-upinstellingen opgeslagen.',
     'bku_created' => 'Back-up aangemaakt.',
+    'bku_failed' => 'De back-up is mislukt. De reden staat in het foutenlogboek.',
     'bku_deleted' => 'Back-up verwijderd.',
     'bku_no_backups' => 'Nog geen back-ups. Gebruik de knop hierboven om er een te maken.',
 ];

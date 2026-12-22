@@ -477,6 +477,32 @@ class InstancesMysqlTest extends MysqlTestCase
         $this->assertSame(['3', '3'], $this->inUniverse('xgp_uni_zz_test_2030_06', 'SELECT COUNT(*), (SELECT COUNT(*) FROM xgp_planets p JOIN xgp_users u ON u.id = p.planet_user_id WHERE u.user_is_bot = 1) FROM xgp_users WHERE user_is_bot = 1'));
     }
 
+    /**
+     * Regression: without XGP_MONTHLY_ADMIN_* the universe of the month
+     * opened with nobody to run it, and the older ones that could not be
+     * closed stayed open for good.
+     */
+    public function testNoMonthlyUniverseWithoutAnAdminAndClosingIsTriedAgain(): void
+    {
+        config(['instances.monthly' => [
+            'enabled' => true, 'slug' => 'zz-test-:year-:month', 'name' => 'Universe :number', 'mode' => 'pay2win', 'options' => '', 'keep_open' => 1, 'bots' => 0, 'duration' => '',
+            'admin' => ['name' => '', 'email' => '', 'password' => ''],
+        ]]);
+        $registry = app(InstanceRegistry::class);
+
+        $this->command('xgp:instance:monthly', ['--date' => '2030-05-01'])->expectsOutputToContain('XGP_MONTHLY_ADMIN_NAME')->assertFailed();
+        $this->assertNull($registry->find('zz-test-2030-05'));
+
+        config(['instances.monthly.admin' => ['name' => 'Monthly', 'email' => 'monthly@example.com', 'password' => 'secret-password']]);
+        $this->command('xgp:instance:monthly', ['--date' => '2030-05-01'])->assertSuccessful();
+        $this->command('xgp:instance:monthly', ['--date' => '2030-06-01'])->assertSuccessful();
+        // the closing of last time did not go through
+        DB::connection('central')->table('instances')->where('slug', 'zz-test-2030-05')->update(['status' => Instance::OPEN]);
+        $registry->refresh();
+
+        $this->command('xgp:instance:monthly', ['--date' => '2030-06-02'])->expectsOutputToContain('Closed zz-test-2030-05')->assertSuccessful();
+    }
+
     private function useRedis(): void
     {
         $host = getenv('REDIS_TEST_HOST');

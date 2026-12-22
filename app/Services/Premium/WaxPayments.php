@@ -309,7 +309,7 @@ class WaxPayments
         ]);
 
         if (in_array($result, self::REPORTED, true)) {
-            report(new RuntimeException('WAX transfer ' . $transfer->trxId . ' from ' . $transfer->from . ' (memo "' . mb_substr($transfer->memo, 0, 64) . '") credited nobody: ' . $result . '. Look into it by hand.'));
+            report(new PaymentProblemException('WAX transfer ' . $transfer->trxId . ' from ' . $transfer->from . ' (memo "' . mb_substr($transfer->memo, 0, 64) . '") credited nobody: ' . $result . '. Look into it by hand.', (string) $transfer->sequence));
         }
     }
 

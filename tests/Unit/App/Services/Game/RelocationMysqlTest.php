@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Game;
 
+use App\Services\Game\JumpGateService;
 use App\Libraries\MissionControlLib;
 use App\Libraries\PlanetLib;
 use App\Models\User;
@@ -182,6 +183,43 @@ class RelocationMysqlTest extends MysqlTestCase
 
         $this->assertSame('rl_error_vacation', app(RelocationService::class)->settle($this->planet, time()));
         $this->assertSame($this->origin[1], $this->column('planets', 'planet_id', $this->planet, 'planet_system'));
+    }
+
+    /**
+     * Regression: a moon shot down stays in the table for a while: ships
+     * jumped to it and were gone, and it counted when the planet moved.
+     */
+    public function testNoJumpToADestroyedMoon(): void
+    {
+        $destinations = function (): array {
+            $user = (array) DB::table('users')->where('id', $this->player->id)->first();
+            $moon = (array) DB::table('planets')->join('buildings', 'building_planet_id', '=', 'planet_id')->join('ships', 'ship_planet_id', '=', 'planet_id')->where('planet_id', $this->moon)->first();
+            // seen from another moon
+            $section = app(JumpGateService::class)->section($user, ['planet_id' => $this->planet] + $moon);
+            $this->assertNotNull($section);
+
+            return array_column($section['destinations'], 'id');
+        };
+        $this->assertSame([$this->moon], $destinations());
+
+        DB::table('planets')->where('planet_id', $this->moon)->update(['planet_destroyed' => time()]);
+
+        $this->assertSame([], $destinations());
+    }
+
+    /**
+     * Regression: an order finished while the player was away kept the
+     * planet from moving, and the dark matter was lost.
+     */
+    public function testAFinishedOrderDoesNotHoldThePlanet(): void
+    {
+        $this->assertNull($this->start(...$this->target));
+        DB::table('building_queues')->insert(['planet_id' => $this->planet, 'position' => 1, 'building_id' => 1, 'target_level' => 1, 'mode' => 'build', 'duration' => 10, 'end_time' => time() - 5]);
+        $this->due();
+
+        app(RelocationService::class)->settleDue(time());
+
+        $this->assertSame($this->target[1], $this->column('planets', 'planet_id', $this->planet, 'planet_system'));
     }
 
     private function start(int $galaxy, int $system, int $position): ?string

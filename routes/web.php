@@ -43,13 +43,13 @@ Route::prefix('account')->group(function () {
     Route::get('/recover', RecoverController::class)->name('account.recover');
     Route::post('/recover', [RecoverController::class, 'recover'])->middleware('throttle:recover');
     Route::get('/reset/{token}', [RecoverController::class, 'showReset'])->name('account.reset');
-    Route::post('/reset', [RecoverController::class, 'reset'])->middleware('throttle:recover')->name('account.reset.update');
+    Route::post('/reset', [RecoverController::class, 'reset'])->middleware('throttle:reset')->name('account.reset.update');
     Route::get('/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
-        ->whereNumber('id')->middleware(['signed:relative', 'throttle:20,1'])->name('account.verify');
+        ->whereNumber('id')->middleware(['signed:relative', 'throttle:verify-link'])->name('account.verify');
     Route::get('/email/{token}', [VerifyEmailController::class, 'change'])
-        ->middleware(['signed:relative', 'throttle:20,1'])->name('account.email');
+        ->middleware(['signed:relative', 'throttle:verify-link'])->name('account.email');
     Route::get('/two-factor', [TwoFactorChallengeController::class, 'show'])->name('account.two-factor');
-    Route::post('/two-factor', [TwoFactorChallengeController::class, 'verify'])->name('account.two-factor.verify');
+    Route::post('/two-factor', [TwoFactorChallengeController::class, 'verify'])->middleware('throttle:two-factor')->name('account.two-factor.verify');
 
     Route::middleware('auth')->group(function () {
         Route::get('/security', [SecurityController::class, 'show'])->name('account.security');
@@ -57,11 +57,11 @@ Route::prefix('account')->group(function () {
         Route::post('/security/confirm', [SecurityController::class, 'confirm'])->name('account.security.confirm');
         Route::post('/security/disable', [SecurityController::class, 'disable'])->name('account.security.disable');
         Route::post('/security/codes', [SecurityController::class, 'codes'])->name('account.security.codes');
-        Route::post('/verify/resend', [VerifyEmailController::class, 'resend'])->middleware('throttle:3,60')->name('account.verify.resend');
+        Route::post('/verify/resend', [VerifyEmailController::class, 'resend'])->middleware('throttle:verify-resend')->name('account.verify.resend');
         Route::get('/report', [ReportController::class, 'show'])->name('account.report');
-        Route::post('/report', [ReportController::class, 'store'])->middleware('throttle:5,60')->name('account.report.store');
+        Route::post('/report', [ReportController::class, 'store'])->middleware('throttle:bug-report')->name('account.report.store');
         Route::get('/privacy', [PrivacyController::class, 'show'])->name('account.privacy');
-        Route::post('/privacy/export', [PrivacyController::class, 'download'])->middleware('throttle:10,60')->name('account.privacy.export');
+        Route::post('/privacy/export', [PrivacyController::class, 'download'])->middleware('throttle:privacy-export')->name('account.privacy.export');
         Route::post('/privacy/delete', [PrivacyController::class, 'destroy'])->name('account.privacy.delete');
         Route::get('/wax', [WaxController::class, 'show'])->name('account.wax');
         Route::post('/wax/renew', [WaxController::class, 'renew'])->name('account.wax.renew');

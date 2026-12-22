@@ -239,6 +239,37 @@ class UniverseArchiveMysqlTest extends MysqlTestCase
         app(InstanceProvisioner::class)->change($this->universe(), ['status' => Instance::OPEN]);
     }
 
+    /**
+     * Regression: an adopted game plays in the base database. Archiving it
+     * dropped the lobby, the operators, the payments and the registry with
+     * it, and the scheduler did so on its own after the set days.
+     */
+    public function testTheBaseDatabaseIsNeverArchived(): void
+    {
+        $base = config('database.connections.central.database');
+        DB::connection('central')->table('instances')->where('slug', 'old')->update(['database' => $base]);
+        config(['instances.archive_after_days' => 30]);
+
+        $this->assertSame([], app(UniverseArchive::class)->due(time()));
+        $this->assertSame(1, Artisan::call('xgp:instance:archive', ['slug' => 'old', '--file' => $this->folder . '/base.sql.gz']));
+
+        $this->assertStringContainsString('never archived', Artisan::output());
+        $this->assertSame(Instance::CLOSED, $this->universe()->status);
+    }
+
+    /**
+     * Regression: back with the old closing day it was archived again the
+     * same night.
+     */
+    public function testBackFromTheArchiveItStaysForTheSetDays(): void
+    {
+        config(['instances.archive_after_days' => 30]);
+        $this->assertSame(0, Artisan::call('xgp:instance:archive', ['slug' => 'old', '--file' => $this->folder . '/old.sql.gz']));
+        $this->assertSame(0, Artisan::call('xgp:instance:unarchive', ['slug' => 'old']));
+
+        $this->assertSame([], app(UniverseArchive::class)->due(time()));
+    }
+
     private function universe(): Instance
     {
         $instance = app(InstanceRegistry::class)->find('old');

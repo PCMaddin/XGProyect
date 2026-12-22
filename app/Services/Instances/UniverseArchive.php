@@ -6,7 +6,10 @@ namespace App\Services\Instances;
 
 use App\Services\Operators\DumpShell;
 use App\Services\Operators\OffsiteBackup;
+use App\Services\Security\PlayerTrail;
+use App\Services\Security\Suspicions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 /**
@@ -55,7 +58,7 @@ class UniverseArchive
 
         return array_values(array_filter(
             $this->registry->all(),
-            static fn (Instance $instance): bool => $instance->status === Instance::CLOSED &&
+            static fn (Instance $instance): bool => $instance->status === Instance::CLOSED && !self::isBase($instance->database) &&
                 ($instance->closedAt ?? $instance->endsAt ?? $now) <= $now - $days * 86400,
         ));
     }
@@ -73,12 +76,20 @@ class UniverseArchive
         }
 
         $database = self::name($instance->database);
+
+        // an adopted game plays in the base database: the lobby, the
+        // operators, all payments and the registry itself lie there too
+        if (self::isBase($database)) {
+            throw new RuntimeException($instance->slug . ' plays in the base database (' . $database . '), which holds the lobby and the accounts of all universes: it is never archived.');
+        }
+
         $tables = $this->tables($database);
 
         if ($tables === 0) {
             throw new RuntimeException('The database ' . $database . ' holds no tables: nothing to archive.');
         }
 
+        $this->dropTrails($instance, $now);
         $where = $file === null ? $this->toRepository($database, $instance->slug, $tables) : $this->toFile($database, $file, $tables);
 
         // first the registry (the dump is safe), then the database: should
@@ -110,7 +121,33 @@ class UniverseArchive
             default => throw new RuntimeException('Where the archive of ' . $instance->slug . ' lies is not known.'),
         };
 
-        $this->registry->update($instance->slug, ['status' => Instance::CLOSED, 'archived_at' => null, 'archive' => '']);
+        // closed as of now: with the old day the scheduler archived it again
+        // the same night
+        $this->registry->update($instance->slug, ['status' => Instance::CLOSED, 'closed_at' => time(), 'archived_at' => null, 'archive' => '']);
+    }
+
+    /**
+     * Sign-ins with addresses, sessions and signs of cheating are deleted
+     * after a while; in an archive they would stay for good.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function dropTrails(Instance $instance, int $now): void
+    {
+        app(InstanceContext::class)->runIn($instance, static function () use ($now): void {
+            if (Schema::hasTable('login_events') && Schema::hasTable('suspicions')) {
+                app(PlayerTrail::class)->prune($now);
+                app(Suspicions::class)->prune($now);
+                DB::table('sessions')->delete();
+            }
+        });
+    }
+
+    private static function isBase(string $database): bool
+    {
+        $base = config('database.connections.' . InstanceRegistry::CONNECTION . '.database');
+
+        return is_string($base) && strcasecmp($base, $database) === 0;
     }
 
     /**
@@ -181,7 +218,15 @@ class UniverseArchive
         }
 
         $this->create($database);
-        $this->shell->run('gzip -dc "$FILE" | ' . DumpShell::LOAD, ['FILE' => $file, 'INTO' => $database]);
+
+        try {
+            $this->shell->run('gzip -dc "$FILE" | ' . DumpShell::LOAD, ['FILE' => $file, 'INTO' => $database]);
+        } catch (RuntimeException $e) {
+            // a half database would block the next try ("exists already")
+            DB::connection(InstanceRegistry::CONNECTION)->statement('DROP DATABASE `' . $database . '`');
+
+            throw $e;
+        }
     }
 
     /**

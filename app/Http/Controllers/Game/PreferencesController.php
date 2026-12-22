@@ -53,7 +53,7 @@ class PreferencesController extends BaseController
                 $preferences->refresh();
             }
 
-            $error = $this->accountUpdate->save($request, $user, $preferences, $this->preferencesService->formUpdates($request));
+            $error = $this->accountUpdate->save($request, $user, $preferences, $this->preferencesService->formUpdates($request, $preferences));
             $user->refresh();
             $preferences->refresh();
         }

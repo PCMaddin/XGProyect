@@ -96,6 +96,8 @@ class AllianceControllerTest extends TestCase
         yield 'https' => ['https://xgp.test/logo.png', 'https://xgp.test/logo.png'];
         yield 'javascript' => ['javascript://x%0Aalert(1)', ''];
         yield 'quote breaks out' => ['http://xgp.test/"onerror=alert(1)', ''];
+        yield 'backslash, a quote in the script of the galaxy' => ['http://xgp.test/\\x27+alert(1)+\\x27', ''];
+        yield 'too long for the column' => ['https://xgp.test/' . str_repeat('a', 250), ''];
         yield 'not a url' => ['logo.png', ''];
     }
 

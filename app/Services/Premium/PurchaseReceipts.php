@@ -9,6 +9,7 @@ use App\Models\DarkMatterOrder;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -44,6 +45,8 @@ class PurchaseReceipts
                 paidAt: $order->paid_at ?? time(),
                 waivedAt: $order->withdrawal_waived_at ?? $order->created_at,
                 tax: $order->tax === null ? null : $this->shop->formatPrice($order->tax, $order->currency),
+                paidAmount: $order->provider_amount === null ? null : self::transferred($order->provider_amount, (string) $order->provider_currency),
+                paidSymbol: (string) $order->provider_currency,
             );
 
             if ($this->shop->paysForTest()) {
@@ -51,8 +54,42 @@ class PurchaseReceipts
             }
 
             Mail::to($email)->locale($this->settings->getString('lang'))->send($receipt);
+
+            // a universe on an older version of the code has no such column
+            if (Schema::hasColumn('dark_matter_orders', 'receipt_sent_at')) {
+                DarkMatterOrder::whereKey($orderId)->update(['receipt_sent_at' => time()]);
+            }
         } catch (Throwable $e) {
             report($e);
         }
+    }
+
+    /**
+     * The confirmations that did not go out (the mail server was away): the
+     * law wants the player to have them. For a week, then it is no use.
+     *
+     * @return int how many were due
+     */
+    public function resend(int $now): int
+    {
+        $due = DarkMatterOrder::where('status', DarkMatterOrder::PAID)
+            ->whereNull('receipt_sent_at')
+            ->whereBetween('paid_at', [$now - 7 * 86400, $now - 600])
+            ->orderBy('id')
+            ->limit(50)
+            ->get(['id']);
+
+        foreach ($due as $order) {
+            $this->send($order->id);
+        }
+
+        return $due->count();
+    }
+
+    private static function transferred(int $units, string $symbol): string
+    {
+        $token = TokenSpec::game();
+
+        return $token !== null && $token->symbol === $symbol ? $token->format($units) : WaxRates::format($units);
     }
 }

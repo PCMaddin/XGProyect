@@ -23,4 +23,6 @@ return [
     'vf_new_not_you' => '不是你操作的？请忽略此邮件，不会有任何更改。',
     'vf_changed_subject' => ':game – 你的电子邮件地址已更改',
     'vf_changed_text' => ':name，你好！你在 :game 的账户的电子邮件地址已更改，此地址不再使用。不是你操作的？请立即联系 :contact。',
+    'vf_requested_subject' => ':game – 已申请新的电子邮件地址',
+    'vf_requested_text' => ':name，你好！有人为你在 :game 的账户填写了新的电子邮件地址，确认后生效。不是你操作的？请立即更改密码（更改将随之失效），或联系 :contact。',
 ];

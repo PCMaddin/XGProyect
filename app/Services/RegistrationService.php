@@ -65,7 +65,7 @@ class RegistrationService
         ]));
 
         $user->preferences()->create();
-        $user->premium()->create();
+        $user->premium()->create(['premium_dark_matter' => max(0, app(SettingsService::class)->getInt('registration_dark_matter'))]);
         $user->research()->create();
         $user->stats()->create();
 

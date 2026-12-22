@@ -50,6 +50,9 @@ class UpdateInstance extends Command
             if (is_string($database) && $database !== '') {
                 app(DatabaseSwitch::class)->switch($instance, $database);
                 $this->info('Universe ' . $instance->slug . ' now plays on the database ' . $database . '; ' . $instance->database . ' is kept.');
+                // what follows writes into the database it plays on now
+                $registry->refresh();
+                $instance = $registry->find($slug) ?? $instance;
             }
 
             $changed = $provisioner->change($instance, $this->changes());

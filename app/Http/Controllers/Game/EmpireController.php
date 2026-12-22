@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Game;
 
-use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Core\GameObjects\Building;
 use App\Core\GameObjects\Defense;
 use App\Core\GameObjects\GameObjectInterface;
@@ -187,9 +186,8 @@ class EmpireController extends BaseController
     {
         return $planets->map(function (Planets $planet) use ($resource): array {
             $amount = $this->planetResourceAmount($planet, $resource);
-            // moons have no basic income
-            $production = $this->planetResourceProduction($planet, $resource)
-                + ($planet->planet_type === PlanetTypesEnumerator::MOON ? 0 : $this->settingsService->getInt($resource . '_basic_income'));
+            // with the basic income (planets only), see UpdatesLibrary
+            $production = $this->planetResourceProduction($planet, $resource);
 
             return [
                 'planetId' => $planet->planet_id,

@@ -548,6 +548,11 @@ class Missions
     }
 
     /**
+     * The start and the target planet of a fleet. Either can be gone (moved,
+     * given up, its player deleted): what is missing is null. Both in one
+     * inner join left no row then, so a fleet on its way home from there
+     * failed on every run and never landed.
+     *
      * @param array{coords: array{start: Coords4, end: Coords4}} $data
      *
      * @return Row
@@ -564,17 +569,20 @@ class Missions
                         pc2.`planet_crystal` AS `target_crystal`,
                         pc2.`planet_deuterium` AS `target_deuterium`,
                         u.`name` AS `start_user_name`
-                    FROM `' . PLANETS . '` AS pc1 JOIN `' . PLANETS . '` AS pc2
-                    LEFT JOIN `' . USERS . '` AS u
-                        ON u.`id` = pc1.`planet_user_id`
-                    WHERE pc1.planet_galaxy = ? AND
+                    FROM (SELECT 1 AS `fleet`) AS f
+                    LEFT JOIN `' . PLANETS . '` AS pc1
+                        ON pc1.`planet_galaxy` = ? AND
                         pc1.`planet_system` = ? AND
                         pc1.`planet_planet` = ? AND
-                        pc1.`planet_type` = ? AND
-                        pc2.`planet_galaxy` = ? AND
+                        pc1.`planet_type` = ?
+                    LEFT JOIN `' . PLANETS . '` AS pc2
+                        ON pc2.`planet_galaxy` = ? AND
                         pc2.`planet_system` = ? AND
                         pc2.`planet_planet` = ? AND
-                        pc2.`planet_type` = ?',
+                        pc2.`planet_type` = ?
+                    LEFT JOIN `' . USERS . '` AS u
+                        ON u.`id` = pc1.`planet_user_id`
+                    LIMIT 1',
             [
                 ...self::coords4($data['coords']['start']),
                 ...self::coords4($data['coords']['end']),
@@ -847,7 +855,7 @@ class Missions
                     WHERE `planet_galaxy` = ? AND
                         `planet_system` = ? AND
                         `planet_planet` = ? AND
-                        `planet_type` = ?;',
+                        `planet_type` = ?' . self::lockClause() . ';',
             self::coords4($data['coords'])
         );
     }
@@ -872,25 +880,25 @@ class Missions
     protected function updatePlanetDebrisFieldAndFleet(array $data): void
     {
         $this->statement(
-            'UPDATE ' . PLANETS . ', ' . FLEETS . " SET
+            'UPDATE `' . PLANETS . '` SET
                     `planet_debris_metal` = `planet_debris_metal` - ?,
-                    `planet_debris_crystal` = `planet_debris_crystal` - ?,
-                    `fleet_resource_metal` = `fleet_resource_metal` + ?,
-                    `fleet_resource_crystal` = `fleet_resource_crystal` + ?,
-                    `fleet_mess` = '1'
+                    `planet_debris_crystal` = `planet_debris_crystal` - ?
                     WHERE `planet_galaxy` = ? AND
                         `planet_system` = ? AND
                         `planet_planet` = ? AND
-                        `planet_type` = 1 AND
-                        `fleet_id` = ?",
-            [
-                $data['recycled']['metal'],
-                $data['recycled']['crystal'],
-                $data['recycled']['metal'],
-                $data['recycled']['crystal'],
-                ...self::coords3($data['coords']),
-                self::int($data['fleet_id']),
-            ]
+                        `planet_type` = 1',
+            [$data['recycled']['metal'], $data['recycled']['crystal'], ...self::coords3($data['coords'])]
+        );
+
+        // on its own: with the planet gone the joined update changed nothing,
+        // and the recyclers reported their empty field on every run
+        $this->statement(
+            'UPDATE `' . FLEETS . "` SET
+                    `fleet_resource_metal` = `fleet_resource_metal` + ?,
+                    `fleet_resource_crystal` = `fleet_resource_crystal` + ?,
+                    `fleet_mess` = '1'
+                    WHERE `fleet_id` = ?",
+            [$data['recycled']['metal'], $data['recycled']['crystal'], self::int($data['fleet_id'])]
         );
     }
 

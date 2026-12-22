@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Account\AccountEraser;
 use App\Services\Account\AccountExport;
 use App\Services\Auth\TwoFactor;
+use App\Services\Instances\InstanceContext;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * neither.
  *
  * @SuppressWarnings("PHPMD.StaticAccess")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 class PrivacyController extends BaseController
 {
@@ -111,7 +113,7 @@ class PrivacyController extends BaseController
 
     private function key(User $user): string
     {
-        return 'account-privacy:' . $user->id;
+        return app(InstanceContext::class)->key('account-privacy:' . $user->id);
     }
 
     private function user(Request $request): User

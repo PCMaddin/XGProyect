@@ -11,11 +11,13 @@ use App\Libraries\MissionControlLib;
 use App\Libraries\UpdatesLibrary;
 use App\Models\BuildingQueue;
 use App\Models\Planets;
+use App\Models\Preferences;
 use App\Models\ResearchQueue;
 use App\Models\User;
 use App\Services\Game\BuildingQueueService;
 use App\Services\Game\PlanetStock;
 use App\Services\Game\ResearchQueueService;
+use App\Services\Game\VacationModeService;
 use App\Services\RegistrationService;
 use App\Support\FleetShips;
 use Database\Seeders\LanguagesTableSeeder;
@@ -305,6 +307,126 @@ class ResourceDuplicationMysqlTest extends MysqlTestCase
 
         $this->assertSame(1000, $this->resource('planet_metal'));
         $this->assertGreaterThan($paid, $this->resource('planet_metal'));
+    }
+
+    /**
+     * Regression: the planet a fleet flies home from was gone meanwhile (its
+     * player deleted): start and target in one inner join left no row, and
+     * the fleet failed to land on every run.
+     */
+    #[DataProvider('peacefulMissions')]
+    public function testAReturningFleetLandsWithoutItsTargetPlanet(int $mission): void
+    {
+        $fleet = $this->fleet(['fleet_mission' => $mission, 'fleet_mess' => 1, 'fleet_end_system' => 499, 'fleet_end_planet' => 1, 'fleet_resource_metal' => 500]);
+
+        $this->process($this->due('getReturningFleets'));
+
+        $this->assertSame(0, DB::table('fleets')->where('fleet_id', $fleet)->count());
+        $this->assertSame([10, 1500], [$this->ships('ship_small_cargo_ship'), $this->resource('planet_metal')]);
+        $this->assertGreaterThan(0, DB::table('messages')->where('message_receiver', $this->player->id)->count());
+        $this->assertSame(0, DB::table('messages')->where('message_receiver', 0)->count());
+    }
+
+    /**
+     * @return array<string, array{0: int}>
+     */
+    public static function peacefulMissions(): array
+    {
+        return ['transport' => [3], 'deployment' => [4]];
+    }
+
+    /**
+     * Regression: recyclers whose field was gone reported it empty on every
+     * run and never turned round.
+     */
+    public function testRecyclersTurnRoundWithoutAField(): void
+    {
+        $fleet = $this->fleet([
+            'fleet_mission' => 8, 'fleet_array' => FleetShips::encode([Ships::SHIP_RECYCLER => 5]), 'fleet_amount' => 5, 'fleet_end_type' => 2,
+            'fleet_end_system' => 499, 'fleet_end_planet' => 1, 'fleet_start_time' => time() - 1, 'fleet_end_time' => time() + 600,
+        ]);
+
+        $this->process($this->due('getArrivingFleets'));
+
+        $this->assertSame(1, self::int(DB::table('fleets')->where('fleet_id', $fleet)->value('fleet_mess')));
+    }
+
+    /**
+     * Regression: missiles called back could not land and stayed for good.
+     */
+    public function testMissilesCalledBackAreGone(): void
+    {
+        $fleet = $this->fleet(['fleet_mission' => 10, 'fleet_mess' => 1, 'fleet_array' => FleetShips::encode([503 => 10])]);
+
+        $this->process($this->due('getReturningFleets'));
+
+        $this->assertSame(0, DB::table('fleets')->where('fleet_id', $fleet)->count());
+    }
+
+    /**
+     * Regression: the value per hour held the basic income already, and it
+     * was added once more.
+     */
+    public function testTheBasicIncomeCountsOnce(): void
+    {
+        DB::table('planets')->where('planet_id', $this->home['planet_id'])->update(['planet_last_update' => time() - 36000]);
+        [$user, $planet] = $this->read();
+
+        UpdatesLibrary::updatePlanetResources($user, $planet, time());
+
+        // 90 an hour, no mine
+        $this->assertEqualsWithDelta(1000 + 10 * 90, $this->resource('planet_metal'), 1);
+    }
+
+    /**
+     * Regression: the time left over when the shipyard ran empty stayed, and
+     * the next order was finished at once.
+     */
+    public function testAnIdleShipyardSavesNoTime(): void
+    {
+        DB::table('planets')->where('planet_id', $this->home['planet_id'])->update(['planet_last_update' => time() - 86400 * 5, 'planet_b_hangar_id' => '202,1;', 'planet_b_hangar' => 0]);
+        [$user, $planet] = $this->read();
+
+        UpdatesLibrary::updatePlanetResources($user, $planet, time());
+
+        $this->assertSame(1, $this->ships('ship_small_cargo_ship'));
+        $this->assertSame(0, $this->resource('planet_b_hangar'));
+    }
+
+    /**
+     * Regression: vacation mode sets the mines to 0 %, and a planet not
+     * looked at since then lost all it had produced before.
+     */
+    public function testVacationKeepsWhatWasProducedBefore(): void
+    {
+        DB::table('buildings')->where('building_planet_id', $this->home['planet_id'])->update(['building_metal_mine' => 10, 'building_solar_plant' => 20]);
+        DB::table('planets')->where('planet_id', $this->home['planet_id'])->update(['planet_last_update' => time() - 3600, 'planet_building_metal_mine_percent' => 10, 'planet_building_solar_plant_percent' => 10]);
+
+        app(VacationModeService::class)->toggle($this->player->refresh(), Preferences::where('preference_user_id', $this->player->id)->firstOrFail());
+
+        $this->assertGreaterThan(1000 + 90 + 100, $this->resource('planet_metal'));
+        $this->assertSame(0, $this->resource('planet_building_metal_mine_percent'));
+    }
+
+    /**
+     * Regression: the orders behind one that could not be paid waited for
+     * the time it would have taken.
+     */
+    public function testADroppedOrderMakesNobodyWait(): void
+    {
+        $now = time();
+        DB::table('planets')->where('planet_id', $this->home['planet_id'])->update(['planet_metal' => 200, 'planet_crystal' => 100]);
+        DB::table('buildings')->where('building_planet_id', $this->home['planet_id'])->update(['building_metal_mine' => 29]);
+
+        // finished; far too dear (metal mine 30); affordable
+        foreach ([[1, 4, 1, 10, $now - 1], [2, 1, 30, 50000, $now + 49999], [3, 2, 1, 100, $now + 50099]] as [$position, $building, $level, $duration, $end]) {
+            BuildingQueue::create(['planet_id' => $this->home['planet_id'], 'position' => $position, 'building_id' => $building, 'target_level' => $level, 'mode' => 'build', 'duration' => $duration, 'end_time' => $end]);
+        }
+
+        app(BuildingQueueService::class)->processCompletions(Planets::with('buildings')->findOrFail($this->home['planet_id']), ['id' => $this->player->id]);
+
+        $left = BuildingQueue::where('planet_id', $this->home['planet_id'])->get();
+        $this->assertSame([[1, 2, $now + 99]], $left->map(static fn (BuildingQueue $order): array => [$order->position, $order->building_id, $order->end_time])->all());
     }
 
     /**

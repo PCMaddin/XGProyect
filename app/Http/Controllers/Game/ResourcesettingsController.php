@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Enums\Module;
 use App\Enums\PlayerClass;
+use App\Services\Game\Items\ItemService;
 use App\Services\Game\PlayerClassService;
 use App\Services\Game\Formulas\ClassProductionService;
 use App\Services\FormatService;
@@ -235,11 +236,13 @@ class ResourcesettingsController extends BaseController
 
         $extras = $this->classExtras($minePerHour, $energyBase, $geologeBoost > 1.0);
         $resourceRow .= $this->crawlerRow($extras['crawlers'], $postPercent);
+        $boosters = $this->boosters($minePerHour);
+        $resourceRow .= $this->boosterRow($boosters);
 
         return [
-            'metalPerHour' => $metalPerHour + $extras['all']['metal'],
-            'crystalPerHour' => $crystalPerHour + $extras['all']['crystal'],
-            'deuteriumPerHour' => $deuteriumPerHour + $extras['all']['deuterium'],
+            'metalPerHour' => $metalPerHour + $extras['all']['metal'] + $boosters['metal'],
+            'crystalPerHour' => $crystalPerHour + $extras['all']['crystal'] + $boosters['crystal'],
+            'deuteriumPerHour' => $deuteriumPerHour + $extras['all']['deuterium'] + $boosters['deuterium'],
             'energyMax' => $energyMax + $extras['all']['energyMax'],
             'energyUsed' => $energyUsed - $extras['all']['energyUsed'],
             'plasmaBoost' => $plasmaBoost,
@@ -274,6 +277,43 @@ class ResourcesettingsController extends BaseController
         }
 
         return ['all' => $all, 'class' => $classOnly, 'crawlers' => $crawlers];
+    }
+
+    /**
+     * What the items at work add to the mines, as UpdatesLibrary counts it:
+     * the sums left it out, so they were below what the planet produced.
+     *
+     * @param array{metal: float, crystal: float, deuterium: float} $minePerHour
+     *
+     * @return array{metal: float, crystal: float, deuterium: float}
+     */
+    private function boosters(array $minePerHour): array
+    {
+        $boosters = ['metal' => 0.0, 'crystal' => 0.0, 'deuterium' => 0.0];
+
+        if ($this->planetInt('planet_type') === PlanetTypesEnumerator::MOON) {
+            return $boosters;
+        }
+
+        foreach (app(ItemService::class)->activeBoosters($this->planetInt('planet_id'), time()) as $resource => $booster) {
+            if (isset($boosters[$resource])) {
+                $boosters[$resource] = floor($minePerHour[$resource] * $booster->percent / 100);
+            }
+        }
+
+        return $boosters;
+    }
+
+    /**
+     * @param array{metal: float, crystal: float, deuterium: float} $boosters
+     */
+    private function boosterRow(array $boosters): string
+    {
+        if (array_sum($boosters) <= 0) {
+            return '';
+        }
+
+        return view('resourcesettings.booster_row', array_map($this->coloredNumber(...), $boosters))->render();
     }
 
     /**

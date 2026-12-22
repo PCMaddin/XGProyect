@@ -74,9 +74,11 @@ class OffsiteBackup
 
         try {
             $this->shell->openRepository();
+            $failed = $this->dumpAll($databases);
 
-            foreach ($databases as $database) {
-                $this->shell->run(DumpShell::DUMP . ' | "$RESTIC" backup --stdin --stdin-filename "$DB.sql" --tag xgp --tag "db:$DB" --host xgproyect --quiet', ['DB' => $database]);
+            // without the prune: a night that went wrong takes no old snapshot away
+            if ($failed !== []) {
+                throw new RuntimeException(implode("\n", $failed));
             }
 
             $this->shell->run('"$RESTIC" forget --tag xgp --group-by tags --keep-daily "$DAILY" --keep-weekly "$WEEKLY" --keep-monthly "$MONTHLY" --prune --quiet', [
@@ -93,6 +95,50 @@ class OffsiteBackup
         $this->runs()->where('id', $run)->update(['status' => self::OK, 'finished_at' => time()]);
 
         return $databases;
+    }
+
+    /**
+     * One database that cannot be dumped does not keep the others from
+     * their backup. A dump that broke off left a snapshot with half a
+     * database, the latest one for a restore: it is taken away again.
+     *
+     * @param  list<string> $databases
+     *
+     * @return list<string> what went wrong, per database
+     */
+    private function dumpAll(array $databases): array
+    {
+        $failed = [];
+
+        foreach ($databases as $database) {
+            $try = 'try:' . bin2hex(random_bytes(6));
+
+            try {
+                $this->shell->run(DumpShell::DUMP . ' | "$RESTIC" backup --stdin --stdin-filename "$DB.sql" --tag "$TRY" --host xgproyect --quiet', ['DB' => $database, 'TRY' => $try]);
+                $this->shell->run('"$RESTIC" tag --tag "$TRY" --set xgp --set "db:$DB" --quiet', ['DB' => $database, 'TRY' => $try]);
+            } catch (RuntimeException $e) {
+                $failed[] = $database . ': ' . $e->getMessage();
+                $this->forget($try);
+            }
+        }
+
+        return $failed;
+    }
+
+    private function forget(string $tag): void
+    {
+        try {
+            $found = json_decode($this->shell->run('"$RESTIC" snapshots --tag "$TRY" --json', ['TRY' => $tag]), true);
+
+            // by its id: a tag alone removes nothing without a keep rule
+            foreach (is_array($found) ? $found : [] as $snapshot) {
+                if (is_array($snapshot) && is_string($snapshot['id'] ?? null)) {
+                    $this->shell->run('"$RESTIC" forget "$ID" --quiet', ['ID' => $snapshot['id']]);
+                }
+            }
+        } catch (RuntimeException) {
+            // without the tag xgp no restore and no list finds it
+        }
     }
 
     /**

@@ -13,13 +13,19 @@ use Illuminate\Mail\Mailables\Envelope;
 
 /**
  * To the address a player had before: it changed. The new one is not
- * named, the reader may be a stranger by now (EmailChange).
+ * named, the reader may be a stranger by now (EmailChange). Before that,
+ * that a change was asked for.
  */
 class EmailChanged extends Mailable
 {
     use Queueable;
 
-    public function __construct(public string $userName)
+    /**
+     * @param bool $requested not changed yet, the new address has the link
+     *
+     * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
+     */
+    public function __construct(public string $userName, public bool $requested = false)
     {
     }
 
@@ -28,7 +34,7 @@ class EmailChanged extends Mailable
         $settings = app(SettingsService::class);
 
         return new Envelope(
-            subject: __('account/verify.vf_changed_subject', ['game' => $settings->getString('game_name')]),
+            subject: __('account/verify.' . ($this->requested ? 'vf_requested_subject' : 'vf_changed_subject'), ['game' => $settings->getString('game_name')]),
             from: new Address($settings->getString('admin_email'), $settings->getString('game_name')),
         );
     }

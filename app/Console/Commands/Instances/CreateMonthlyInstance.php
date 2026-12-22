@@ -7,6 +7,7 @@ namespace App\Console\Commands\Instances;
 use App\Services\Instances\Instance;
 use App\Services\Instances\InstanceProvisioner;
 use App\Services\Instances\InstanceRegistry;
+use App\Services\Instances\Versions;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -43,9 +44,24 @@ class CreateMonthlyInstance extends Command
         if ($existing !== null) {
             $this->info('The universe ' . $existing->slug . ' exists already.');
 
-            return self::SUCCESS;
+            // closing the older ones may have failed the last time
+            return $this->closeOlder($provisioner, $registry) ? self::SUCCESS : self::FAILURE;
         }
 
+        if (self::config('admin.name') === '' || self::config('admin.email') === '' || self::config('admin.password') === '') {
+            $this->error('XGP_MONTHLY_ADMIN_NAME, XGP_MONTHLY_ADMIN_EMAIL and XGP_MONTHLY_ADMIN_PASSWORD must be set: the universe would have no administrator.');
+
+            return self::FAILURE;
+        }
+
+        return $this->open($provisioner, $slug, $placeholders, $time) && $this->closeOlder($provisioner, $registry) ? self::SUCCESS : self::FAILURE;
+    }
+
+    /**
+     * @param array<string, string> $placeholders
+     */
+    private function open(InstanceProvisioner $provisioner, string $slug, array $placeholders, int $time): bool
+    {
         // the season runs until the next one opens, unless configured otherwise
         $duration = self::config('duration');
         $ends = $duration === '' ? null : strtotime('+' . ltrim($duration, '+'), $time);
@@ -58,13 +74,12 @@ class CreateMonthlyInstance extends Command
             report($e);
             $this->error($e->getMessage());
 
-            return self::FAILURE;
+            return false;
         }
 
         $this->info('Universe ' . $instance->slug . ' (' . $instance->mode . ') is open.');
-        $this->closeOlder($provisioner, $registry);
 
-        return self::SUCCESS;
+        return true;
     }
 
     /**
@@ -85,21 +100,32 @@ class CreateMonthlyInstance extends Command
     }
 
     /**
-     * All but the newest keep_open universes are closed.
+     * All but the newest keep_open universes are closed, each by the code it
+     * plays on; one that fails does not keep the others open.
      */
-    private function closeOlder(InstanceProvisioner $provisioner, InstanceRegistry $registry): void
+    private function closeOlder(InstanceProvisioner $provisioner, InstanceRegistry $registry): bool
     {
         $keep = config('instances.monthly.keep_open');
 
         if (!is_int($keep) || $keep < 1) {
-            return;
+            return true;
         }
+
+        $done = true;
 
         // newest first
         foreach (array_slice($registry->open(), $keep) as $instance) {
-            $provisioner->close($instance);
-            $this->info('Closed ' . $instance->slug . '.');
+            try {
+                app(Versions::class)->runFor($instance, 'xgp:instance:update', [$instance->slug, '--status=closed'], static fn (): Instance => $provisioner->close($instance));
+                $this->info('Closed ' . $instance->slug . '.');
+            } catch (Throwable $e) {
+                report($e);
+                $this->error($instance->slug . ': ' . $e->getMessage());
+                $done = false;
+            }
         }
+
+        return $done;
     }
 
     /**

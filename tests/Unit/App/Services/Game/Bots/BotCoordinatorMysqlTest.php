@@ -399,6 +399,29 @@ class BotCoordinatorMysqlTest extends MysqlTestCase
     }
 
     /**
+     * Regression: a bot invited to an ACS attack flew along for any player,
+     * against anybody.
+     */
+    public function testABotFollowsOnlyItsAllies(): void
+    {
+        [$stranger, $bot, $target] = $this->bots;
+        $this->place($stranger, 100, 4);
+        $this->place($bot, 98, 4);
+        $this->place($target, 105, 8);
+        $this->ships($this->home($bot), [Ships::SHIP_LIGHT_FIGHTER => 30]);
+        $end = (array) DB::table('planets')->where('planet_id', $this->home($target))->first();
+        $group = DB::table('acs')->insertGetId([
+            'acs_name' => 'lure', 'acs_owner' => $stranger, 'acs_galaxy' => $end['planet_galaxy'], 'acs_system' => $end['planet_system'], 'acs_planet' => $end['planet_planet'], 'acs_planet_type' => 1,
+        ]);
+        DB::table('acs_members')->insert([['acs_group_id' => $group, 'acs_user_id' => $stranger], ['acs_group_id' => $group, 'acs_user_id' => $bot]]);
+        DB::table('fleets')->where('fleet_id', $this->enemyFleet($stranger, $target, [Ships::SHIP_LIGHT_FIGHTER => 1], time() + 20000))->update(['fleet_group' => $group]);
+
+        app(BotPlayerService::class)->play($bot, time());
+
+        $this->assertSame(0, DB::table('fleets')->where('fleet_owner', $bot)->where('fleet_mission', Missions::ACS)->count());
+    }
+
+    /**
      * The bots form an alliance founded by the first.
      *
      * @param list<int> $members

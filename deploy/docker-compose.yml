@@ -34,6 +34,8 @@ services:
     environment:
       PUBLIC_DIR: /srv/public
       XGP_VERSIONS_PATH: /srv/versions
+      # .env names it for the database; the game never needs it
+      DB_ROOT_PASSWORD: ""
     volumes:
       - storage:/srv/app/storage
       - public:/srv/public
@@ -53,6 +55,8 @@ services:
     command: ["php", "artisan", "schedule:work"]
     environment:
       XGP_VERSIONS_PATH: /srv/versions
+      # .env names it for the database; the game never needs it
+      DB_ROOT_PASSWORD: ""
     volumes:
       - storage:/srv/app/storage
       - versions:/srv/versions

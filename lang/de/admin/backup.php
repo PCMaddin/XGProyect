@@ -13,6 +13,7 @@ return [
     'bku_save' => 'Änderungen speichern',
     'bku_settings_saved' => 'Sicherungseinstellungen erfolgreich gespeichert.',
     'bku_created' => 'Sicherung erfolgreich erstellt.',
+    'bku_failed' => 'Die Sicherung ist fehlgeschlagen. Der Grund steht im Fehlerprotokoll.',
     'bku_deleted' => 'Sicherung erfolgreich gelöscht.',
     'bku_no_backups' => 'Noch keine Sicherungen vorhanden. Erstelle eine über die Schaltfläche oben.',
 ];

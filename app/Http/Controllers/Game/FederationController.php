@@ -8,6 +8,7 @@ use App\Enums\Module;
 use App\Services\FormatService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
@@ -134,10 +135,15 @@ class FederationController extends BaseController
             return;
         }
 
-        DB::insert(
-            $this->prepareSql('INSERT INTO `' . ACS_MEMBERS . '` SET `acs_group_id` = ?, `acs_user_id` = ?;'),
+        $added = DB::affectingStatement(
+            $this->prepareSql('INSERT IGNORE INTO `' . ACS_MEMBERS . '` SET `acs_group_id` = ?, `acs_user_id` = ?;'),
             [$group, $member]
         );
+
+        // a member already
+        if ($added !== 1) {
+            return;
+        }
 
         Functions::sendMessage(
             $member,
@@ -181,6 +187,9 @@ class FederationController extends BaseController
             return;
         }
 
+        // the group, not the fleet: a player invited already was added again,
+        // which the database refuses
+        $group = $this->asInt($this->fleets->getOwnValidFleetById($fleetId)->fleet_group ?? 0);
         $row = DB::selectOne(
             $this->prepareSql(
                 'SELECT u.`id`
@@ -190,7 +199,7 @@ class FederationController extends BaseController
                         SELECT acs.`acs_user_id` FROM `' . ACS_MEMBERS . '` acs WHERE acs.`acs_group_id` = ?
                     );'
             ),
-            [$username, $fleetId]
+            [$username, $group]
         );
 
         $userId = is_object($row) ? $this->asInt(get_object_vars($row)['id'] ?? 0) : 0;
@@ -227,12 +236,16 @@ class FederationController extends BaseController
 
         $acs = $this->getAcsDataByGroupId($this->asInt($ownFleet->fleet_group));
 
-        DB::update(
-            $this->prepareSql(
-                'UPDATE `' . ACS . '` acs SET acs.`acs_name` = ? WHERE acs.`acs_id` = ? AND acs.`acs_owner` = ?;'
-            ),
-            [$acsName, $this->asInt($acs['acs_id'] ?? 0), $this->userInt('id')]
-        );
+        try {
+            DB::update(
+                $this->prepareSql(
+                    'UPDATE `' . ACS . '` acs SET acs.`acs_name` = ? WHERE acs.`acs_id` = ? AND acs.`acs_owner` = ?;'
+                ),
+                [$acsName, $this->asInt($acs['acs_id'] ?? 0), $this->userInt('id')]
+            );
+        } catch (UniqueConstraintViolationException) {
+            // another group has the name: this one keeps its own
+        }
     }
 
     private function resolveGroup(Request $request): AcsFleets

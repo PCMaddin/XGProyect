@@ -16,6 +16,7 @@ class RegistrationServiceTest extends DatabaseTestCase
     public function testThePlayerIsCreatedWithAHomePlanet(): void
     {
         DB::table('options')->insert([
+            ['name' => 'registration_dark_matter', 'value' => '0', 'type' => '32'],
             ['name' => 'initial_fields', 'value' => '163', 'type' => '32'],
             ['name' => 'metal_basic_income', 'value' => '0', 'type' => '32'],
             ['name' => 'crystal_basic_income', 'value' => '0', 'type' => '32'],

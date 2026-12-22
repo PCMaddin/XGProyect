@@ -18,6 +18,11 @@ namespace App\Libraries\Users;
  */
 class Shortcuts
 {
+    /** the column holds 64 KB; a list without end failed in the database */
+    private const MAX_NAME = 32;
+
+    private const MAX_SHORTCUTS = 100;
+
     /** @var list<Shortcut> */
     private array $shortcuts = [];
 
@@ -54,7 +59,7 @@ class Shortcuts
      */
     public function addNew(string $name, int $galaxy, int $system, int $planet, int $planetType): array
     {
-        if ($name === '' || $galaxy === 0 || $system === 0 || $planet === 0 || $planetType === 0) {
+        if ($name === '' || $galaxy === 0 || $system === 0 || $planet === 0 || $planetType === 0 || count($this->shortcuts) >= self::MAX_SHORTCUTS) {
             return $this->shortcuts;
         }
 
@@ -116,7 +121,7 @@ class Shortcuts
     private function build(string $name, int $galaxy, int $system, int $planet, int $planetType): array
     {
         return [
-            'name' => strip_tags($name),
+            'name' => mb_substr(strip_tags($name), 0, self::MAX_NAME),
             'g' => $galaxy,
             's' => $system,
             'p' => $planet,

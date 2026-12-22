@@ -59,6 +59,8 @@ class AllianceController extends BaseController
     private const MAX_TEXT = 5000;
     private const MAX_APPLICATION = 6000;
     private const MAX_ANSWER = 500;
+    private const MAX_URL = 255;
+    private const SORT_ONLINE = 5;
 
     private const ALLIANCE_ASSET = 'assets/upload/skins/xgproyect/alliance/';
 
@@ -112,7 +114,7 @@ class AllianceController extends BaseController
             'exit' => AllianceRanks::DELETE,
             'members' => AllianceRanks::ADMINISTRATION,
             'name' => AllianceRanks::ADMINISTRATION,
-            'requests' => AllianceRanks::APPLICATION_MANAGEMENT,
+            'requests' => $this->alliance->hasAccess(AllianceRanks::APPLICATIONS) ? AllianceRanks::APPLICATIONS : AllianceRanks::APPLICATION_MANAGEMENT,
             'rights' => AllianceRanks::RIGHT_HAND,
             'tag' => AllianceRanks::ADMINISTRATION,
             'transfer' => AllianceRanks::ADMINISTRATION,
@@ -395,7 +397,9 @@ class AllianceController extends BaseController
 
         $memberId = $request->integer('id');
 
-        if ($memberId === $this->alliance->getCurrentAlliance()->alliance_owner) {
+        // nobody picks a rank for themselves: with "manage alliance" alone
+        // that was the way to any right, dissolving the alliance included
+        if ($memberId === $this->alliance->getCurrentAlliance()->alliance_owner || $memberId === $this->userInt('id')) {
             return;
         }
 
@@ -404,6 +408,10 @@ class AllianceController extends BaseController
         // the founder's rank holds every right and only goes with the
         // alliance (transfer); a rank the alliance does not have is none
         if ($newRank === self::DEFAULT_RANKS['founder'] || !isset($this->alliance->getCurrentAllianceRankObject()->getAllRanksAsArray()[$newRank])) {
+            return;
+        }
+
+        if (!$this->mayGrantRank($newRank)) {
             return;
         }
 
@@ -479,8 +487,10 @@ class AllianceController extends BaseController
     private function adminRequestsSection(Request $request): View | RedirectResponse
     {
         $show = $request->integer('show');
+        // "show applications" reads them, answering needs the other right
+        $answers = $this->alliance->hasAccess(AllianceRanks::APPLICATION_MANAGEMENT);
 
-        if ($show !== 0 && $request->isMethod('post') && ($request->has('accept') || $request->has('cancel'))) {
+        if ($answers && $show !== 0 && $request->isMethod('post') && ($request->has('accept') || $request->has('cancel'))) {
             return $this->resolveRequest($request, $show, $request->has('accept'));
         }
 
@@ -517,6 +527,7 @@ class AllianceController extends BaseController
             'requestsList' => $requestsList,
             'noRequests' => $requests === [],
             'showForm' => $requestForm !== [],
+            'answers' => $answers,
         ]));
     }
 
@@ -546,6 +557,22 @@ class AllianceController extends BaseController
         return redirect('game.php?page=alliance&mode=admin&edit=requests');
     }
 
+    /**
+     * A rank can be given by who holds every right of it (the page says so).
+     */
+    private function mayGrantRank(int $rankId): bool
+    {
+        $rights = $this->alliance->getCurrentAllianceRankObject()->getAllRanksAsArray()[$rankId]['rights'] ?? [];
+
+        foreach ($rights as $right => $value) {
+            if ($value === SwitchInt::ON && !$this->alliance->hasAccess($right)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function adminRightsSection(Request $request): View
     {
         $ranks = $this->alliance->getCurrentAllianceRankObject();
@@ -564,8 +591,11 @@ class AllianceController extends BaseController
         $ids = $request->input('id');
 
         if (is_array($ids)) {
+            // what the player held before this form, not what it changes
+            $held = array_filter(range(AllianceRanks::DELETE, AllianceRanks::RIGHT_HAND), fn (int $right): bool => $this->alliance->hasAccess($right));
+
             foreach ($ids as $id) {
-                $ranks->editRankById($this->asInt($id), $this->collectRankRights($request, $this->asInt($id)));
+                $this->changeRankRights($request, $ranks, $this->asInt($id), $held);
             }
             $this->persistRanks($ranks, $request);
         }
@@ -580,23 +610,32 @@ class AllianceController extends BaseController
     }
 
     /**
-     * @return array<int, int>
+     * The rights ticked for a rank. The form cannot change the founder's and
+     * the newcomers' rank (their boxes are locked and are not sent), and only
+     * rights the player holds change: the others stay as they are. Before,
+     * saving took the founder's rights and every "dissolve" the founder had
+     * given away, and a right hand could hand out rights they lacked.
+     *
+     * @param array<int, int> $held the rights of the player who saves
      */
-    private function collectRankRights(Request $request, int $id): array
+    private function changeRankRights(Request $request, Ranks $ranks, int $id, array $held): void
     {
-        $can = fn (int $right): int => $request->has('u' . $id . 'r' . $right) ? SwitchInt::ON : SwitchInt::OFF;
+        $rank = $ranks->getAllRanksAsArray()[$id] ?? null;
 
-        return [
-            AllianceRanks::DELETE => ($can(1) === SwitchInt::ON && $this->alliance->isOwner()) ? SwitchInt::ON : SwitchInt::OFF,
-            AllianceRanks::KICK => $can(2),
-            AllianceRanks::APPLICATIONS => $can(3),
-            AllianceRanks::VIEW_MEMBER_LIST => $can(4),
-            AllianceRanks::APPLICATION_MANAGEMENT => $can(5),
-            AllianceRanks::ADMINISTRATION => $can(6),
-            AllianceRanks::ONLINE_STATUS => $can(7),
-            AllianceRanks::SEND_CIRCULAR => $can(8),
-            AllianceRanks::RIGHT_HAND => $can(9),
-        ];
+        if ($rank === null || in_array($id, self::DEFAULT_RANKS, true)) {
+            return;
+        }
+
+        $rights = [];
+
+        foreach (range(AllianceRanks::DELETE, AllianceRanks::RIGHT_HAND) as $right) {
+            // only the founder gives away the right to dissolve the alliance
+            $mayChange = $right === AllianceRanks::DELETE ? $this->alliance->isOwner() : in_array($right, $held, true);
+            $ticked = $request->has('u' . $id . 'r' . $right) ? SwitchInt::ON : SwitchInt::OFF;
+            $rights[$right] = $mayChange ? $ticked : ($rank['rights'][$right] ?? SwitchInt::OFF);
+        }
+
+        $ranks->editRankById($id, $rights);
     }
 
     private function persistRanks(Ranks $ranks, Request $request): void
@@ -807,11 +846,13 @@ class AllianceController extends BaseController
      * An http(s) address without characters that end an HTML attribute.
      *
      * Bugfix (stored XSS): FILTER_VALIDATE_URL accepts javascript: and
-     * quotes, so the image or homepage could carry script.
+     * quotes, so the image or homepage could carry script. No backslashes
+     * either: the galaxy's tooltip is a script string. At most what the
+     * column holds, or the database refuses it.
      */
     private function validUrl(mixed $value): string
     {
-        return is_string($value) && preg_match('#^https?://[^\s"\'<>]+$#i', $value) === 1 && filter_var($value, FILTER_VALIDATE_URL) !== false
+        return is_string($value) && strlen($value) <= self::MAX_URL && preg_match('#^https?://[^\s"\'<>\\\\]+$#i', $value) === 1 && filter_var($value, FILTER_VALIDATE_URL) !== false
             ? $value
             : '';
     }
@@ -1070,6 +1111,12 @@ class AllianceController extends BaseController
         }
 
         $sortOrder = $request->integer('sort2');
+        $sortField = $request->integer('sort1');
+
+        // the order would tell what the column hides
+        if ($sortField === self::SORT_ONLINE && !$this->alliance->hasAccess(AllianceRanks::ONLINE_STATUS)) {
+            $sortField = 0;
+        }
 
         $members = array_map(
             fn (object $row): array => get_object_vars($row),
@@ -1079,7 +1126,7 @@ class AllianceController extends BaseController
                         u.`ally_register_time`, u.`ally_rank_id`, s.`user_statistic_total_points`
                     FROM `' . USERS . '` AS u
                     INNER JOIN `' . USERS_STATISTICS . '` AS s ON u.`id` = s.`user_statistic_user_id`
-                    WHERE u.`ally_id` = ?' . $this->membersSort($request->integer('sort1'), $sortOrder) . ';'
+                    WHERE u.`ally_id` = ?' . $this->membersSort($sortField, $sortOrder) . ';'
                 ),
                 [$this->userInt('ally_id')]
             )
@@ -1127,7 +1174,7 @@ class AllianceController extends BaseController
             2 => '`ally_rank_id`',
             3 => '`user_statistic_total_points`',
             4 => '`ally_register_time`',
-            5 => '`onlinetime`',
+            self::SORT_ONLINE => '`onlinetime`',
             default => '`id`',
         };
 
@@ -1359,7 +1406,7 @@ class AllianceController extends BaseController
 
         $count = is_object($row) ? $this->asInt(get_object_vars($row)['total_requests'] ?? 0) : 0;
 
-        if ($this->alliance->hasAccess(AllianceRanks::APPLICATION_MANAGEMENT) && $count !== 0) {
+        if ($count !== 0 && ($this->alliance->hasAccess(AllianceRanks::APPLICATIONS) || $this->alliance->hasAccess(AllianceRanks::APPLICATION_MANAGEMENT))) {
             $content = $this->formatService->link(
                 'game.php?page=alliance&mode=admin&edit=requests',
                 trans_choice('game/alliance.al_new_requests', $count, ['count' => $count])

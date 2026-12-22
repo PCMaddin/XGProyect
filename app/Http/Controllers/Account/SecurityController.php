@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Account;
 use App\Core\Enumerators\UserRanksEnumerator;
 use App\Models\User;
 use App\Services\Auth\TwoFactor;
+use App\Services\Instances\InstanceContext;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -28,6 +29,7 @@ class SecurityController extends BaseController
     public function __construct(
         private TwoFactor $twoFactor,
         private RateLimiter $limiter,
+        private InstanceContext $context,
     ) {
     }
 
@@ -133,12 +135,12 @@ class SecurityController extends BaseController
 
     private function limited(User $user): bool
     {
-        return $this->limiter->tooManyAttempts('two-factor-settings:' . $user->id, self::ATTEMPTS);
+        return $this->limiter->tooManyAttempts($this->context->key('two-factor-settings:' . $user->id), self::ATTEMPTS);
     }
 
     private function failed(User $user, string $message): RedirectResponse
     {
-        $this->limiter->hit('two-factor-settings:' . $user->id, 900);
+        $this->limiter->hit($this->context->key('two-factor-settings:' . $user->id), 900);
 
         return redirect()->route('account.security')->with('error', __('account/two_factor.' . $message));
     }

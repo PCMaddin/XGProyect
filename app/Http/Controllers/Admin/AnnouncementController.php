@@ -36,7 +36,10 @@ class AnnouncementController extends BaseController
 
     public function send(AnnouncementRequest $request): RedirectResponse
     {
-        $players = User::select('id', 'name', 'email')->get();
+        // bots read nothing, and their addresses do not exist
+        $players = User::select('id', 'name', 'email')->where('user_is_bot', false)->get();
+        // many mails take a while
+        set_time_limit(600);
 
         if ($request->filled('message')) {
             $this->sendMessages($request, $players);

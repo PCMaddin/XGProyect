@@ -13,6 +13,7 @@ return [
     'bku_save' => '保存更改',
     'bku_settings_saved' => '备份设置已保存。',
     'bku_created' => '备份已创建。',
+    'bku_failed' => '备份失败，原因请查看错误日志。',
     'bku_deleted' => '备份已删除。',
     'bku_no_backups' => '还没有备份。请使用上方按钮创建。',
 ];

@@ -15,6 +15,9 @@
 | {{ __('emails/receipt.rc_item') }} | {{ $darkMatterText }} |
 | {{ __('emails/receipt.rc_method') }} | {{ __('emails/receipt.rc_method_' . $method) }} |
 | **{{ __('emails/receipt.rc_price') }}** | **{{ $price }}** |
+@if ($paidAmount !== null)
+| {{ __('emails/receipt.rc_paid_amount', ['symbol' => $paidSymbol]) }} | {{ $paidAmount }} |
+@endif
 @if ($tax !== null)
 | {{ __('emails/receipt.rc_tax') }} | {{ $tax }} |
 @endif
@@ -30,6 +33,12 @@
 [{{ __('home/legal.lg_' . $page) }}]({{ $url }})@if (!$loop->last) · @endif
 @endforeach
 
+@foreach ($texts as $page => $text)
+---
+
+{!! $text !!}
+
+@endforeach
 <x-mail::button :url="$gameUrl">
 {{ __('emails/receipt.rc_to_game') }}
 </x-mail::button>

@@ -413,7 +413,9 @@ class GalaxyController extends BaseController
                         LEFT JOIN `' . PLANETS . '` AS m ON m.`planet_id` = (
                             SELECT mp.`planet_id` FROM `' . PLANETS . '` AS mp
                             WHERE mp.`planet_galaxy` = p.`planet_galaxy` AND mp.`planet_system` = p.`planet_system`
-                                AND mp.`planet_planet` = p.`planet_planet` AND mp.`planet_type` = 3)
+                                AND mp.`planet_planet` = p.`planet_planet` AND mp.`planet_type` = 3
+                            ORDER BY mp.`planet_destroyed`, mp.`planet_id` DESC
+                            LIMIT 1)
                         LEFT JOIN `' . BANNED . '` AS b ON b.`user_id` = u.`id`
                     WHERE p.`planet_galaxy` = ? AND p.`planet_system` = ? AND p.`planet_type` = 1
                         AND p.`planet_planet` > 0 AND p.`planet_planet` <= ?
@@ -558,7 +560,7 @@ class GalaxyController extends BaseController
             $error .= __('game/galaxy.gl_impulse_drive_required') . '<br>';
         }
 
-        if ($distance >= $range || $galaxy !== $this->planetInt('planet_galaxy')) {
+        if ($distance > $range || $galaxy !== $this->planetInt('planet_galaxy')) {
             $error .= __('game/galaxy.gl_not_send_other_galaxy') . '<br>';
         }
 

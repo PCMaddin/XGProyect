@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Account;
 use App\Models\User;
 use App\Services\Auth\LoginFlow;
 use App\Services\Auth\TwoFactor;
+use App\Services\Instances\InstanceContext;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -28,6 +29,7 @@ class TwoFactorChallengeController extends BaseController
         private LoginFlow $login,
         private TwoFactor $twoFactor,
         private RateLimiter $limiter,
+        private InstanceContext $context,
     ) {
     }
 
@@ -54,7 +56,7 @@ class TwoFactorChallengeController extends BaseController
             return redirect()->route('home.index');
         }
 
-        $key = 'two-factor:' . $user->id;
+        $key = $this->context->key('two-factor:' . $user->id);
 
         if ($this->limiter->tooManyAttempts($key, self::ATTEMPTS)) {
             return back()->with('error', __('account/two_factor.tf_too_many', ['seconds' => $this->limiter->availableIn($key)]));

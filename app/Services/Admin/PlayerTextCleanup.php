@@ -30,7 +30,7 @@ class PlayerTextCleanup
 
     private const FORBIDDEN = '/[<>"\'&\\\\]/';
 
-    private const SAFE_URL = '#^https?://[^\s"\'<>]+$#i';
+    private const SAFE_URL = '#^https?://[^\s"\'<>\\\\]+$#i';
 
     /**
      * Find the texts to clean and, unless $dryRun, store the cleaned ones.

@@ -67,6 +67,24 @@ class Fleet4FriendsMysqlTest extends MysqlTestCase
     }
 
     /**
+     * Regression: a slower fleet that joined got the group's waiting time on
+     * top of its own way home.
+     */
+    public function testAFleetThatJoinsLastFliesHomeAsLongAsItCame(): void
+    {
+        DB::table('fleets')->insert([
+            'fleet_owner' => 2, 'fleet_mission' => 1, 'fleet_amount' => 1, 'fleet_array' => '', 'fleet_start_time' => 1000, 'fleet_start_galaxy' => 1, 'fleet_start_system' => 1, 'fleet_start_planet' => 1, 'fleet_start_type' => 1,
+            'fleet_end_time' => 2000, 'fleet_end_stay' => 0, 'fleet_end_galaxy' => 1, 'fleet_end_system' => 2, 'fleet_end_planet' => 3, 'fleet_end_type' => 1, 'fleet_group' => 7, 'fleet_mess' => 0, 'fleet_creation' => 0,
+        ]);
+        $controller = app(Fleet4Controller::class);
+        $sync = new ReflectionMethod($controller, 'syncAcsGroupTimes');
+
+        $this->assertSame([1500, 3000], $sync->invoke($controller, 7, 1500, 3000));
+        // a faster one waits for the group
+        $this->assertSame([1000, 1400], $sync->invoke($controller, 7, 600, 1000));
+    }
+
+    /**
      * @param array<string, mixed> $user
      * @param array<string, mixed> $target
      */

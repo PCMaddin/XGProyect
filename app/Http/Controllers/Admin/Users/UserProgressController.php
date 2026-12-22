@@ -76,13 +76,19 @@ class UserProgressController extends BaseController
         ]);
     }
 
-    public function updatePremium(UserPremiumRequest $request, User $user): RedirectResponse
+    /**
+     * The form sends the dark matter it showed along: what the player spent
+     * or bought since stays, only the difference is written.
+     */
+    private function savePremium(UserPremiumRequest $request, User $user): void
     {
-        $currentPremium = (array) (DB::table('premium')->where('premium_user_id', $user->id)->first() ?? []);
+        $currentPremium = (array) (DB::table('premium')->where('premium_user_id', $user->id)->lockForUpdate()->first() ?? []);
+        $before = self::asInt($currentPremium['premium_dark_matter'] ?? 0);
         $updates = [];
 
         if ($request->filled('premium_dark_matter')) {
-            $updates['premium_dark_matter'] = $request->integer('premium_dark_matter');
+            $shown = $request->filled('dark_matter_shown') ? $request->integer('dark_matter_shown') : $before;
+            $updates['premium_dark_matter'] = max(0, $before + $request->integer('premium_dark_matter') - $shown);
         }
 
         // only the officers (the prefix let premium_user_id through as well)
@@ -101,15 +107,18 @@ class UserProgressController extends BaseController
             };
         }
 
-        if (!empty($updates)) {
+        if ($updates !== []) {
             DB::table('premium')->where('premium_user_id', $user->id)->update($updates);
         }
 
-        $before = $currentPremium['premium_dark_matter'] ?? null;
-
-        if (isset($updates['premium_dark_matter']) && (is_numeric($before) ? (int) $before : null) !== $updates['premium_dark_matter']) {
-            $this->recordDarkMatter($request, $user, is_numeric($before) ? (int) $before : 0, $updates['premium_dark_matter']);
+        if (isset($updates['premium_dark_matter']) && $before !== $updates['premium_dark_matter']) {
+            $this->recordDarkMatter($request, $user, $before, $updates['premium_dark_matter']);
         }
+    }
+
+    public function updatePremium(UserPremiumRequest $request, User $user): RedirectResponse
+    {
+        DB::transaction(fn () => $this->savePremium($request, $user));
 
         session()->flash('success', __('admin/users.us_all_ok_message'));
 

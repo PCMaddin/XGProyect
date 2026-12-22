@@ -50,6 +50,9 @@ class HonorService
     /** @var array<int, array{military: float, honor: float, ally: int, online: int}> */
     private array $players = [];
 
+    /** @var array<string, float|null> what the last player with a title has */
+    private array $cutoffs = [];
+
     public function __construct(private GameObjectRegistry $registry)
     {
     }
@@ -155,10 +158,18 @@ class HonorService
      */
     public function titleOf(int $userId): string
     {
-        $points = $this->player($userId)['honor'];
+        return $this->titleFor($this->player($userId)['honor']);
+    }
 
+    /**
+     * The honour title for these points, or ''.
+     */
+    public function titleFor(float $points): string
+    {
         foreach (self::TITLES as $title => [$minimum, $rank]) {
-            $fits = $minimum > 0 ? $points >= $minimum && $this->rank($points, '>') < $rank : $points <= $minimum && $this->rank($points, '<') < $rank;
+            $fits = $minimum > 0
+                ? $points >= $minimum && $points >= ($this->cutoff($rank, 'desc') ?? $points)
+                : $points <= $minimum && $points <= ($this->cutoff($rank, 'asc') ?? $points);
 
             if ($fits) {
                 return $title;
@@ -169,11 +180,22 @@ class HonorService
     }
 
     /**
-     * How many players have more ('>') or fewer ('<') honour points.
+     * The points at this rank from the top ('desc') or the bottom ('asc');
+     * null when there are fewer players. Asked once: counting the players
+     * before each one took up to six queries per row of the honour ranking.
+     *
+     * @param 'asc'|'desc' $direction
      */
-    private function rank(float $points, string $direction): int
+    private function cutoff(int $rank, string $direction): ?float
     {
-        return DB::table('users_statistics')->where('user_statistic_honor_points', $direction, $points)->count();
+        $key = $direction . $rank;
+
+        if (!array_key_exists($key, $this->cutoffs)) {
+            $value = DB::table('users_statistics')->orderBy('user_statistic_honor_points', $direction)->offset($rank - 1)->limit(1)->value('user_statistic_honor_points');
+            $this->cutoffs[$key] = is_numeric($value) ? (float) $value : null;
+        }
+
+        return $this->cutoffs[$key];
     }
 
     private function add(int $userId, int $points): void
@@ -184,6 +206,7 @@ class HonorService
 
         DB::table('users_statistics')->where('user_statistic_user_id', $userId)->increment('user_statistic_honor_points', $points);
         unset($this->players[$userId]);
+        $this->cutoffs = [];
     }
 
     /**

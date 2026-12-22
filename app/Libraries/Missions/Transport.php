@@ -105,7 +105,7 @@ class Transport extends Missions
     {
         // send message
         Functions::sendMessage(
-            self::int($tradingPlanets['start_id']),
+            self::int($fleet['fleet_owner']),
             0,
             self::int($fleet['fleet_start_time']),
             5,
@@ -131,7 +131,7 @@ class Transport extends Missions
      */
     private function sendDeliveryMessageToReceiver(array $fleet, array $tradingPlanets): void
     {
-        if ($tradingPlanets['start_id'] != $tradingPlanets['target_id']) {
+        if (self::int($tradingPlanets['target_id']) !== self::int($fleet['fleet_owner'])) {
             // send message
             Functions::sendMessage(
                 self::int($tradingPlanets['target_id']),
@@ -191,7 +191,7 @@ class Transport extends Missions
 
         // send message
         Functions::sendMessage(
-            self::int($tradingPlanets['start_id']),
+            self::int($fleet['fleet_owner']),
             0,
             self::int($fleet['fleet_end_time']),
             5,

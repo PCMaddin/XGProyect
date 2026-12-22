@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Account;
 
+use App\Core\Enumerators\UserRanksEnumerator;
 use App\Libraries\Users;
 use App\Services\Instances\InstanceContext;
 use App\Services\Instances\InstanceRegistry;
+use App\Services\Instances\SeasonPayouts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -61,6 +63,7 @@ class AccountEraser
                 DB::table('password_reset_tokens')->where('email', $email)->delete();
             }
 
+            $this->handBansOver($userId);
             $this->users->deleteUser($userId);
 
             // never tell a player the account is gone while it is not
@@ -70,6 +73,19 @@ class AccountEraser
         });
 
         $this->eraseInBaseDatabase($userId);
+    }
+
+    /**
+     * The bans a member of staff set go to the first admin: the database
+     * keeps an account that others' bans name.
+     */
+    private function handBansOver(int $userId): void
+    {
+        $heir = DB::table('users')->where('authlevel', UserRanksEnumerator::ADMIN)->where('id', '<>', $userId)->orderBy('id')->value('id');
+
+        if (is_numeric($heir)) {
+            DB::table('bans')->where('admin_id', $userId)->update(['admin_id' => (int) $heir]);
+        }
     }
 
     /**
@@ -86,7 +102,11 @@ class AccountEraser
         }
 
         if (Schema::connection(InstanceRegistry::CONNECTION)->hasTable('season_results')) {
-            $base->table('season_results')->where('universe', $universe)->where('user_id', $userId)->update(['name' => '-']);
+            $base->table('season_results')->where('universe', $universe)->where('user_id', $userId)->update(['name' => '-', 'user_id' => 0]);
+            // an account on the chain names a person as well; a prize still
+            // open or on its way needs it
+            $results = $base->table('season_results')->where('universe', $universe)->where('name', '-')->where('user_id', 0)->whereNotNull('claimed_at');
+            $results->where('claimed_universe', '!=', SeasonPayouts::RESERVED)->update(['wax_account' => null]);
         }
 
         // the problems reported stay, without who reported them

@@ -21,11 +21,11 @@ class PlanetsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'initial_fields' => ['nullable', 'integer', 'min:0'],
-            'metal_basic_income' => ['nullable', 'integer', 'min:0'],
-            'crystal_basic_income' => ['nullable', 'integer', 'min:0'],
-            'deuterium_basic_income' => ['nullable', 'integer', 'min:0'],
-            'energy_basic_income' => ['nullable', 'integer', 'min:0'],
+            'initial_fields' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'metal_basic_income' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'crystal_basic_income' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'deuterium_basic_income' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'energy_basic_income' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ];
     }
 

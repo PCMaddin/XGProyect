@@ -28,6 +28,11 @@ final class Ranks
 
     private const RIGHTS_COUNT = 9;
 
+    /** the length the forms allow, and enough ranks: the column holds 64 KB */
+    private const MAX_NAME = 30;
+
+    private const MAX_RANKS = 50;
+
     /** @var array<int, Rank> */
     private array $ranks = [];
 
@@ -59,9 +64,9 @@ final class Ranks
      */
     public function addNew(string $name): void
     {
-        $name = strip_tags($name);
+        $name = mb_substr(strip_tags($name), 0, self::MAX_NAME);
 
-        if ($name === '') {
+        if ($name === '' || count($this->ranks) >= self::MAX_RANKS) {
             return;
         }
 
@@ -101,7 +106,7 @@ final class Ranks
      */
     public function editRankNameById(int $rankId, string $name): void
     {
-        $name = strip_tags($name);
+        $name = mb_substr(strip_tags($name), 0, self::MAX_NAME);
 
         if ($name !== '' && isset($this->ranks[$rankId])) {
             $this->ranks[$rankId]['rank'] = $name;

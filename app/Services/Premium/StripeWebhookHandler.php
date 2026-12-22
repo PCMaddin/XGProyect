@@ -8,7 +8,6 @@ use App\Models\DarkMatterOrder;
 use App\Services\Instances\InstanceContext;
 use App\Services\Instances\InstanceRegistry;
 use Illuminate\Support\Facades\Log;
-use RuntimeException;
 
 /**
  * What a verified Stripe event does to the orders:
@@ -88,7 +87,7 @@ class StripeWebhookHandler
             );
         } catch (OrderNotCreditedException $exception) {
             // money came in and nobody got anything: the operators must see it
-            report(new RuntimeException('Stripe: paid order ' . $orderId . ' (' . $sessionId . ') could not be credited, refund it by hand: ' . $exception->getMessage(), 0, $exception));
+            report(new PaymentProblemException('Stripe: paid order ' . $orderId . ' (' . $sessionId . ') could not be credited, refund it by hand: ' . $exception->getMessage(), $sessionId, $exception));
 
             return 'not credited';
         }
@@ -106,7 +105,13 @@ class StripeWebhookHandler
             return 'already credited';
         }
 
-        report(new RuntimeException('Stripe: the paid session ' . $sessionId . ' does not match a pending order ' . $orderId . ' of the universe "' . $this->universe() . '": look into it by hand.'));
+        // the refund or chargeback was told before the payment: nothing to
+        // credit, the order is closed as that
+        if ($order !== null && $order->provider_payment !== null && $order->provider_payment === self::str($session['payment_intent'] ?? null)) {
+            return 'already taken back';
+        }
+
+        report(new PaymentProblemException('Stripe: the paid session ' . $sessionId . ' does not match a pending order ' . $orderId . ' of the universe "' . $this->universe() . '": look into it by hand.', $sessionId));
 
         return 'not credited';
     }
@@ -186,6 +191,9 @@ class StripeWebhookHandler
     {
         $result = $this->wherePaid($metadata, fn (): string => match (true) {
             $this->orders->refund($paymentId, $now, $status) => $status,
+            // Stripe keeps no order: told before the payment, it was ignored
+            // and the payment credited afterwards
+            $this->orders->refundUnpaid(self::orderId(['metadata' => $metadata]), $paymentId, $now, $status) => $status,
             // Stripe tells of a chargeback more than once
             $this->orders->knows($paymentId) => 'already taken back',
             default => 'ignored',
@@ -200,7 +208,7 @@ class StripeWebhookHandler
         // no universe knows the payment (an archived one?): a chargeback is
         // money gone, so the operators see it among the errors
         if ($status === DarkMatterOrder::DISPUTED) {
-            report(new RuntimeException('Stripe chargeback for a payment no universe knows: ' . $paymentId . ' (archived? xgp:instance:unarchive).'));
+            report(new PaymentProblemException('Stripe chargeback for a payment no universe knows: ' . $paymentId . ' (archived? xgp:instance:unarchive).', $paymentId));
         }
 
         return 'ignored';
@@ -256,7 +264,7 @@ class StripeWebhookHandler
         // its database is in the archive: nothing to credit or take back here;
         // reported, so the operators see it (and Stripe stops sending it again)
         if (!$instance->hasDatabase()) {
-            report(new RuntimeException('Stripe webhook for the archived universe ' . $slug . ': handle it by hand (xgp:instance:unarchive).'));
+            report(new PaymentProblemException('Stripe webhook for the archived universe ' . $slug . ': handle it by hand (xgp:instance:unarchive).', self::str($object['id'] ?? null)));
 
             return 'universe archived';
         }

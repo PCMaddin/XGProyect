@@ -59,7 +59,14 @@ class EmailChange
         RateLimiter::hit($key, 3600);
         $until = $now + self::HOURS * 3600;
 
-        return $this->mail($email, new NewEmail($user->name, $this->link($user, $email, $until), $until));
+        if (!$this->mail($email, new NewEmail($user->name, $this->link($user, $email, $until), $until))) {
+            return false;
+        }
+
+        // told now, while a new password still stops it
+        $this->mail($user->email, new EmailChanged($user->name, true));
+
+        return true;
     }
 
     /**
@@ -69,7 +76,7 @@ class EmailChange
      */
     public function link(User $user, string $email, int $until): string
     {
-        $token = Crypt::encryptString((string) json_encode(['id' => $user->id, 'from' => EmailVerification::hash($user->email), 'to' => $email]));
+        $token = Crypt::encryptString((string) json_encode(['id' => $user->id, 'from' => EmailVerification::hash($user->email), 'key' => self::fingerprint($user), 'to' => $email]));
         $parameters = ['token' => rtrim(strtr($token, '+/', '-_'), '=')];
         $universe = $this->context->current()->slug ?? null;
 
@@ -95,7 +102,7 @@ class EmailChange
             return false;
         }
 
-        if (!is_array($data) || !is_int($data['id'] ?? null) || !is_string($data['from'] ?? null) || !is_string($data['to'] ?? null)) {
+        if (!is_array($data) || !is_int($data['id'] ?? null) || !is_string($data['from'] ?? null) || !is_string($data['key'] ?? null) || !is_string($data['to'] ?? null)) {
             return false;
         }
 
@@ -109,7 +116,7 @@ class EmailChange
             return true;
         }
 
-        if (!hash_equals(EmailVerification::hash($user->email), $data['from']) || User::where('email', $data['to'])->exists()) {
+        if (!$this->stillValid($user, $data['from'], $data['key']) || User::where('email', $data['to'])->exists()) {
             return false;
         }
 
@@ -118,6 +125,21 @@ class EmailChange
         $this->tellTheOldAddress($user, $before);
 
         return true;
+    }
+
+    /**
+     * The address and the password are those of the moment the link was
+     * asked for: a new password takes it back (whoever got into the account
+     * could still take it over a day later).
+     */
+    private function stillValid(User $user, string $from, string $key): bool
+    {
+        return hash_equals(EmailVerification::hash($user->email), $from) && hash_equals(self::fingerprint($user), $key);
+    }
+
+    private static function fingerprint(User $user): string
+    {
+        return hash('sha256', 'email-change|' . $user->password);
     }
 
     /**

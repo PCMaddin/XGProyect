@@ -15,6 +15,7 @@
         <tr>
             <th role="cell" colspan="2">{!! nl2br(e($request_text)) !!}</th>
         </tr>
+        @if ($answers)
         <tr>
             <td class="c" colspan="2">{{ __('game/alliance.al_reply_to_request') }}</td>
         </tr>
@@ -32,6 +33,7 @@
                 <input type="submit" name="cancel" value="{{ __('game/alliance.al_decline_request') }}"/>
             </th>
         </tr>
+        @endif
     </form>
     @endif
     <tr>

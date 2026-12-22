@@ -79,11 +79,28 @@ class BBCodeLibTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/href="javascript/i', $result);
     }
 
+    /**
+     * Regression (stored XSS): an image inside a link put its own quotes
+     * into the link's attribute.
+     */
+    public function testAnImageInALinkOpensNoAttribute(): void
+    {
+        $html = app(BBCodeLib::class)->bbCode('[url=https://a.b][img]https://x/onmouseover=alert(1)//[/img][/url]');
+        // read as a browser reads it
+        $document = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><div>' . $html . '</div>', LIBXML_NOERROR);
+
+        foreach ($document->getElementsByTagName('*') as $element) {
+            foreach ($element->attributes as $attribute) {
+                $this->assertStringStartsNotWith('on', $attribute->nodeName);
+            }
+        }
+    }
+
     public function testValidArgumentsStillRender(): void
     {
         $bbCode = app(BBCodeLib::class);
 
-        $this->assertSame('<a href="https://xgp.test/a?b=1&amp;c=2" title="Site">Site</a>', $bbCode->bbCode('[url=https://xgp.test/a?b=1&c=2]Site[/url]'));
+        $this->assertSame('<a href="https://xgp.test/a?b=1&amp;c=2">Site</a>', $bbCode->bbCode('[url=https://xgp.test/a?b=1&c=2]Site[/url]'));
         $this->assertSame('<img src="assets/images/logo.png" alt="assets/images/logo.png" title="assets/images/logo.png" />', $bbCode->bbCode('[img]logo.png[/img]'));
         $this->assertSame('<a href="mailto:a@b.de" title="a@b.de">Mail</a>', $bbCode->bbCode('[email=a@b.de]Mail[/email]'));
         $this->assertSame('a &lt; b &amp; &quot;c&quot;', $bbCode->bbCode('a < b & "c"'));

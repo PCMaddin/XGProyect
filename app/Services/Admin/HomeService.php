@@ -26,10 +26,12 @@ class HomeService
 
     public function hasServerErrors(): bool
     {
-        // the error log of this universe (each universe writes its own)
+        // the error log of this universe (each universe writes its own), in
+        // one file or one a day (LOG_CHANNEL=daily)
         $path = config('logging.channels.single.path');
+        $path = is_string($path) && $path !== '' ? $path : storage_path('logs/xgproyect.log');
 
-        return file_exists(is_string($path) && $path !== '' ? $path : storage_path('logs/xgproyect.log'));
+        return file_exists($path) || (glob(preg_replace('/\\.log$/', '', $path) . '-????-??-??.log') ?: []) !== [];
     }
 
     /**

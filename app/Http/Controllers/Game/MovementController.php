@@ -228,7 +228,7 @@ class MovementController extends BaseController
 
     private function buildActionsBlock(FleetsModel $fleet): string
     {
-        if ($this->asInt($fleet->fleet_mess) !== 0 || !$this->originExists($fleet)) {
+        if ($this->asInt($fleet->fleet_mess) !== 0 || $this->asInt($fleet->fleet_mission) === Missions::MISSILE || !$this->originExists($fleet)) {
             return '-';
         }
 
@@ -260,7 +260,8 @@ class MovementController extends BaseController
 
         $fleet = $this->fleets->getOwnFleetById($fleetId);
 
-        if ($fleet === null || $this->asInt($fleet->fleet_mess) === 1 || !$this->originExists($fleet)) {
+        // missiles do not turn round
+        if ($fleet === null || $this->asInt($fleet->fleet_mess) === 1 || $this->asInt($fleet->fleet_mission) === Missions::MISSILE || !$this->originExists($fleet)) {
             return null;
         }
 

@@ -181,6 +181,96 @@ class PlayerPagesMysqlTest extends MysqlTestCase
         $this->assertSame([$third->id], DB::table('messages')->pluck('message_receiver')->all());
     }
 
+    /**
+     * Regression: who may manage the alliance gave their own rank every
+     * right, the founder's included, and whoever manages applications put
+     * themselves into a higher rank.
+     */
+    public function testNobodyGivesThemselvesRightsTheyDoNotHold(): void
+    {
+        $rights = static fn (int ...$on): string => '"rights":{' . implode(',', array_map(static fn (int $right): string => '"' . $right . '":' . (in_array($right, $on, true) ? 1 : 0), range(1, 9))) . '}';
+        $alliance = DB::table('alliance')->insertGetId([
+            'alliance_name' => 'Testers', 'alliance_tag' => 'TST', 'alliance_owner' => $this->other->id, 'alliance_register_time' => time(),
+            'alliance_ranks' => '[{"rank":"Leader",' . $rights(...range(1, 9)) . '},{"rank":"Newcomer",' . $rights() . '},{"rank":"Manager",' . $rights(6) . '},{"rank":"Deputy",' . $rights(1, 2, 6, 9) . '}]',
+        ]);
+        DB::table('alliance_statistics')->insert(['alliance_statistic_alliance_id' => $alliance]);
+        DB::table('users')->where('id', $this->other->id)->update(['ally_id' => $alliance, 'ally_rank_id' => 0]);
+        DB::table('users')->where('id', $this->player->id)->update(['ally_id' => $alliance, 'ally_rank_id' => 2]);
+
+        $all = array_fill_keys(array_map(static fn (int $right): string => 'u2r' . $right, range(1, 9)), 'on');
+        $this->playing()->post('/game.php?page=alliance&mode=admin&edit=rights', $all + ['id' => [2]]);
+        $this->playing()->post('/game.php?page=alliance&mode=admin&edit=members&id=' . $this->player->id, ['newrang' => 3]);
+
+        // the manager's rank: right 6 and nothing else
+        $this->assertStringContainsString('"rank":"Manager",' . $rights(6), str_replace(' ', '', self::text(DB::table('alliance')->where('alliance_id', $alliance)->value('alliance_ranks'))));
+        $this->assertSame('2', self::text(DB::table('users')->where('id', $this->player->id)->value('ally_rank_id')));
+    }
+
+    /**
+     * Regression: a field sent as a list (?mode[]=1) ended in an error, and
+     * filled the error log.
+     */
+    public function testAListWhereOneValueBelongsIsNoError(): void
+    {
+        foreach (['alliance&mode[]=1', 'buddies&mode[]=2', 'items&item[]=1', 'technologydetails&technology[]=1', 'galaxy&mode[]=1'] as $page) {
+            $this->assertLessThan(500, $this->playing()->get('/game.php?page=' . $page)->getStatusCode(), $page);
+        }
+    }
+
+    /**
+     * Regression: every save of the preferences started the seven days
+     * until the deletion again.
+     */
+    public function testSavingAgainKeepsTheDayOfTheDeletion(): void
+    {
+        $since = time() - 86400;
+        DB::table('preferences')->where('preference_user_id', $this->player->id)->update(['preference_delete_mode' => $since]);
+
+        $this->playing()->post('/game.php?page=preferences', ['preference_delete_mode' => 'on', 'preference_spy_probes' => 3])->assertOk();
+
+        $this->assertSame((string) $since, self::text(DB::table('preferences')->where('preference_user_id', $this->player->id)->value('preference_delete_mode')));
+    }
+
+    /**
+     * Regression: who took back their own request told the other it was
+     * refused.
+     */
+    public function testTakingARequestBackRefusesNobody(): void
+    {
+        $request = DB::table('buddys')->insertGetId(['buddy_sender' => $this->player->id, 'buddy_receiver' => $this->other->id, 'buddy_status' => 0, 'buddy_request_text' => '']);
+        DB::table('messages')->delete();
+
+        $this->playing()->post('/game.php?page=buddies&mode=1&sm=1&bid=' . $request)->assertRedirect();
+
+        $this->assertSame([0, 0], [DB::table('buddys')->count(), DB::table('messages')->count()]);
+    }
+
+    /**
+     * Regression: inviting a player twice, or a name another group has,
+     * ended in a database error.
+     */
+    public function testInvitingTwiceAndATakenNameAreNoErrors(): void
+    {
+        $home = (array) DB::table('planets')->where('planet_user_id', $this->player->id)->first();
+        $acs = static fn (string $name, int $owner): int => (int) DB::table('acs')->insertGetId(['acs_name' => $name, 'acs_owner' => $owner, 'acs_galaxy' => 1, 'acs_system' => 2, 'acs_planet' => 3, 'acs_planet_type' => 1]);
+        $acs('AG-taken', $this->other->id);
+        $group = $acs('AG-mine', $this->player->id);
+        DB::table('acs_members')->insert(['acs_group_id' => $group, 'acs_user_id' => $this->player->id]);
+        $fleet = DB::table('fleets')->insertGetId([
+            'fleet_owner' => $this->player->id, 'fleet_mission' => 1, 'fleet_amount' => 1, 'fleet_array' => '204,1;', 'fleet_group' => $group, 'fleet_mess' => 0, 'fleet_creation' => time(),
+            'fleet_start_time' => time() + 600, 'fleet_start_galaxy' => $home['planet_galaxy'], 'fleet_start_system' => $home['planet_system'], 'fleet_start_planet' => $home['planet_planet'], 'fleet_start_type' => 1,
+            'fleet_end_time' => time() + 1200, 'fleet_end_stay' => 0, 'fleet_end_galaxy' => 1, 'fleet_end_system' => 2, 'fleet_end_planet' => 3, 'fleet_end_type' => 1, 'fleet_target_owner' => $this->other->id,
+        ]);
+        $url = '/game.php?page=federationlayer&fleet=' . $fleet;
+
+        foreach ([['search' => '1', 'addtogroup' => $this->other->name], ['search' => '1', 'addtogroup' => $this->other->name], ['add' => '1', 'friends_list' => $this->other->id], ['save' => '1', 'name_acs' => 'AG-taken']] as $form) {
+            $this->assertLessThan(500, $this->playing()->post($url, $form)->getStatusCode(), (string) json_encode($form));
+        }
+
+        $this->assertSame('AG-mine', DB::table('acs')->where('acs_id', $group)->value('acs_name'));
+        $this->assertSame(1, DB::table('acs_members')->where('acs_group_id', $group)->where('acs_user_id', $this->other->id)->count());
+    }
+
     private function playing(): static
     {
         (new ReflectionProperty(Users::class, 'instance'))->setValue(null, null);
@@ -196,5 +286,10 @@ class PlayerPagesMysqlTest extends MysqlTestCase
         $this->assertInstanceOf(User::class, $user);
 
         return $user->refresh();
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : '';
     }
 }

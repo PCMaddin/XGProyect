@@ -6,6 +6,7 @@ namespace App\Services\Account;
 
 use App\Services\Instances\InstanceContext;
 use App\Services\Instances\InstanceRegistry;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -89,6 +90,10 @@ class AccountExport
             $data[$table] = self::rows(DB::table($table)->where($one, $userId)->orWhere($other, $userId)->get());
         }
 
+        // the owners are a list ("5,17")
+        $data['reports'] = self::rows(DB::table('reports')->where('report_owners', 'like', '%' . $userId . '%')->get()
+            ->filter(static fn (object $report): bool => in_array((string) $userId, explode(',', (string) ($report->report_owners ?? '')), true)));
+
         $alliance = $account['ally_id'] ?? null;
         $data['alliance'] = self::rows(DB::table('alliance')->where('alliance_id', is_numeric($alliance) ? (int) $alliance : 0)
             ->get(['alliance_id', 'alliance_name', 'alliance_tag', 'alliance_owner', 'alliance_register_time']));
@@ -113,6 +118,14 @@ class AccountExport
                 $rows = DB::connection(InstanceRegistry::CONNECTION)->table($table)->where('universe', $universe)->where('user_id', $userId)->get();
                 $data[$table] = array_map(static fn (array $row): array => array_diff_key($row, array_flip($hidden)), self::rows($rows));
             }
+        }
+
+        $orders = DB::table('dark_matter_orders')->where('user_id', $userId)->pluck('id')->all();
+
+        if ($orders !== [] && Schema::connection(InstanceRegistry::CONNECTION)->hasTable('wax_transfers')) {
+            $data['wax_transfers'] = self::rows(DB::connection(InstanceRegistry::CONNECTION)->table('wax_transfers')
+                ->where(fn (Builder $query) => $universe === '' ? $query->whereNull('universe')->orWhere('universe', '') : $query->where('universe', $universe))
+                ->whereIn('order_id', $orders)->get());
         }
 
         return $data;

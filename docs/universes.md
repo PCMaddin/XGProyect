@@ -272,7 +272,7 @@ Monat.
 | `XGP_MONTHLY_BOTS` | `0` | KI-Gegner zum Start |
 | `XGP_MONTHLY_DURATION` | `1 month` | Saisonlänge; leer: kein Ende |
 | `XGP_MONTHLY_KEEP_OPEN` | `0` | lässt nur die neuesten N Universen offen und schließt die älteren; `0` schließt keines |
-| `XGP_MONTHLY_ADMIN_NAME`, `…_EMAIL`, `…_PASSWORD` | – | Administrator jedes neuen Universums |
+| `XGP_MONTHLY_ADMIN_NAME`, `…_EMAIL`, `…_PASSWORD` | – | Administrator jedes neuen Universums; **Pflicht**, sonst öffnet keines |
 
 Platzhalter in Slug und Name: `:year`, `:month` und `:number` (Anzahl der
 Universen bisher plus eins). Einen bestimmten Monat von Hand öffnen:
@@ -608,7 +608,9 @@ Versionsverzeichnis, und der Webserver zeigt auf den Ordner `current`:
 - `php artisan xgp:versions:use <version>` stellt den Link `current` um;
   die neue Version schreibt dabei die Router-Karte. Ab der nächsten Anfrage
   läuft die Lobby auf der neuen Version, jedes Universum weiter auf seiner.
-  Danach `php artisan xgp:instance:migrate` aus dem neuen Ordner (Universen
+  Danach aus dem neuen Ordner `php artisan xgp:versions:migrate-base`
+  (die Basis-Datenbank; bei einem einzelnen Spiel ohne Universen ist das das
+  Spiel selbst) und `php artisan xgp:instance:migrate` (Universen
   auf der neuen Version, also noch keine) und je Universum
   `xgp:instance:upgrade`, wenn es soweit ist.
 - Zurück zur vorigen Version: `xgp:versions:use <alte>`. Die Datenbanken
@@ -662,8 +664,10 @@ auf einem anderen Server:
 
 Aufbewahrt werden 7 tägliche, 5 wöchentliche und 12 monatliche Snapshots
 je Datenbank (`XGP_BACKUP_KEEP_*`). Den Dump schreibt `mariadb-dump` direkt
-in restic, nichts liegt unverschlüsselt auf der Platte. Bricht der Dump ab,
-gilt der ganze Lauf als fehlgeschlagen.
+in restic, nichts liegt unverschlüsselt auf der Platte. Lässt sich eine
+Datenbank nicht sichern, gilt der Lauf als fehlgeschlagen; die anderen sind
+trotzdem gesichert, und der halbe Dump wird wieder entfernt. Alte Snapshots
+räumt nur ein fehlerfreier Lauf auf.
 
 Einrichten in der `.env` (Beispiele in `config/offsite.php`):
 
@@ -740,6 +744,12 @@ der Basisdatenbank. Archivieren läuft so:
 
 Fehlt in der Sicherung eine Tabelle, bleibt die Datenbank stehen.
 
+Ein mit `xgp:instance:adopt` übernommenes Spiel liegt in der Basisdatenbank,
+zusammen mit Lobby, Betreiberkonten und Zahlungen. Es wird nie archiviert,
+auch nicht automatisch. Vor der Sicherung werden Anmeldungen mit IP-Adresse,
+Sitzungen und offene Verdachtsfälle gelöscht; sonst blieben sie im Archiv
+für immer.
+
 ```bash
 php artisan xgp:instance:archive 2026-08            # ein geschlossenes Universum
 php artisan xgp:instance:archive 2026-08 --file=/backups/2026-08.sql.gz   # ohne Backup-Server
@@ -769,6 +779,8 @@ Datei.
 - `xgp:instance:list` zeigt, wo das Archiv liegt (`restic:<snapshot>` oder
   `file:<pfad>`). Unter /operator steht das Universum als „archiviert“,
   ohne Bearbeiten.
+- Zurückgeholt gilt das Universum als an diesem Tag geschlossen;
+  `XGP_ARCHIVE_AFTER_DAYS` zählt neu.
 - Nach dem Zurückholen laufen die Migrationen. Erst danach
   (`xgp:instance:update <slug> --status=open`) kann wieder gespielt werden.
 
@@ -884,10 +896,22 @@ Fehlversuche sperren für 15 Minuten. Admin-Konten können sich nicht selbst
 löschen, weil ihre Sperren an ihnen hängen. Das verzögerte Löschen nach
 7 Tagen in den Einstellungen gibt es weiterhin.
 
+**Für Betreiber.** In einem geschlossenen Universum kann sich niemand mehr
+anmelden. Verlangt dort (oder ohne Zugang zum Konto) jemand Auskunft oder
+Löschung, erledigst du das auf dem Server. Prüfe vorher, ob die Anfrage von
+der Adresse des Kontos kommt:
+
+```bash
+php artisan xgp:account:privacy spieler@example.com --universe=2026-08 --export=/root/auskunft.json
+php artisan xgp:account:privacy spieler@example.com --universe=2026-08 --erase
+```
+
+Ein archiviertes Universum musst du dafür zuerst zurückholen.
+
 **Die Datei** enthält Konto, Planeten mit Gebäuden, Schiffen und
 Verteidigung, Forschung, Flotten, Nachrichten, Freunde, Notizen, Allianz,
-Käufe, Gegenstände, Gebote, Import/Export und die Anmeldungen mit
-IP-Adresse und Browser. Dazu kommen Sitzungen, Aktivität, die
+Käufe, WAX-Zahlungen, Kampfberichte, Gegenstände, Gebote, Import/Export
+und die Anmeldungen mit IP-Adresse und Browser. Dazu kommen Sitzungen, Aktivität, die
 WAX-Verknüpfung und die Saisonplätze. Nicht enthalten sind Passwort,
 Zwei-Faktor-Schlüssel, Wiederherstellungscodes und die Funde der
 Betrugserkennung.
@@ -901,7 +925,8 @@ nehmen (`AccountEraser`):
 - Tokens zum Zurücksetzen des Passworts und die WAX-Verknüpfung.
 
 Ohne Bezug zur Person bleiben bezahlte Bestellungen (Aufbewahrungspflicht)
-und die Ruhmeshalle, dort mit `-` statt Namen. Ebenso bleiben
+und die Ruhmeshalle, dort mit `-` statt Namen und ohne WAX-Konto, sobald
+der Preis ausgezahlt ist. Ebenso bleiben
 Rohstoffübergaben bis zur regulären Löschung.
 
 **Fristen für die Datenschutzerklärung** (Stand des Codes):
@@ -987,12 +1012,17 @@ Geldwege so:
 - **Zahlungen:** Stripe nur mit gültiger Signatur. WAX und Token erst, wenn
   der Block unumkehrbar ist und ein zweiter Server die Überweisung
   bestätigt. Jede Zahlung zählt einmal. Rückbuchungen nehmen die Dunkle
-  Materie zurück.
+  Materie zurück, auch wenn sie vor der Zahlung gemeldet werden. Was du
+  von Hand klären musst, geht je Zahlung sofort als Mail an
+  `XGP_ERRORS_MAIL`. Eine Kaufbestätigung, die nicht hinausging, sendet der
+  stündliche Lauf erneut.
 - **Ausgeben:** Dunkle Materie wird nur abgebucht, wenn sie im selben
   Moment noch da ist; zwei gleichzeitige Käufe zahlen nicht aus demselben
   Guthaben.
 - **Konten:** Begrenzte Versuche bei Login, Admin-Login, Registrierung und
-  „Passwort vergessen“; Zwei-Faktor-Code nach fünf Fehlern 15 Minuten
+  „Passwort vergessen“, gezählt je Anschluss und Konto. Ein Fremder sperrt
+  so niemanden aus. Eine neue E-Mail-Adresse wird der alten sofort
+  gemeldet, ein neues Passwort macht den Link dazu ungültig; Zwei-Faktor-Code nach fünf Fehlern 15 Minuten
   gesperrt. Der Link in der Reset-Mail zeigt immer auf `APP_URL`.
 - **WAX-Verknüpfung:** Ein Code gilt einmal. Wer ein öffentlich sichtbares
   Memo noch einmal sendet, übernimmt keine fremde Verknüpfung.

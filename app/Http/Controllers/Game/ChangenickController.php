@@ -69,9 +69,9 @@ class ChangenickController extends BaseController
         }
 
         $newUserName = $this->filledString($request, 'new_user_name');
-        $password = $this->filledString($request, 'confirmation_user_password');
+        $password = $request->input('confirmation_user_password');
 
-        if ($newUserName === null || $password === null) {
+        if ($newUserName === null || !is_string($password) || $password === '') {
             return ['success' => false, 'message' => $this->translation('game/changenick.cn_error_required')];
         }
 

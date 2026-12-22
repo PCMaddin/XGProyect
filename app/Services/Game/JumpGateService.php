@@ -99,6 +99,7 @@ class JumpGateService
                     FROM `' . PLANETS . '` AS m
                     INNER JOIN `' . BUILDINGS . "` AS b ON b.building_planet_id = m.planet_id
                     WHERE m.`planet_type` = '3'
+                        AND m.`planet_destroyed` = 0
                         AND m.`planet_user_id` = '" . (self::asInt($this->user['id'])) . "';"
                 )
             )
@@ -342,6 +343,7 @@ class JumpGateService
                     ON b.`building_planet_id` = p.`planet_id`
                 WHERE p.`planet_id` = '" . $targetPlanet . "'
                     AND p.`planet_type` = '3'
+                    AND p.`planet_destroyed` = 0
                     AND p.`planet_user_id` = '" . (self::asInt($this->user['id'] ?? 0)) . "';"
             )
         );

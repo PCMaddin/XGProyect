@@ -24,7 +24,7 @@
                 <img src="{{ asset('assets/upload/skins/xgproyect/img/m.gif') }}" border="0" title="{{ $item['write_message'] }}" alt="{{ $item['write_message'] }}"/>
             </a>
         </th>
-        <th role="cell" data-label="{{ __('game/alliance.al_position') }}">{{ $item['ally_range'] }}</th>
+        <th role="cell" data-label="{{ __('game/alliance.al_position') }}">{!! $item['ally_range'] !!}</th>
         <th role="cell" data-label="{{ __('game/alliance.al_points') }}">{{ $item['points'] }}</th>
         <th role="cell" data-label="{{ __('game/alliance.al_coords') }}">{!! $item['coords'] !!}</th>
         <th role="cell" data-label="{{ __('game/alliance.al_member_since') }}">{{ $item['ally_register_time'] }}</th>

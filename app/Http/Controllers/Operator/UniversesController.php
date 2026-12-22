@@ -162,9 +162,9 @@ class UniversesController extends BaseController
         ];
 
         try {
-            $changed = $this->provisioner->change($instance, $changes);
+            $changed = $this->change($instance, $changes);
             $plan = $this->provisioner->changeRewards($changed, $data['rewards'] ?? '', $data['shares'] ?? '');
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException | RuntimeException $e) {
             return back()->withInput()->withErrors(['name' => $e->getMessage()]);
         }
 
@@ -173,12 +173,40 @@ class UniversesController extends BaseController
         return redirect()->route('operator.universes.edit', $slug)->with('status', __('operator/operator.op_saved'));
     }
 
+    /**
+     * @param array{name: string, mode: string, status: string, payments: string, ends_at: int|null} $changes
+     */
+    private function change(Instance $instance, array $changes): Instance
+    {
+        if ($instance->status === Instance::OPEN && $changes['status'] === Instance::CLOSED && !$instance->runsOn($this->versions->current())) {
+            $this->closeByItsVersion($instance);
+            $this->registry->refresh();
+            $instance = $this->registry->find($instance->slug) ?? $instance;
+        }
+
+        return $this->provisioner->change($instance, $changes);
+    }
+
+    /**
+     * Closing freezes the rankings: by the code the universe plays on, an
+     * older one has other tables than this code expects.
+     */
+    private function closeByItsVersion(Instance $instance): void
+    {
+        $this->versions->runFor($instance, 'xgp:instance:update', [$instance->slug, '--status=closed'], fn (): Instance => $this->provisioner->close($instance));
+    }
+
     public function close(Request $request, string $slug): RedirectResponse
     {
         $instance = $this->instance($slug);
 
         if ($instance->status === Instance::OPEN) {
-            $this->provisioner->close($instance);
+            try {
+                $this->closeByItsVersion($instance);
+            } catch (RuntimeException $e) {
+                return redirect()->route('operator.universes')->withErrors(['universe' => $e->getMessage()]);
+            }
+
             $this->record($request, OperatorLog::CLOSED, $slug);
         }
 

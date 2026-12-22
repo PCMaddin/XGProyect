@@ -39,8 +39,14 @@ class BotPlayerService
     /** seconds between two ticks that let bots act */
     private const TICK_GAP = 60;
 
-    /** bots acting per tick */
+    /**
+     * Bots acting per tick, at least; with many more bots than that a turn
+     * every 10 to 20 minutes needs one in ten of them each minute. A tick
+     * ends after TICK_SECONDS all the same.
+     */
     private const BOTS_PER_TICK = 10;
+
+    private const TICK_SECONDS = 20;
 
     /**
      * @SuppressWarnings("PHPMD.ExcessiveParameterList")
@@ -74,10 +80,16 @@ class BotPlayerService
         $bots = User::where('user_is_bot', true)
             ->where('user_bot_next_action', '<=', $now)
             ->orderBy('user_bot_next_action')
-            ->limit(self::BOTS_PER_TICK)
+            ->limit(max(self::BOTS_PER_TICK, (int) ceil(User::where('user_is_bot', true)->count() / 10)))
             ->pluck('id');
 
+        $start = microtime(true);
+
         foreach ($bots as $botId) {
+            if (microtime(true) - $start > self::TICK_SECONDS) {
+                break;
+            }
+
             $this->play(self::asInt($botId), $now);
         }
     }

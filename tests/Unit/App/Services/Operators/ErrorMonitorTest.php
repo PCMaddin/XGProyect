@@ -198,4 +198,26 @@ class ErrorMonitorTest extends DatabaseTestCase
         $this->post('/operator/login', ['email' => 'ops@example.com', 'password' => 'correct horse battery']);
         $this->post('/operator/code', ['code' => $totp->code(self::SECRET, $totp->step(time()))])->assertRedirect(route('operator.universes'));
     }
+
+    /**
+     * Regression: payments that need a hand were one group (their numbers
+     * taken out), mailed from the fifth on; and a mail that failed lost
+     * what it was about.
+     */
+    public function testAPaymentProblemIsItsOwnEntryAndMailedAtOnce(): void
+    {
+        $monitor = app(ErrorMonitor::class);
+
+        foreach (['cs_1', 'cs_2', 'cs_1'] as $session) {
+            $monitor->record(new \App\Services\Premium\PaymentProblemException('Stripe: paid order 17 (' . $session . ')', $session), 100);
+        }
+
+        $this->assertSame([2, 1], DB::connection('central')->table('error_groups')->orderBy('id')->pluck('occurrences')->map(static fn (mixed $count): int => is_numeric($count) ? (int) $count : 0)->all());
+        $due = $monitor->takeDue(5, 10_000);
+        $this->assertCount(2, $due);
+        $this->assertSame([], $monitor->takeDue(5, 20_000));
+
+        $monitor->giveBack($due);
+        $this->assertCount(2, $monitor->takeDue(5, 20_000));
+    }
 }

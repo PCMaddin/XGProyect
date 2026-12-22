@@ -114,6 +114,7 @@ class PlanetLib
                         FROM `' . PLANETS . '` AS pm
                         WHERE pm.`planet_galaxy` = ? AND pm.`planet_system` = ?
                             AND pm.`planet_planet` = ? AND pm.`planet_type` = 3
+                        LIMIT 1
                     ) AS `id_moon`
                 FROM `' . PLANETS . '` AS pm2
                 WHERE pm2.`planet_galaxy` = ? AND pm2.`planet_system` = ? AND pm2.`planet_planet` = ?;'

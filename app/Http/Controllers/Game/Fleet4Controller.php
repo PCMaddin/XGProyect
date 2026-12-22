@@ -668,7 +668,7 @@ class Fleet4Controller extends BaseController
         // the others wait for this one, once it really flies (sendFleet)
         $this->groupWait = $startTime - $acsStartTime;
 
-        return [$startTime, $endTime + ($startTime - $acsStartTime)];
+        return [$startTime, $endTime];
     }
 
     private function sendFleet(): void

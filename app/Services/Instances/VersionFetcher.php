@@ -100,7 +100,14 @@ class VersionFetcher
      */
     public function inProgress(): bool
     {
-        return (glob($this->versions->root() . '/.fetching-*', GLOB_ONLYDIR) ?: []) !== [];
+        $running = array_filter(
+            glob($this->versions->root() . '/.fetching-*', GLOB_ONLYDIR) ?: [],
+            // one that was killed leaves its folder: it blocked nothing but
+            // the page said "being fetched" for good
+            static fn (string $folder): bool => is_dir($folder) && (int) filemtime($folder) > time() - 2 * self::TIMEOUT
+        );
+
+        return $running !== [];
     }
 
     /**

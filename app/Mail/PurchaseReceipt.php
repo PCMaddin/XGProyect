@@ -32,6 +32,9 @@ class PurchaseReceipt extends Mailable
         public int $waivedAt,
         /** the tax within the price, formatted, when known (Stripe Tax) */
         public ?string $tax = null,
+        /** what was transferred, for WAX or the game's token */
+        public ?string $paidAmount = null,
+        public string $paidSymbol = '',
     ) {
     }
 
@@ -52,6 +55,9 @@ class PurchaseReceipt extends Mailable
         );
     }
 
+    /**
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
     public function content(): Content
     {
         $written = app(LegalPages::class)->written();
@@ -68,6 +74,17 @@ class PurchaseReceipt extends Mailable
             }
         }
 
+        // on what terms, as they stand today: a link shows them as they are later
+        $texts = [];
+
+        foreach ([LegalPages::TERMS, LegalPages::WITHDRAWAL] as $page) {
+            $text = app(LegalPages::class)->text($page, (string) $this->locale);
+
+            if ($text !== null) {
+                $texts[$page] = LegalPages::render($text['body']);
+            }
+        }
+
         return new Content(
             markdown: 'emails.premium.receipt',
             with: [
@@ -75,6 +92,7 @@ class PurchaseReceipt extends Mailable
                 'gameUrl' => app(InstanceContext::class)->link($base . '/'),
                 'darkMatterText' => number_format($this->darkMatter, 0, ',', '.'),
                 'links' => $links,
+                'texts' => $texts,
             ],
         );
     }

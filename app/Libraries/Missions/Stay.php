@@ -43,7 +43,7 @@ class Stay extends Missions
 
         // SOME REQUIRED VALUES
         $startName = e(self::str($friendlyPlanet['start_name']));
-        $startOwnerId = self::int($friendlyPlanet['start_id']);
+        $startOwnerId = self::int($fleetRow['fleet_owner']);
         $targetName = e(self::str($friendlyPlanet['target_name']));
         $targetOwnerId = self::int($friendlyPlanet['target_id']);
         $metal = self::str($fleetRow['fleet_resource_metal']);
@@ -88,12 +88,14 @@ class Stay extends Missions
                     __('game/stay.stay_report_title')
                 );
 
-                $this->stayMessage(
-                    $targetOwnerId,
-                    $userMessage,
-                    self::int($fleetRow['fleet_start_time']),
-                    __('game/stay.stay_report_title')
-                );
+                if ($targetOwnerId > 0) {
+                    $this->stayMessage(
+                        $targetOwnerId,
+                        $userMessage,
+                        self::int($fleetRow['fleet_start_time']),
+                        __('game/stay.stay_report_title')
+                    );
+                }
 
                 $this->updateFleetStatusToStayById($fleetRow['fleet_id']);
             }

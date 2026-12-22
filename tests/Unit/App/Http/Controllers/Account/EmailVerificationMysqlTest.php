@@ -282,6 +282,30 @@ class EmailVerificationMysqlTest extends MysqlTestCase
         Mail::assertSent(VerifyEmail::class, static fn (VerifyEmail $mail): bool => $mail->hasTo('veteran@example.com'));
     }
 
+    /**
+     * Regression: who got into an account asked for a link, and the
+     * player's new password did not stop it; the player heard of it only
+     * when the address was gone.
+     */
+    public function testANewPasswordTakesTheLinkBackAndTheOldAddressIsTold(): void
+    {
+        $player = $this->confirmed('Veteran');
+        $this->assertTrue(app(EmailChange::class)->request($player, 'thief@example.com', time()));
+        $link = '';
+        Mail::assertSent(NewEmail::class, function (NewEmail $mail) use (&$link): bool {
+            $link = $mail->link;
+
+            return true;
+        });
+        Mail::assertSent(EmailChanged::class, static fn (EmailChanged $mail): bool => $mail->requested && $mail->hasTo('veteran@example.com') && str_contains($mail->render(), 'change your password'));
+
+        $player->password = 'a-new-password';
+        $player->save();
+
+        $this->get($link)->assertForbidden();
+        $this->assertSame('veteran@example.com', $player->refresh()->email);
+    }
+
     private function confirmed(string $name): User
     {
         $player = app(RegistrationService::class)->register(['name' => $name, 'email' => strtolower($name) . '@example.com', 'password' => 'secret-password']);

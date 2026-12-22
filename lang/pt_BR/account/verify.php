@@ -23,4 +23,6 @@ return [
     'vf_new_not_you' => 'Não foi você? Ignore este e-mail; nada muda.',
     'vf_changed_subject' => ':game – seu endereço de e-mail foi alterado',
     'vf_changed_text' => 'Olá, :name, o endereço de e-mail da sua conta em :game foi alterado. Este não é mais usado. Não foi você? Escreva imediatamente para :contact.',
+    'vf_requested_subject' => ':game – novo endereço de e-mail solicitado',
+    'vf_requested_text' => 'Olá, :name, um novo endereço de e-mail foi informado para sua conta em :game. Ele passa a valer quando for confirmado. Não foi você? Altere sua senha imediatamente, o que cancela a mudança, ou escreva para :contact.',
 ];

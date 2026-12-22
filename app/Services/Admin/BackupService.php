@@ -53,9 +53,13 @@ class BackupService
             ]);
     }
 
-    public function createBackup(): void
+    /**
+     * Whether it worked: the command tells it in its exit code only (no
+     * mariadb-dump, a full disk), and the page said "created" all the same.
+     */
+    public function createBackup(): bool
     {
-        $this->artisan->call('backup:run', ['--only-db' => true]);
+        return $this->artisan->call('backup:run', ['--only-db' => true]) === 0;
     }
 
     public function deleteBackup(string $fileName): void

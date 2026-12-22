@@ -357,20 +357,42 @@ class BuildingQueueService
      */
     public function processCompletions(Planets $planet, array $user): void
     {
-        while (true) {
+        while ($this->hasFinished($planet) && $this->completeFirst($planet, $user)) {
+            // the next one may have finished meanwhile too
+        }
+    }
+
+    private function hasFinished(Planets $planet): bool
+    {
+        return $planet->buildingQueue()->where('position', 1)->where('end_time', '<=', time())->exists();
+    }
+
+    /**
+     * Finishes the first order and pays the next, in one go: between the two
+     * another request found the next one in first place, and finished too,
+     * and built it unpaid.
+     *
+     * @param  array<string,mixed>  $user
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function completeFirst(Planets $planet, array $user): bool
+    {
+        return DB::transaction(function () use ($planet, $user): bool {
+            $this->lock($planet);
             $first = $planet->buildingQueue()->where('position', 1)->first();
 
-            if (!$first || $first->end_time > time()) {
-                break;
+            if (!$first instanceof BuildingQueue || $first->end_time > time()) {
+                return false;
             }
 
             // another request finished it first: look again
-            if (!$this->applyCompletion($planet, $first)) {
-                continue;
+            if ($this->applyCompletion($planet, $first)) {
+                $this->advanceQueue($planet, $user);
             }
 
-            $this->advanceQueue($planet, $user);
-        }
+            return true;
+        });
     }
 
     /**
@@ -445,7 +467,7 @@ class BuildingQueueService
 
             if ($forDestroy && ($currentLevel < 1 || in_array($first->building_id, self::KEPT, true))) {
                 $first->delete();
-                $this->shiftPositionsDown($planet, 1);
+                $this->closeGap($planet, $first->duration);
 
                 continue;
             }
@@ -480,16 +502,19 @@ class BuildingQueueService
 
             $this->sendInsufficientResourcesMessage($planet, $user, $first, $currentLevel);
             $first->delete();
-            $this->shiftPositionsDown($planet, 1);
+            $this->closeGap($planet, $first->duration);
         }
     }
 
-    private function shiftPositionsDown(Planets $planet, int $deletedPosition): void
+    /**
+     * The orders behind a dropped one move up, and do not wait for the time
+     * it would have taken.
+     */
+    private function closeGap(Planets $planet, int $duration): void
     {
-        foreach (
-            $planet->buildingQueue()->where('position', '>', $deletedPosition)->orderBy('position')->get() as $item
-        ) {
+        foreach ($planet->buildingQueue()->orderBy('position')->get() as $item) {
             $item->position -= 1;
+            $item->end_time -= $duration;
             $item->save();
         }
     }

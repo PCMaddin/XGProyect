@@ -14,6 +14,7 @@ return [
     'rc_method_wax' => 'WAX',
     'rc_method_token' => 'Token (WAX)',
     'rc_price' => 'Prezzo',
+    'rc_paid_amount' => 'Importo in :symbol',
     'rc_tax' => 'di cui IVA',
     'rc_waiver' => 'Il :date hai chiesto espressamente che la materia oscura venisse accreditata subito e hai confermato di perdere così il diritto di recesso.',
     'rc_to_game' => 'Al gioco',

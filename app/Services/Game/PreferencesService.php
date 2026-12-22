@@ -86,10 +86,12 @@ class PreferencesService
      *
      * @return array<string, int|null>
      */
-    public function formUpdates(Request $request): array
+    public function formUpdates(Request $request, ?Preferences $current = null): array
     {
         return [
-            'preference_delete_mode' => $request->input('preference_delete_mode') === 'on' ? time() : null,
+            // the box stays ticked: saving something else must not start the
+            // seven days until the deletion again
+            'preference_delete_mode' => $request->input('preference_delete_mode') === 'on' ? ((int) $current?->preference_delete_mode ?: time()) : null,
             'preference_spy_probes' => $this->boundedInteger($request, 'preference_spy_probes', 1, 1, 99),
             'preference_fleet_escape' => $request->input('preference_fleet_escape') === 'on' ? 1 : 0,
             'preference_planet_sort' => $this->boundedInteger(

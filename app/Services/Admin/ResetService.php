@@ -241,14 +241,29 @@ class ResetService
             'user_statistic_total_points' => 0,
         ]);
 
-        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('alliance_statistics')->truncate();
-        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+        // emptied, not deleted: the lists join the row of every alliance,
+        // without it the alliance was gone from them until the next run
+        $row = DB::table('alliance_statistics')->first();
+        $columns = array_filter(array_keys((array) $row), static fn (string $column): bool => $column !== 'alliance_statistic_alliance_id');
+
+        if ($columns !== []) {
+            DB::table('alliance_statistics')->update(array_fill_keys($columns, 0));
+        }
     }
 
+    /**
+     * The players on a moon move to their home planet, fleets from a moon
+     * land on the planet, those on their way to one turn back.
+     */
     public function resetMoons(): void
     {
-        DB::table('planets')->where('planet_type', 3)->delete();
+        DB::transaction(static function (): void {
+            $moons = DB::table('planets')->where('planet_type', 3)->select('planet_id');
+            DB::table('users')->whereIn('current_planet', $moons)->update(['current_planet' => DB::raw('home_planet_id')]);
+            DB::table('fleets')->where('fleet_start_type', 3)->update(['fleet_start_type' => 1]);
+            DB::table('fleets')->where('fleet_end_type', 3)->where('fleet_mess', '<>', 1)->update(['fleet_mess' => 1, 'fleet_end_stay' => 0]);
+            DB::table('planets')->where('planet_type', 3)->delete();
+        });
     }
 
     /**
@@ -356,6 +371,12 @@ class ResetService
 
     private function resetBuildingsByType(int $planetType): void
     {
+        // the fields the moon bases added go with them; read before the
+        // levels are gone
+        if ($planetType === 3) {
+            app(MoonBaseFields::class)->take();
+        }
+
         DB::table('buildings')
             ->join('planets', 'buildings.building_planet_id', '=', 'planets.planet_id')
             ->where('planets.planet_type', $planetType)
@@ -380,5 +401,8 @@ class ResetService
                 'buildings.building_phalanx' => 0,
                 'buildings.building_jump_gate' => 0,
             ]);
+
+        // the fields they took are free again
+        DB::table('planets')->where('planet_type', $planetType)->update(['planet_field_current' => 0]);
     }
 }

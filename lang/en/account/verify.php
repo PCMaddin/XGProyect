@@ -23,4 +23,6 @@ return [
     'vf_new_not_you' => 'You did not do that? Then ignore this email; nothing changes.',
     'vf_changed_subject' => ':game – your email address was changed',
     'vf_changed_text' => 'Hello :name, the email address of your account in :game was changed. This one is no longer used. Was it not you? Then write to :contact at once.',
+    'vf_requested_subject' => ':game – a new email address was requested',
+    'vf_requested_text' => 'Hello :name, a new email address was entered for your account in :game. It counts once it is confirmed. Was it not you? Then change your password at once, which cancels the change, or write to :contact.',
 ];

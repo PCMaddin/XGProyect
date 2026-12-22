@@ -43,6 +43,8 @@ class RecoverControllerTest extends DatabaseTestCase
         $user = $this->seedUser();
 
         $this->controller()->recover($this->request(RecoverRequest::class, ['email' => 'player@example.com']));
+        Mail::assertNothingSent(); // after the answer: its time tells nothing
+        app()->terminate();
 
         Mail::assertSent(Recover::class, fn (Recover $mail): bool => str_contains($mail->resetUrl, '/account/reset/'));
         $this->assertTrue(Hash::check('old-secret', $this->storedPassword($user)));
@@ -56,6 +58,7 @@ class RecoverControllerTest extends DatabaseTestCase
         $known = $this->controller()->recover($this->request(RecoverRequest::class, ['email' => 'player@example.com']));
         $unknown = $this->controller()->recover($this->request(RecoverRequest::class, ['email' => 'nobody@example.com']));
 
+        app()->terminate();
         Mail::assertSentCount(1);
         $this->assertSame(session('message'), __('account/recover.re_sent'));
         $this->assertSame($known->getStatusCode(), $unknown->getStatusCode());

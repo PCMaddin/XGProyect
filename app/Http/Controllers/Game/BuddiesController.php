@@ -109,20 +109,13 @@ class BuddiesController extends BaseController
      */
     private function resolveAction(int $mode, int $sm): ?string
     {
-        if ($mode === 2) {
-            return 'form';
-        }
-
-        if ($mode === 1) {
-            return match ($sm) {
-                1 => 'remove',
-                2 => 'accept',
-                3 => 'send',
-                default => null,
-            };
-        }
-
-        return null;
+        return match ([$mode, $mode === 1 ? $sm : 0]) {
+            [2, 0] => 'form',
+            [1, 1] => 'remove',
+            [1, 2] => 'accept',
+            [1, 3] => 'send',
+            default => null,
+        };
     }
 
     private function removeRequest(Request $request): RedirectResponse
@@ -138,10 +131,7 @@ class BuddiesController extends BaseController
             ? $this->asInt($buddy->buddy_sender)
             : $this->asInt($buddy->buddy_receiver);
 
-        $this->sendBuddyMessage(
-            $target,
-            $this->asInt($buddy->buddy_status) === BuddiesStatus::IS_NOT_BUDDY ? 1 : 2
-        );
+        $this->tellTheOther($buddy, $target);
 
         DB::delete(
             $this->prepareSql(
@@ -152,6 +142,19 @@ class BuddiesController extends BaseController
         );
 
         return redirect(self::REDIRECT_TARGET);
+    }
+
+    /**
+     * That the request was refused or the friendship ended; who takes back
+     * their own request refuses nobody.
+     */
+    private function tellTheOther(Buddys $buddy, int $target): void
+    {
+        $pending = $this->asInt($buddy->buddy_status) === BuddiesStatus::IS_NOT_BUDDY;
+
+        if (!$pending || $this->asInt($buddy->buddy_receiver) === $this->userId()) {
+            $this->sendBuddyMessage($target, $pending ? 1 : 2);
+        }
     }
 
     private function acceptRequest(Request $request): RedirectResponse
@@ -255,7 +258,7 @@ class BuddiesController extends BaseController
             [$this->userId(), $target, $target, $this->userId()]
         );
 
-        return is_object($row) && $this->asInt((self::hydrateRow(Buddys::class, get_object_vars($row)))->buddy_id) !== 0;
+        return is_object($row);
     }
 
     private function sendBuddyMessage(int $to, int $type): void
@@ -266,10 +269,6 @@ class BuddiesController extends BaseController
             3 => ['title' => 'bu_accepted_title', 'text' => 'bu_accepted_text'],
             4 => ['title' => 'bu_to_accept_title', 'text' => 'bu_to_accept_text'],
         ];
-
-        if (!isset($texts[$type])) {
-            return;
-        }
 
         // the message is shown as HTML
         $name = e($this->asString($this->user['name'] ?? ''));

@@ -6,6 +6,7 @@ namespace App\Services\Operators;
 
 use App\Services\Instances\InstanceContext;
 use App\Services\Instances\InstanceRegistry;
+use App\Services\Premium\PaymentProblemException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -131,7 +132,9 @@ class ErrorMonitor
     {
         $due = $this->table()
             ->where('status', self::OPEN)
-            ->where('pending', '>=', max(1, $threshold))
+            ->where(fn (Builder $query) => $query->where('pending', '>=', max(1, $threshold))
+                // money that needs a hand does not wait for more of its kind
+                ->orWhere(fn (Builder $payment) => $payment->where('class', PaymentProblemException::class)->where('pending', '>', 0)))
             ->where(fn (Builder $query) => $query->whereNull('notified_at')->orWhere('notified_at', '<', $now - 3600))
             ->orderByDesc('pending')
             ->get()
@@ -142,6 +145,19 @@ class ErrorMonitor
         }
 
         return array_values($due);
+    }
+
+    /**
+     * The mail about them did not go out: they are due again.
+     *
+     * @param list<object> $groups as takeDue() gave them
+     */
+    public function giveBack(array $groups): void
+    {
+        foreach ($groups as $group) {
+            $row = (array) $group;
+            $this->table()->where('id', $row['id'])->increment('pending', is_numeric($row['pending']) ? (int) $row['pending'] : 0, ['notified_at' => $row['notified_at']]);
+        }
     }
 
     /**
@@ -158,6 +174,11 @@ class ErrorMonitor
      */
     public static function fingerprint(Throwable $error): string
     {
+        // each payment for itself: see PaymentProblemException
+        if ($error instanceof PaymentProblemException) {
+            return sha1($error::class . '|' . $error->reference . '|' . $error->getLine());
+        }
+
         return sha1($error::class . '|' . self::relative($error->getFile()) . '|' . $error->getLine() . '|' . mb_substr(self::redact($error->getMessage()), 0, 300));
     }
 

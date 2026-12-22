@@ -25,9 +25,26 @@ class Missile extends Missions
      */
     public function missileMission(array $fleetRow): void
     {
+        // called back when that was still offered: they cannot land, and
+        // stayed in the air for good
+        if ($fleetRow['fleet_mess'] != 0) {
+            parent::removeFleet(self::int($fleetRow['fleet_id']));
+
+            return;
+        }
+
         if (!parent::canStartMission($fleetRow)) {
             return;
         }
+
+        // interceptors and defenses ordered and finished meanwhile count, as
+        // for an attack (this only happened when the player looked)
+        parent::makeUpdate(
+            self::int($fleetRow['fleet_end_galaxy']),
+            self::int($fleetRow['fleet_end_system']),
+            self::int($fleetRow['fleet_end_planet']),
+            self::int($fleetRow['fleet_end_type'])
+        );
 
         $attackerData = $this->getMissileAttackerDataByCoords([
             'coords' => [

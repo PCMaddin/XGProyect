@@ -55,7 +55,7 @@ class LanguagesController extends BaseController
     {
         abort_if($this->registry->enabled(), 403, (string) __('admin/languages.le_shared_files'));
 
-        /** @var array{file: string, translations: list<array{key: string, value: string}>} $data */
+        /** @var array{file: string, translations: list<array{key: string, value: string|null}>} $data */
         $data = $request->validated();
 
         $this->languagesService->saveTranslations($data['file'], $data['translations']);

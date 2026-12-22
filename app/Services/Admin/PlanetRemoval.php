@@ -87,6 +87,10 @@ class PlanetRemoval
             return 'game/planetlayer.rl_error_research';
         }
 
+        if ($this->hasFleets($user, $planet)) {
+            return 'game/planetlayer.rl_error_fleets';
+        }
+
         DB::transaction(function () use ($user, $planet, $ids, $removal): void {
             if ($ids->contains($user->home_planet_id) || $ids->contains($user->current_planet)) {
                 $this->homes->moveCurrentAfterAbandoningPlanet($user->id, $planet->planet_id, $user->home_planet_id);
@@ -96,6 +100,23 @@ class PlanetRemoval
         });
 
         return null;
+    }
+
+    /**
+     * The player's own fleets from or to it: they had nowhere to land.
+     */
+    private function hasFleets(User $user, Planets $planet): bool
+    {
+        $types = (int) $planet->planet_type === PlanetTypes::PLANET ? [PlanetTypes::PLANET, PlanetTypes::MOON] : [(int) $planet->planet_type];
+        $at = static fn (string $end): \Closure => static fn ($place) => $place
+            ->where('fleet_' . $end . '_galaxy', $planet->planet_galaxy)
+            ->where('fleet_' . $end . '_system', $planet->planet_system)
+            ->where('fleet_' . $end . '_planet', $planet->planet_planet)
+            ->whereIn('fleet_' . $end . '_type', $types);
+
+        return DB::table('fleets')->where('fleet_owner', $user->id)
+            ->where(static fn ($either) => $either->where($at('start'))->orWhere($at('end')))
+            ->exists();
     }
 
     private function isOnlyPlanet(User $user, Planets $planet): bool

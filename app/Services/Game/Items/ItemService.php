@@ -87,18 +87,20 @@ class ItemService
             return 'it_unknown_item';
         }
 
-        $paid = DB::table('premium')
-            ->where('premium_user_id', $userId)
-            ->where('premium_dark_matter', '>=', $item->price)
-            ->decrement('premium_dark_matter', $item->price);
+        return DB::transaction(function () use ($userId, $key, $item): ?string {
+            $paid = DB::table('premium')
+                ->where('premium_user_id', $userId)
+                ->where('premium_dark_matter', '>=', $item->price)
+                ->decrement('premium_dark_matter', $item->price);
 
-        if ($paid !== 1) {
-            return 'it_no_enough_dark_matter';
-        }
+            if ($paid !== 1) {
+                return 'it_no_enough_dark_matter';
+            }
 
-        $this->add($userId, $key);
+            $this->add($userId, $key);
 
-        return null;
+            return null;
+        });
     }
 
     /**

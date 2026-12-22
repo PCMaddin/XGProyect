@@ -26,6 +26,7 @@
                                     <div class="input-group-prepend">
                                         <span class="input-group-text"><i class="fas fa-gem"></i></span>
                                     </div>
+                                    <input type="hidden" name="dark_matter_shown" value="{{ $dark_matter }}">
                                     <input type="number" id="premium_dark_matter" name="premium_dark_matter"
                                         class="form-control" min="0"
                                         value="{{ old('premium_dark_matter', $dark_matter) }}">

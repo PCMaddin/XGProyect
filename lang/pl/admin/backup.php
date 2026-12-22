@@ -13,6 +13,7 @@ return [
     'bku_save' => 'Zapisz zmiany',
     'bku_settings_saved' => 'Ustawienia kopii zapasowych zostały zapisane.',
     'bku_created' => 'Kopia zapasowa została utworzona.',
+    'bku_failed' => 'Tworzenie kopii zapasowej nie powiodło się. Przyczyna jest w dzienniku błędów.',
     'bku_deleted' => 'Kopia zapasowa została usunięta.',
     'bku_no_backups' => 'Brak kopii zapasowych. Utwórz ją przyciskiem powyżej.',
 ];

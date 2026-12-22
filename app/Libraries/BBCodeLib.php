@@ -91,16 +91,20 @@ class BBCodeLib
     /**
      * Only http(s) and ftp links (the legacy blocklist let JavaScript: or
      * " javascript:" through); anything else stays text.
+     *
+     * No title, and no brackets in an address: the rules after this one also
+     * run inside the attributes written here, so an [img] in the link's text
+     * put a tag into its title and closed the quote (stored XSS).
      */
     private function setUrl(string $url, string $title): string
     {
         $url = trim($url);
 
-        if (preg_match('#^(https?|ftp)://[^\s"<>]+$#i', $url) !== 1) {
+        if (preg_match('#^(https?|ftp)://[^\s"<>\[\]]+$#i', $url) !== 1) {
             return $title;
         }
 
-        return $this->formatService->link($url, $title, strip_tags($title));
+        return $this->formatService->link($url, $title);
     }
 
     private function setEmail(string $mail, string $title): string
@@ -119,7 +123,7 @@ class BBCodeLib
     {
         $img = trim($img);
 
-        if (preg_match('#^https?://[^\s"<>]+$#i', $img) !== 1) {
+        if (preg_match('#^https?://[^\s"<>\[\]]+$#i', $img) !== 1) {
             if (preg_match('#^[a-z0-9_\-/]+\.[a-z]+$#i', $img) !== 1) {
                 return $img;
             }

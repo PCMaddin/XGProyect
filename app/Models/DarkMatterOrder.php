@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $created_at
  * @property int|null $paid_at
  * @property int|null $refunded_at
+ * @property int|null $receipt_sent_at when the confirmation went out by mail
  * @property int|null $taken_back dark matter taken back with the refund or chargeback
  * @property int|null $provider_amount what to transfer in the provider's smallest unit (WAX: 1e-8)
  * @property string|null $provider_currency
@@ -87,6 +88,7 @@ class DarkMatterOrder extends Model
         'paid_at' => 'int',
         'refunded_at' => 'int',
         'taken_back' => 'int',
+        'receipt_sent_at' => 'int',
         'provider_amount' => 'int',
         'expires_at' => 'int',
         'withdrawal_waived_at' => 'int',

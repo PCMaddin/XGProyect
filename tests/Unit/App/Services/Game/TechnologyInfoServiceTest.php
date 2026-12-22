@@ -51,6 +51,7 @@ class TechnologyInfoServiceTest extends TestCase
             $table->unsignedInteger('planet_user_id');
             $table->unsignedTinyInteger('planet_type');
             $table->unsignedInteger('planet_last_jump_time')->default(0);
+            $table->integer('planet_destroyed')->default(0);
             $table->unsignedTinyInteger('planet_galaxy')->default(1);
             $table->unsignedSmallInteger('planet_system')->default(1);
             $table->unsignedTinyInteger('planet_planet')->default(1);

@@ -449,7 +449,7 @@ class StripeWebhookControllerTest extends DatabaseTestCase
         $this->webhook($this->dispute('created', 'needs_response'))->assertOk()->assertJson(['result' => 'disputed']);
         $this->webhook($this->dispute('closed', 'won'))->assertOk()->assertJson(['result' => 'reinstated']);
 
-        \Illuminate\Support\Facades\Exceptions::assertReported(static fn (\RuntimeException $e): bool => str_contains($e->getMessage(), 'was won'));
+        \Illuminate\Support\Facades\Exceptions::assertReported(static fn (\App\Services\Premium\PaymentProblemException $e): bool => str_contains($e->getMessage(), 'was won'));
         $this->assertSame(DarkMatterOrder::PAID, $order->refresh()->status);
     }
 
@@ -462,5 +462,38 @@ class StripeWebhookControllerTest extends DatabaseTestCase
             'id' => 'evt_' . $event, 'type' => 'charge.dispute.' . $event,
             'data' => ['object' => ['id' => 'dp_test_1', 'object' => 'dispute', 'amount' => 199, 'charge' => 'ch_test_1', 'payment_intent' => 'pi_test_1', 'status' => $status, 'metadata' => []]],
         ];
+    }
+
+    /**
+     * Regression: a refund or chargeback told before the payment was
+     * ignored, and the payment credited afterwards.
+     */
+    public function testARefundBeforeThePaymentLeavesNothingToCredit(): void
+    {
+        $order = $this->order();
+        $metadata = ['order_id' => (string) $order->id, 'user_id' => (string) self::PLAYER, 'universe' => ''];
+
+        $this->webhook(['id' => 'evt_r', 'type' => 'charge.refunded', 'data' => ['object' => ['id' => 'ch_1', 'refunded' => true, 'payment_intent' => 'pi_test_1', 'metadata' => $metadata]]])
+            ->assertOk()->assertJson(['result' => 'refunded']);
+        $this->webhook($this->completed($order))->assertOk()->assertJson(['result' => 'already taken back']);
+
+        $this->assertSame(500, $this->darkMatter());
+        $this->assertSame([DarkMatterOrder::REFUNDED, 'pi_test_1'], [$order->refresh()->status, $order->provider_payment]);
+    }
+
+    public function testAConfirmationThatDidNotGoOutIsSentAgain(): void
+    {
+        $this->seed(OptionsTableSeeder::class);
+        DB::table('users')->insert(['id' => self::PLAYER, 'name' => 'buyer', 'email' => 'buyer@example.com', 'password' => 'x', 'home_planet_id' => 1, 'current_planet' => 1]);
+        $order = $this->order();
+        $order->forceFill(['status' => DarkMatterOrder::PAID, 'paid_at' => time() - 3600])->save();
+        Mail::fake();
+        $receipts = app(\App\Services\Premium\PurchaseReceipts::class);
+
+        $this->assertSame(1, $receipts->resend(time()));
+        $this->assertSame(0, $receipts->resend(time()));
+
+        Mail::assertSent(PurchaseReceipt::class, 1);
+        $this->assertNotNull($order->refresh()->receipt_sent_at);
     }
 }

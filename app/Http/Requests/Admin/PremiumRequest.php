@@ -26,7 +26,7 @@ class PremiumRequest extends FormRequest
             'payment_methods' => ['nullable', 'array'],
             'payment_methods.*' => ['string', 'in:stripe,wax,token'],
             'payment_methods_form' => ['nullable'],
-            'registration_dark_matter' => ['nullable', 'integer', 'min:0'],
+            'registration_dark_matter' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'merchant_price' => ['nullable', 'numeric', 'min:0'],
             'merchant_base_min_exchange_rate' => ['nullable', 'numeric', 'min:0'],
             'merchant_base_max_exchange_rate' => ['nullable', 'numeric', 'min:0'],
@@ -35,7 +35,7 @@ class PremiumRequest extends FormRequest
             'merchant_deuterium_multiplier' => ['nullable', 'numeric', 'min:0'],
             'merchant_scrap_base_rate' => ['nullable', 'integer', 'min:0', 'max:100'],
             'merchant_scrap_max_rate' => ['nullable', 'integer', 'min:0', 'max:100'],
-            'merchant_scrap_bargain_price' => ['nullable', 'integer', 'min:0'],
+            'merchant_scrap_bargain_price' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ];
     }
 

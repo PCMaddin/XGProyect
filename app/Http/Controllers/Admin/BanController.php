@@ -7,9 +7,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Requests\Admin\BanRequest;
 use App\Models\Ban;
 use App\Models\User;
+use App\Services\Admin\Bans;
 use App\Services\Admin\PlayerChoices;
 use App\Services\Admin\StaffRanks;
-use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
@@ -59,7 +59,14 @@ class BanController extends BaseController
     {
         $targetUser = self::target((string) $request->string('ban_name'));
 
-        return $this->applyBan($request, $targetUser, $this->getBanWithPreferences($targetUser->id));
+        // a new ban of no length was over at once, and left all mines at 0 %
+        if ($request->integer('days') + $request->integer('hour') < 1 && Ban::where('user_id', $targetUser->id)->doesntExist()) {
+            session()->flash('warning', __('validation.min.numeric', ['attribute' => __('admin/ban.bn_time_hours'), 'min' => 1]));
+
+            return redirect()->route('admin.ban.form', ['ban_name' => $targetUser->name]);
+        }
+
+        return $this->applyBan($request, $targetUser);
     }
 
     public function unban(Request $request): RedirectResponse
@@ -74,7 +81,7 @@ class BanController extends BaseController
         }
 
         self::allowed($user);
-        Ban::where('user_id', $user->id)->delete();
+        app(Bans::class)->lift($user->id);
         session()->flash('success', __('admin/ban.bn_lift_ban_success', ['user' => $username]));
 
         return redirect()->route('admin.ban');
@@ -104,31 +111,13 @@ class BanController extends BaseController
         abort_unless(StaffRanks::mayChange($actor, $user), 403);
     }
 
-    private function applyBan(BanRequest $request, User $targetUser, ?\stdClass $existingBan): RedirectResponse
+    private function applyBan(BanRequest $request, User $targetUser): RedirectResponse
     {
-        $days = $request->integer('days', 0);
-        $hours = $request->integer('hour', 0);
-        /** @var User $adminUser */
-        $adminUser = Auth::user();
-
-        $banEndTime = Carbon::now()->addDays($days)->addHours($hours);
-
-        if ($existingBan?->until) {
-            $bannedUntil = Carbon::parse($existingBan->until);
-            if ($bannedUntil->isFuture()) {
-                $banEndTime = $bannedUntil->copy()->addDays($days)->addHours($hours);
-            }
-        }
-
-        if ($banEndTime->isPast()) {
-            $banEndTime = Carbon::now();
-        }
-
-        $this->upsertBan(
+        app(Bans::class)->set(
             $targetUser->id,
-            (int) $adminUser->id,
+            (int) Auth::id(),
             (string) $request->string('text'),
-            $banEndTime,
+            24 * $request->integer('days') + $request->integer('hour'),
             $request->filled('vacat'),
         );
 
@@ -144,37 +133,5 @@ class BanController extends BaseController
             ->join('preferences', 'preferences.preference_user_id', '=', 'bans.user_id')
             ->where('bans.user_id', $userId)
             ->first();
-    }
-
-    /**
-     * @SuppressWarnings("PHPMD.StaticAccess")
-     */
-    private function upsertBan(int $userId, int $adminId, string $details, Carbon $until, bool $vacationMode): void
-    {
-        DB::transaction(function () use ($userId, $adminId, $details, $until, $vacationMode) {
-            Ban::updateOrCreate(
-                ['user_id' => $userId],
-                [
-                    'admin_id' => $adminId,
-                    'details' => $details,
-                    'until' => $until->toDateTimeString(),
-                ]
-            );
-
-            DB::table('preferences')
-                ->where('preference_user_id', $userId)
-                ->update(['preference_vacation_mode' => $vacationMode ? time() : null]);
-
-            DB::table('planets')
-                ->where('planet_user_id', $userId)
-                ->update([
-                    'planet_building_metal_mine_percent' => 0,
-                    'planet_building_crystal_mine_percent' => 0,
-                    'planet_building_deuterium_sintetizer_percent' => 0,
-                    'planet_building_solar_plant_percent' => 0,
-                    'planet_building_fusion_reactor_percent' => 0,
-                    'planet_ship_solar_satellite_percent' => 0,
-                ]);
-        });
     }
 }

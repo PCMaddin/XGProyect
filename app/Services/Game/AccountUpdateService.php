@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Hash;
  */
 class AccountUpdateService
 {
+    private const MIN_PASSWORD = 8;
+
     private string $notice = '';
 
     public function __construct(
@@ -107,7 +109,7 @@ class AccountUpdateService
         Collection $preferenceUpdates,
     ): ?string {
         $newUserName = $this->filledString($request, 'new_user_name');
-        $password = $this->filledString($request, 'confirmation_user_password');
+        $password = $this->password($request, 'confirmation_user_password');
 
         if ($newUserName === null || $password === null || !$this->preferencesService->isNicknameChangeAllowed($preferences)) {
             return null;
@@ -143,8 +145,8 @@ class AccountUpdateService
      */
     private function validateNewPassword(Request $request, User $user, Collection $userUpdates): ?string
     {
-        $currentPassword = $this->filledString($request, 'current_user_password');
-        $newPassword = $this->filledString($request, 'new_user_password');
+        $currentPassword = $this->password($request, 'current_user_password');
+        $newPassword = $this->password($request, 'new_user_password');
 
         if ($currentPassword === null || $newPassword === null) {
             return null;
@@ -152,6 +154,11 @@ class AccountUpdateService
 
         if (!Hash::check($currentPassword, $user->password)) {
             return $this->translation('game/preferences.pr_error_wrong_password');
+        }
+
+        // as for the registration; the form alone asked for it
+        if (mb_strlen($newPassword) < self::MIN_PASSWORD) {
+            return strtr($this->translation('validation.min.string'), [':attribute' => $this->translation('game/preferences.pr_new_player_password'), ':min' => (string) self::MIN_PASSWORD]);
         }
 
         $userUpdates->put('password', $newPassword);
@@ -167,7 +174,7 @@ class AccountUpdateService
     private function validateNewEmail(Request $request, User $user, Collection $userUpdates): ?string
     {
         $newEmail = $this->filledString($request, 'new_user_email');
-        $password = $this->filledString($request, 'confirmation_email_password');
+        $password = $this->password($request, 'confirmation_email_password');
 
         if ($newEmail === null || $password === null) {
             return null;
@@ -197,6 +204,16 @@ class AccountUpdateService
         $userUpdates->put('email', $newEmail);
 
         return null;
+    }
+
+    /**
+     * As typed: signing in does not trim it either.
+     */
+    private function password(Request $request, string $key): ?string
+    {
+        $value = $request->input($key);
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     private function filledString(Request $request, string $key): ?string

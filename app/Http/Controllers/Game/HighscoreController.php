@@ -25,6 +25,8 @@ class HighscoreController extends BaseController
 
     private const MESSAGE_ICON = 'assets/upload/skins/xgproyect/img/m.gif';
 
+    private ?HonorService $honour = null;
+
     /** @var array<string, mixed> */
     private array $user = [];
 
@@ -129,7 +131,7 @@ class HighscoreController extends BaseController
                 'player_rankplus' => $this->rankDifference($ranking),
                 'player_name' => ($rowId === $currentUserId
                     ? '<font color="lime">' . $name . '</font>'
-                    : $name) . $this->honourTitle($mapping, $rowId),
+                    : $name) . $this->honourTitle($mapping, $row),
                 'player_mes' => $rowId === $currentUserId
                     ? ''
                     : '<a href="game.php?page=chat&playerId=' . $rowId . '"><img src="' . asset(self::MESSAGE_ICON) . '" border="0" title="' . __('game/global.write_message') . '" /></a>',
@@ -197,7 +199,7 @@ class HighscoreController extends BaseController
                 'alliance_name' => $this->toStr($row, 'alliance_name'),
                 'ally_members' => $members,
                 'ally_action' => $this->toInt($row, 'alliance_request_notallow') === 1
-                    ? '<a href="game.php?page=alliance&mode=apply&allyid=' . $allyId . '"><img src="' . asset(self::MESSAGE_ICON) . '" border="0" title="' . __('game/statistics.st_ally_request') . '" /></a>'
+                    ? '<a href="game.php?page=alliance&mode=apply&allyid=' . $allyId . '"><img src="' . asset(self::MESSAGE_ICON) . '" border="0" title="' . __('game/highscore.st_ally_request') . '" /></a>'
                     : '',
                 'ally_points' => $this->formatService->prettyNumber($points),
                 'ally_members_points' => $this->formatService->prettyNumber($members > 0 ? (int) floor($points / $members) : 0),
@@ -322,18 +324,25 @@ class HighscoreController extends BaseController
         };
     }
 
+    /** one for the page: it remembers the points each title takes */
+    private function honour(): HonorService
+    {
+        return $this->honour ??= app(HonorService::class);
+    }
+
     /**
      * In the honour ranking the title (Starlord … Bandit) after the name.
      *
      * @param array<string, string> $mapping
+     * @param array<string, mixed>  $row
      */
-    private function honourTitle(array $mapping, int $userId): string
+    private function honourTitle(array $mapping, array $row): string
     {
         if ($mapping['order'] !== 'honor_points') {
             return '';
         }
 
-        $title = app(HonorService::class)->titleOf($userId);
+        $title = $this->honour()->titleFor((float) $this->toInt($row, 'user_statistic_honor_points'));
 
         return $title === '' ? '' : ' (' . e((string) __('game/highscore.st_title_' . $title)) . ')';
     }

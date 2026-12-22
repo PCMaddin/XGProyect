@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Enums\Module;
 use App\Services\FormatService;
+use App\Services\Instances\InstanceContext;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -163,7 +164,7 @@ class ChatController extends BaseController
             return 'pm_no_' . $missing;
         }
 
-        return RateLimiter::attempt('private-messages:' . $this->int($this->user, 'id'), self::PER_MINUTE, static fn (): bool => true)
+        return RateLimiter::attempt(app(InstanceContext::class)->key('private-messages:' . $this->int($this->user, 'id')), self::PER_MINUTE, static fn (): bool => true)
             ? null
             : 'pm_too_many';
     }

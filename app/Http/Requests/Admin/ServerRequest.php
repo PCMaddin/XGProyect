@@ -79,16 +79,16 @@ class ServerRequest extends FormRequest
     {
         $settings = [];
 
-        if ($this->has('game_name')) {
+        if ($this->filled('game_name')) {
             $settings['game_name'] = $this->string('game_name')->toString();
         }
         if ($this->has('game_logo')) {
             $settings['game_logo'] = $this->string('game_logo')->toString();
         }
-        if ($this->has('language')) {
+        if ($this->filled('language')) {
             $settings['lang'] = $this->string('language')->toString();
         }
-        if ($this->has('admin_email')) {
+        if ($this->filled('admin_email')) {
             $settings['admin_email'] = $this->string('admin_email')->toString();
         }
         if ($this->has('forum_url')) {
@@ -98,18 +98,23 @@ class ServerRequest extends FormRequest
         return $settings;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * An empty field leaves the value as it is: the speeds became 0, and
+     * every page that divides by them failed.
+     *
+     * @return array<string, mixed>
+     */
     private function economySettings(): array
     {
         $settings = [];
 
-        if ($this->has('game_speed')) {
+        if ($this->filled('game_speed')) {
             $settings['game_speed'] = 2500 * $this->integer('game_speed');
         }
-        if ($this->has('fleet_speed')) {
+        if ($this->filled('fleet_speed')) {
             $settings['fleet_speed'] = 2500 * $this->integer('fleet_speed');
         }
-        if ($this->has('resource_multiplier')) {
+        if ($this->filled('resource_multiplier')) {
             $settings['resource_multiplier'] = $this->integer('resource_multiplier');
         }
 
@@ -135,13 +140,13 @@ class ServerRequest extends FormRequest
     {
         $settings = [];
 
-        if ($this->has('date_time_zone')) {
+        if ($this->filled('date_time_zone')) {
             $settings['date_time_zone'] = $this->string('date_time_zone')->toString();
         }
-        if ($this->has('date_format')) {
+        if ($this->filled('date_format')) {
             $settings['date_format'] = $this->string('date_format')->toString();
         }
-        if ($this->has('date_format_extended')) {
+        if ($this->filled('date_format_extended')) {
             $settings['date_format_extended'] = $this->string('date_format_extended')->toString();
         }
 
@@ -155,10 +160,10 @@ class ServerRequest extends FormRequest
             'adm_attack' => $this->boolean('adm_attack') ? 1 : 0,
         ];
 
-        if ($this->has('fleet_cdr')) {
+        if ($this->filled('fleet_cdr')) {
             $settings['fleet_cdr'] = $this->integer('fleet_cdr');
         }
-        if ($this->has('defs_cdr')) {
+        if ($this->filled('defs_cdr')) {
             $settings['defs_cdr'] = $this->integer('defs_cdr');
         }
 
@@ -172,10 +177,10 @@ class ServerRequest extends FormRequest
             'noobprotection' => $this->boolean('noobprotection') ? 1 : 0,
         ];
 
-        if ($this->has('noobprotectiontime')) {
+        if ($this->filled('noobprotectiontime')) {
             $settings['noobprotectiontime'] = $this->integer('noobprotectiontime');
         }
-        if ($this->has('noobprotectionmulti')) {
+        if ($this->filled('noobprotectionmulti')) {
             $settings['noobprotectionmulti'] = $this->integer('noobprotectionmulti');
         }
 

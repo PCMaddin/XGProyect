@@ -64,11 +64,11 @@
         </tr>
         <tr>
             <th scope="row">{{ __('game/alliance.al_web_site') }}</th>
-            <th role="cell"><input type="text" name="web" value="{{ $alliance_web }}" size="70"></th>
+            <th role="cell"><input type="text" name="web" value="{{ $alliance_web }}" size="70" maxlength="255"></th>
         </tr>
         <tr>
             <th scope="row">{{ __('game/alliance.al_manage_image') }}</th>
-            <th role="cell"><input type="text" name="image" value="{{ $alliance_image }}" size="70"></th>
+            <th role="cell"><input type="text" name="image" value="{{ $alliance_image }}" size="70" maxlength="255"></th>
         </tr>
         <tr>
             <th scope="row">{{ __('game/alliance.al_manage_requests') }}</th>

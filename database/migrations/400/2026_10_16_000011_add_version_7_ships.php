@@ -21,12 +21,20 @@ return new class () extends Migration {
             return;
         }
 
+        DB::transaction(function (): void {
+            $this->renameReapers();
+        });
+
+        // last: they tell that all is done, a run that broke off starts again
         Schema::table('ships', function (Blueprint $table): void {
             $table->integer('ship_battlecruiser')->default(0);
             $table->integer('ship_crawler')->default(0);
             $table->integer('ship_pathfinder')->default(0);
         });
+    }
 
+    private function renameReapers(): void
+    {
         foreach (DB::table('fleets')->select(['fleet_id', 'fleet_array'])->get() as $fleet) {
             $ships = @unserialize((string) $fleet->fleet_array, ['allowed_classes' => false]);
 

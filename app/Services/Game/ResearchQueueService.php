@@ -212,17 +212,34 @@ class ResearchQueueService
 
     public function processCompletions(User $user): void
     {
-        while (true) {
+        while ($this->hasFinished($user) && $this->completeFirst($user)) {
+            // the next one may have finished meanwhile too
+        }
+    }
+
+    private function hasFinished(User $user): bool
+    {
+        return $user->researchQueue()->where('position', 1)->where('end_time', '<=', time())->exists();
+    }
+
+    /**
+     * Finishes the first research and pays the next, in one go: between the
+     * two another request could finish the next one unpaid.
+     */
+    private function completeFirst(User $user): bool
+    {
+        return DB::transaction(function () use ($user): bool {
+            User::whereKey($user->id)->lockForUpdate()->toBase()->value('id');
             $item = $user->researchQueue()->where('position', 1)->first();
 
             if ($item === null || $item->end_time > time()) {
-                break;
+                return false;
             }
 
             // only the request that removes the finished research raises the
             // level, and by one: two at once raised it twice
             if (ResearchQueue::whereKey($item->getKey())->delete() !== 1) {
-                continue;
+                return true;
             }
 
             $techCol = $this->registry->get($item->tech_id)->getName();
@@ -245,7 +262,9 @@ class ResearchQueueService
 
             $this->shiftPositionsDown($user);
             $this->startNext($user);
-        }
+
+            return true;
+        });
     }
 
     /**
@@ -260,7 +279,8 @@ class ResearchQueueService
             }
 
             if (ResearchQueue::whereKey($next->getKey())->delete() === 1) {
-                $this->shiftPositionsDown($user);
+                // those behind it do not wait for the time it would have taken
+                $this->shiftPositionsDown($user, $next->duration);
             }
         }
     }
@@ -384,10 +404,11 @@ class ResearchQueueService
         );
     }
 
-    private function shiftPositionsDown(User $user): void
+    private function shiftPositionsDown(User $user, int $earlier = 0): void
     {
         foreach ($user->researchQueue()->orderBy('position')->get() as $item) {
             $item->position -= 1;
+            $item->end_time -= $earlier;
             $item->save();
         }
     }

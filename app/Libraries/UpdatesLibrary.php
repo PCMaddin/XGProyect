@@ -31,6 +31,7 @@ use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Core\Enumerators\ResearchEnumerator as Research;
 use App\Core\GameObjects\GameObjectRegistry;
 use App\Services\Game\Formulas\DevelopmentsService;
+use RuntimeException;
 
 /**
  * The tick: on construction it runs cleanup, backups, fleet missions and the
@@ -192,7 +193,11 @@ class UpdatesLibrary
             return;
         }
 
-        $this->afterResponse(fn () => app(BackupService::class)->createBackup());
+        $this->afterResponse(static function (): void {
+            if (!app(BackupService::class)->createBackup()) {
+                report(new RuntimeException('The automatic backup failed, see the log.'));
+            }
+        });
     }
 
     /**
@@ -596,9 +601,11 @@ class UpdatesLibrary
             $production_level = 0;
         }
 
+        // the value per hour holds the basic income already: it is taken out of
+        // what depends on the energy and added once below (it counted twice)
         if ($current_planet['planet_metal'] <= $MaxMetalStorage) {
             $MetalProduction = (
-                ($ProductionTime * ((self::num($current_planet['planet_metal_perhour']) - $boosterPerHour['metal']) / 3600))
+                ($ProductionTime * ((self::num($current_planet['planet_metal_perhour']) - $game_metal_basic_income - $boosterPerHour['metal']) / 3600))
                 + $boosterProduction['metal']
             ) * (0.01 * $production_level);
 
@@ -614,7 +621,7 @@ class UpdatesLibrary
 
         if ($current_planet['planet_crystal'] <= $MaxCristalStorage) {
             $CristalProduction = (
-                ($ProductionTime * ((self::num($current_planet['planet_crystal_perhour']) - $boosterPerHour['crystal']) / 3600))
+                ($ProductionTime * ((self::num($current_planet['planet_crystal_perhour']) - $game_crystal_basic_income - $boosterPerHour['crystal']) / 3600))
                 + $boosterProduction['crystal']
             ) * (0.01 * $production_level);
 
@@ -630,7 +637,7 @@ class UpdatesLibrary
 
         if ($current_planet['planet_deuterium'] <= $MaxDeuteriumStorage) {
             $DeuteriumProduction = (
-                ($ProductionTime * ((self::num($current_planet['planet_deuterium_perhour']) - $boosterPerHour['deuterium']) / 3600))
+                ($ProductionTime * ((self::num($current_planet['planet_deuterium_perhour']) - $game_deuterium_basic_income - $boosterPerHour['deuterium']) / 3600))
                 + $boosterProduction['deuterium']
             ) * (0.01 * $production_level);
 
@@ -856,7 +863,9 @@ class UpdatesLibrary
                 }
             }
 
-            $current_planet['planet_b_hangar'] = $hangar;
+            // time left over when all is built is lost: kept, it went to the next
+            // order, which was then finished at once
+            $current_planet['planet_b_hangar'] = $hangarId === '' ? 0 : $hangar;
             $current_planet['planet_b_hangar_id'] = $hangarId;
         } else {
             $Builded = [];

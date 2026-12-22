@@ -394,7 +394,9 @@ class GalaxyLib
                 '',
                 'target="_new"'
             );
-            $parse['web'] = '</tr><tr><td>' . str_replace('"', '\\\'', $webUrl) . '</td>';
+            // for the script string of the tooltip: \x27 in an address would
+            // otherwise become a quote there (stored XSS)
+            $parse['web'] = '</tr><tr><td>' . strtr($webUrl, ['\\' => '\\\\', '"' => '\\\'']) . '</td>';
         }
 
         $tag = e(self::asString($this->rowData['alliance_tag'] ?? ''));

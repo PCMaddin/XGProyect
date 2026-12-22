@@ -158,4 +158,33 @@ class OffsiteBackupMysqlTest extends MysqlTestCase
 
         $this->assertSame('who-unset', app(DumpShell::class)->run('printf %s "$AWS_ACCESS_KEY_ID-${B2_ACCOUNT_ID-unset}"'));
     }
+
+    /**
+     * Regression: the first database that could not be dumped ended the
+     * run, and those after it had no backup; what had arrived of it stayed
+     * as its latest snapshot.
+     */
+    public function testOneBrokenDatabaseLeavesTheOthersTheirBackup(): void
+    {
+        $base = config('database.connections.mysql_test.database');
+        $this->assertIsString($base);
+        DB::connection('central')->table('instances')->insert(['slug' => 'gone', 'name' => 'Gone', 'database' => 'aaa_not_there', 'mode' => 'play2win', 'status' => 'open', 'opened_at' => 1]);
+        DB::connection('central')->statement('CREATE DATABASE `' . self::RESTORED . '`');
+        DB::connection('central')->statement('CREATE TABLE `' . self::RESTORED . '`.`xgp_t` (id INT)');
+        DB::connection('central')->table('instances')->insert(['slug' => 'last', 'name' => 'Last', 'database' => self::RESTORED, 'mode' => 'play2win', 'status' => 'open', 'opened_at' => 2]);
+        app(\App\Services\Instances\InstanceRegistry::class)->refresh();
+
+        try {
+            app(OffsiteBackup::class)->run(time());
+            $this->fail('A database is missing, and the run says nothing.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('aaa_not_there', $e->getMessage());
+        }
+
+        $this->assertEqualsCanonicalizing([$base, self::RESTORED], array_column(app(OffsiteBackup::class)->snapshots(), 'database'));
+        $env = ['RESTIC_REPOSITORY' => $this->repository, 'RESTIC_PASSWORD' => 'test-password'];
+        $all = new Process(['restic', 'snapshots', '--json'], null, $env);
+        $all->mustRun();
+        $this->assertCount(2, (array) json_decode($all->getOutput(), true), 'the broken one is taken away');
+    }
 }

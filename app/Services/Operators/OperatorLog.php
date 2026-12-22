@@ -103,6 +103,20 @@ class OperatorLog
         return $this->table()->where('ip', $ip)->whereIn('action', [self::LOGIN_FAILED, self::CODE_FAILED])->where('created_at', '>=', $since)->count();
     }
 
+    /**
+     * Sign-ins (with addresses) go after 90 days, what was done after three
+     * years.
+     */
+    public function prune(int $now): void
+    {
+        if (!DB::connection(InstanceRegistry::CONNECTION)->getSchemaBuilder()->hasTable('operator_events')) {
+            return;
+        }
+
+        $this->table()->whereIn('action', [self::LOGIN, self::LOGIN_FAILED, self::CODE_FAILED])->where('created_at', '<', $now - 90 * 86400)->delete();
+        $this->table()->where('created_at', '<', $now - 3 * 365 * 86400)->delete();
+    }
+
     private function table(): Builder
     {
         return DB::connection(InstanceRegistry::CONNECTION)->table('operator_events');

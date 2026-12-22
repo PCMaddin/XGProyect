@@ -55,13 +55,18 @@ class RecoverController extends BaseController
             function (CanResetPassword $user, string $token): void {
                 $email = $user->getEmailForPasswordReset();
 
+                $mail = (new Recover($this->context->link($this->resetLink($token, $email))))->locale(app()->getLocale());
+
                 // the answer stays the same either way (it must not tell
-                // whether an account exists); the failure is logged
-                try {
-                    Mail::to($email)->send(new Recover($this->context->link($this->resetLink($token, $email))));
-                } catch (Throwable $e) {
-                    report($e);
-                }
+                // whether an account exists), and as fast: the mail goes
+                // after it, the failure is logged
+                app()->terminating(static function () use ($email, $mail): void {
+                    try {
+                        Mail::to($email)->send($mail);
+                    } catch (Throwable $e) {
+                        report($e);
+                    }
+                });
             }
         );
 

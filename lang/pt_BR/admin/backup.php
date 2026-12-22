@@ -13,6 +13,7 @@ return [
     'bku_save' => 'Salvar alterações',
     'bku_settings_saved' => 'Configurações de backup salvas com sucesso.',
     'bku_created' => 'Backup criado com sucesso.',
+    'bku_failed' => 'O backup falhou. O motivo está no registro de erros.',
     'bku_deleted' => 'Backup excluído com sucesso.',
     'bku_no_backups' => 'Ainda não há backups. Use o botão acima para criar um.',
 ];

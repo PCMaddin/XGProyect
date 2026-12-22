@@ -52,6 +52,15 @@ class InstanceContext
     }
 
     /**
+     * A key for the rate limiter, which counts for the whole server: player
+     * 5 of this universe is somebody else in the next.
+     */
+    public function key(string $key): string
+    {
+        return ($this->current->slug ?? '') . ':' . $key;
+    }
+
+    /**
      * A link into this universe that also works in a browser that never
      * chose it in the lobby (links sent by mail).
      */

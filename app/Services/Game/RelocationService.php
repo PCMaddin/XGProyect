@@ -235,11 +235,12 @@ class RelocationService
      */
     private function orderError(array $ids): ?string
     {
-        if (DB::table('building_queues')->whereIn('planet_id', $ids)->exists()) {
+        // what is finished waits for its player to look: it does not count
+        if (DB::table('building_queues')->whereIn('planet_id', $ids)->where('end_time', '>', time())->exists()) {
             return 'rl_error_building';
         }
 
-        if (DB::table('research_queues')->whereIn('planet_id', $ids)->exists()) {
+        if (DB::table('research_queues')->whereIn('planet_id', $ids)->where('end_time', '>', time())->exists()) {
             return 'rl_error_research';
         }
 
@@ -325,6 +326,7 @@ class RelocationService
             ->where('planet_system', (int) $planet->planet_system)
             ->where('planet_planet', (int) $planet->planet_planet)
             ->where('planet_type', PlanetTypesEnumerator::MOON)
+            ->where('planet_destroyed', 0)
             ->value('planet_id'));
     }
 

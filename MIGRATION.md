@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.442 PHPUnit-Tests (242 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.481 PHPUnit-Tests (273 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -3101,6 +3101,67 @@ Baseline-Einträge.
     MariaDB unter 8.4 und 8.5, Browser-Durchlauf mit 124 Seiten je Sprache
     (en, de), dazu der Web-Installer im Browser gegen eine Datenbank mit
     fremden Tabellen.
+
+- ✅ **Vollaudit, zweiter Durchgang im Dezember 2026** (fünf Bereiche einzeln
+  gelesen: Spielseiten, Flotten und Wirtschaft, Betrieb, Geld und Konten,
+  Verwaltung; dazu alle Formulare mit unsinnigen Werten beschickt):
+  - *Schwer:*
+    - **Gespeicherter Schadcode im Allianztext.** Ein Bild in einem Link
+      (`[url=…][img]…[/img][/url]`) brach aus dem `title` aus; ebenso eine
+      Allianz-Adresse mit `\` im Tooltip der Galaxie. Beides lief bei jedem,
+      der es ansah. Adressen mit `\`, Klammern oder über 255 Zeichen gelten
+      nicht mehr, eine Migration leert die vorhandenen.
+    - **Allianzrechte.** Wer die Allianz verwalten durfte, gab dem eigenen
+      Rang jedes Recht, auch das zum Auflösen. Jetzt vergibt jeder nur
+      Rechte, die er selbst hat, und niemand ändert den eigenen Rang.
+    - **Das Archiv hätte die Basisdatenbank gelöscht.** Ein übernommenes
+      Spiel (`xgp:instance:adopt`) liegt neben Lobby, Betreibern und
+      Zahlungen; geschlossen und archiviert wären alle weg gewesen, mit
+      `XGP_ARCHIVE_AFTER_DAYS` sogar von selbst.
+    - **Nächtliche Sicherung:** Die erste Datenbank, die sich nicht sichern
+      ließ, beendete den Lauf, die übrigen hatten keine Sicherung, und der
+      halbe Dump galt als neuester Stand.
+    - **Rückzahlung vor der Zahlung.** Stripe garantiert keine Reihenfolge;
+      kam die Erstattung zuerst, wurde sie übergangen und danach
+      gutgeschrieben.
+    - **Adresswechsel als Kontoübernahme:** Ein neues Passwort nahm den Link
+      an die neue Adresse nicht zurück, und die alte erfuhr erst hinterher
+      davon.
+  - *Spiel:* Das Grundeinkommen zählte doppelt. Eine leere Werft sparte Zeit
+    an und baute den nächsten Auftrag sofort. Flotten ohne Zielplanet
+    landeten nie, Recycler ohne Trümmerfeld kehrten nie um, zurückgerufene
+    Raketen blieben ewig. Schiffe sprangen zu zerstörten Monden und waren
+    weg. Der Urlaubsmodus verwarf die Produktion davor. Nach einem nicht
+    bezahlbaren Auftrag warteten die folgenden dessen Bauzeit ab, und der
+    nächste konnte bei gleichzeitigen Aufrufen unbezahlt fertig werden. Bots
+    flogen bei jedem eingeladenen Verbandsangriff mit, auch gegen
+    Verbündete.
+  - *Anmeldung:* Fünf falsche Passwörter je Minute sperrten den Besitzer
+    aus, egal von wem. Zähler unterschieden die Universen nicht.
+  - *Verwaltung:* Eine Sperre stellte die Minen auf 0 %, das Aufheben ließ
+    sie dort. Ein leeres Tempofeld legte das Spiel lahm. Das Formular für
+    Dunkle Materie machte Käufe rückgängig, die während des Bearbeitens
+    eingingen. Die Reparaturseite meldete immer Erfolg. Zurücksetzen ließ
+    belegte Felder und Flotten zu gelöschten Monden stehen. Mitarbeiter mit
+    gesetzten Sperren ließen sich nicht löschen. „Dunkle Materie bei
+    Registrierung“ hatte keine Wirkung.
+  - *Betrieb:* Ohne `XGP_MONTHLY_ADMIN_*` öffnete das Monatsuniversum ohne
+    Administrator. Im Docker-Stack kannte das Spiel das Root-Passwort der
+    Datenbank. PHP-FPM brach das Anlegen eines Universums nach zwei Minuten
+    ab. Zahlungsprobleme standen als eine einzige Fehlergruppe im Protokoll
+    und lösten erst ab dem fünften eine Mail aus.
+  - *Datenschutz:* Kampfberichte und WAX-Zahlungen fehlten in der Auskunft.
+    Für geschlossene Universen gibt es jetzt `xgp:account:privacy`;
+    Anmeldungen und Verdachtsfälle verfallen auch dort. Die Ruhmeshalle
+    verliert mit dem Konto auch die Spieler-ID und das WAX-Konto.
+  - *Fehlerseiten:* Ein Feld als Liste (`?mode[]=1`) endete an 23 Stellen in
+    einem Serverfehler; es gilt jetzt als nicht gesendet (`SingleValues`).
+  - *Geprüft:* Jeder neue Test scheitert am alten Stand. Volle Suite mit
+    MariaDB unter 8.4 und 8.5, Browser-Durchlauf
+    (en, de), 3.222 Anfragen mit unsinnigen Formularwerten ohne
+    Serverfehler, dazu eine Neuinstallation mit `deploy.sh`, ein Update der
+    vorigen Version und Sichern, Archivieren und Zurückholen eines
+    Universums mit echtem restic.
 
 ## Smoke-Test gegen eine echte Datenbank
 

@@ -8,7 +8,6 @@ use App\Models\DarkMatterOrder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 
 /**
  * The orders of the dark matter shop in the database of the current
@@ -19,6 +18,7 @@ use RuntimeException;
  *
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 class DarkMatterOrders
 {
@@ -189,6 +189,24 @@ class DarkMatterOrders
     }
 
     /**
+     * The refund or chargeback of an order not credited yet (the message of
+     * the payment comes later, or failed): closed, so that it never is. A
+     * chargeback won afterwards gives all of it, the player had nothing.
+     */
+    public function refundUnpaid(int $orderId, string $paymentId, int $now, string $status): bool
+    {
+        return $orderId > 0 && $paymentId !== '' && DarkMatterOrder::whereKey($orderId)
+            ->where('status', DarkMatterOrder::PENDING)
+            ->where('provider', DarkMatterShop::STRIPE)
+            ->update([
+                'status' => $status,
+                'provider_payment' => $paymentId,
+                'paid_at' => $now,
+                'refunded_at' => $now,
+            ] + ($status === DarkMatterOrder::DISPUTED && self::keepsTaken() ? ['taken_back' => DB::raw('dark_matter')] : [])) === 1;
+    }
+
+    /**
      * The chargeback was decided for the shop, the money is back: the order
      * is paid again and the player gets the dark matter taken at that time.
      *
@@ -212,7 +230,7 @@ class DarkMatterOrders
 
             // disputed before this was kept: how much was taken is not known
             if (!$keeps || $order->taken_back === null) {
-                report(new RuntimeException('The chargeback of order ' . $order->id . ' was won: give player ' . $order->user_id . ' back what was taken (at most ' . $order->dark_matter . ' dark matter).'));
+                report(new PaymentProblemException('The chargeback of order ' . $order->id . ' was won: give player ' . $order->user_id . ' back what was taken (at most ' . $order->dark_matter . ' dark matter).', $paymentId));
 
                 return true;
             }

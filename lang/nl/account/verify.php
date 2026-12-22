@@ -23,4 +23,6 @@ return [
     'vf_new_not_you' => 'Was jij dit niet? Negeer dan deze e-mail; er verandert niets.',
     'vf_changed_subject' => ':game – je e-mailadres is gewijzigd',
     'vf_changed_text' => 'Hallo :name, het e-mailadres van je account in :game is gewijzigd. Dit adres wordt niet meer gebruikt. Was jij dit niet? Schrijf dan meteen naar :contact.',
+    'vf_requested_subject' => ':game – nieuw e-mailadres aangevraagd',
+    'vf_requested_text' => 'Hallo :name, voor je account in :game is een nieuw e-mailadres ingevuld. Het geldt zodra het is bevestigd. Was jij dit niet? Wijzig dan meteen je wachtwoord, daarmee vervalt de wijziging, of schrijf naar :contact.',
 ];
