@@ -133,6 +133,15 @@ class VersionFetcherTest extends DatabaseTestCase
         $this->assertSame([], glob($this->folder . '/versions/.fetching-*') ?: []);
     }
 
+    public function testATokenInTheAddressIsNeverShownOrLogged(): void
+    {
+        $this->assertSame('git https://***@github.com/a/b.git v1', VersionFetcher::withoutCredentials('git https://bob:ghp_secret@github.com/a/b.git v1'));
+        $this->assertSame('git@github.com:a/b.git', VersionFetcher::withoutCredentials('git@github.com:a/b.git'));
+
+        $this->assertSame(1, Artisan::call('xgp:versions:fetch', ['ref' => 'v1', '--repo' => 'https://bob:ghp_secret@localhost:1/a.git']));
+        $this->assertStringNotContainsString('ghp_secret', Artisan::output());
+    }
+
     public function testTheFolderCurrentPointsAtTheVersionInUse(): void
     {
         $this->command('xgp:versions:fetch', ['--repo' => $this->repository])->assertSuccessful();

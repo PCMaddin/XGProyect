@@ -61,7 +61,7 @@ class StripeCheckout
             'expires_at' => time() + self::SESSION_LIFETIME,
         ];
 
-        if ((bool) config('premium.stripe.automatic_tax')) {
+        if ((bool) config('premium.stripe.automatic_tax') && config('premium.vat') !== 'exempt') {
             // Stripe Tax works the VAT of the buyer's country out of the
             // price: the player pays what the shop shows, the books get the
             // tax and the country with the payment (webhook)

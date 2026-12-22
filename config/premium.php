@@ -29,6 +29,11 @@ $waxTestnet = env('XGP_WAX_NETWORK', 'mainnet') === 'testnet';
 return [
     'currency' => strtolower((string) env('STRIPE_CURRENCY', 'eur')),
 
+    // what the shop and the confirmation say about VAT: "included" (the
+    // prices hold it) or "exempt" (a small business that charges none, in
+    // Germany § 19 UStG); saying "included" while exempt is wrong and costly
+    'vat' => env('XGP_VAT', 'included') === 'exempt' ? 'exempt' : 'included',
+
     'test_mode' => (bool) env('XGP_PAYMENTS_TEST', false),
 
     'packages' => [

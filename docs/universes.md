@@ -28,7 +28,8 @@ Spiel. Alles hier ist also optional.
 
 ## Voraussetzungen
 
-- PHP 8.4.1 oder neuer, auch 8.5. Die Abhängigkeiten in `composer.lock`
+- PHP 8.4 (ab 8.4.1) oder 8.5, nicht 8.6: Dort antwortet Laravel 12 auf
+  jeder Seite mit einem Fehler, das geht erst mit Laravel 13. Die Abhängigkeiten in `composer.lock`
   verlangen 8.4.1; Ubuntu 24.04 bringt nur 8.3 mit. Der Docker-Stack hat
   das passende PHP schon.
 - MySQL oder MariaDB. Mit SQLite gibt es keine Universen.
@@ -55,7 +56,8 @@ Spiel. Alles hier ist also optional.
   Statistik gerade neu gebaut wird, hält so keines der anderen auf; tickt
   es in der nächsten Minute noch, wird es übersprungen (Sperre je
   Universum). `XGP_TICK_PARALLEL=1` tickt alle nacheinander in einem
-  Prozess.
+  Prozess. Die Sperre hängt an der Datenbankverbindung: Bricht ein Deploy
+  einen Tick ab, ist das Universum sofort wieder frei.
 
 ## Erste Einrichtung
 
@@ -366,6 +368,10 @@ bei Stripe (Session, Zahlung) oder auf der Kette (Memo). Bestellungen werden
 nie gelöscht, auch nicht mit dem Konto des Spielers oder beim Zurücksetzen
 des Universums; ein archiviertes Universum nimmt sie in die Sicherung mit.
 Im Shop steht unter den Paketen „Endpreise inkl. Umsatzsteuer“ (PAngV).
+**Als Kleinunternehmer** (§ 19 UStG) `XGP_VAT=exempt` setzen: Dann nennen
+Shop und Kaufbestätigung stattdessen, dass keine Umsatzsteuer berechnet
+wird, und Stripe Tax bleibt aus. Der Kaufknopf heißt „Zahlungspflichtig
+bestellen“ (§ 312j BGB).
 
 Gutgeschrieben wird automatisch per Webhook. Eine volle Erstattung zieht die
 Dunkle Materie wieder ab, soweit der Spieler sie noch hat; Teilerstattungen
@@ -457,7 +463,16 @@ die Gutschrift bestehen; der Fehler steht im Log.
 
 Impressum, AGB, Datenschutzerklärung und Widerrufsbelehrung unter
 *Rechtliches* im Betreiberbereich eintragen (siehe oben) und anwaltlich
-prüfen lassen. Einnahmen in WAX verbuchst du mit dem Euro-Wert am
+prüfen lassen. Dabei zwei Punkte ausdrücklich ansprechen:
+
+- **Widerrufsbutton:** Seit dem 19. Juni 2026 brauchen Online-Verträge mit
+  Verbrauchern eine Schaltfläche „Vertrag widerrufen“ mit
+  Eingangsbestätigung per Mail (§ 356a BGB, Richtlinie (EU) 2023/2673). Der
+  Shop hat keine: Er verlangt den Verzicht auf das Widerrufsrecht und
+  schreibt sofort gut. Ob das reicht, muss der Anwalt sagen.
+- **Umsatzsteuer:** `XGP_VAT` auf `included` oder `exempt` (oben).
+
+Einnahmen in WAX verbuchst du mit dem Euro-Wert am
 Zahlungstag; Bestellung und Admin-Liste zeigen Euro-Preis und WAX-Betrag.
 
 ## Updates
@@ -840,7 +855,7 @@ Rohstoffübergaben bis zur regulären Löschung.
 | Sitzung | 120 Minuten ohne Aktivität (`SESSION_LIFETIME`) |
 | Log-Dateien | 14 Tagen mit `LOG_CHANNEL=daily` (Standard der Beispiel-`.env`); mit `stack` wächst eine einzige Datei ohne Ende |
 | letzte IP und Browser am Konto | mit dem Konto |
-| bezahlte Bestellungen | nie automatisch (gesetzliche Aufbewahrung, z. B. 10 Jahre) |
+| bezahlte Bestellungen | nie automatisch (gesetzliche Aufbewahrung; in Deutschland 8 Jahre für Buchungsbelege) |
 
 Die Admin-Backups (Admin → Backup) enthalten alle Daten. Ihre
 Aufbewahrung stellst du dort ein; nenne sie in der Datenschutzerklärung.

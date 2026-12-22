@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.348 PHPUnit-Tests (192 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.352 PHPUnit-Tests (193 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -2872,6 +2872,38 @@ Baseline-Einträge.
 
     Im Mittel gut 3 % mehr Seiten je Sekunde, in jeder Runde vorn, alle
     Antworten 200. Der Docker-Stack bleibt vorerst auf 8.4.
+
+- **Vollaudit im Dezember 2026** ✅
+  - *Abhängigkeiten:* 85 seit Oktober gemeldete Lücken in 16
+    Composer-Paketen (Laravel 12.70 → 12.77, Symfony, Guzzle, CommonMark,
+    Carbon, Dotenv) und 5 in den npm-Werkzeugen; beide Audits jetzt leer.
+  - *Ausgelieferte Bibliotheken,* die kein Audit-Werkzeug sieht: jQuery
+    3.4.1 → 3.7.1, Bootstrap 4.3.1 → 4.6.2 (JavaScript), DataTables 1.10.19
+    → 1.13.11 im Admin und Installer. Ungenutzt und gelöscht: Chart.js 2.8,
+    Bootstrap 2.2.1 und die Chart-Demos. Die Startseite nutzt weiter jQuery
+    1.6.4 (in jQuery Tools 1.2.6, davon hängen Fancybox und die
+    Formularprüfung ab); keine Stelle dort gibt ihr Eingaben als HTML.
+  - *Scheduler-Sperren:* `withoutOverlapping()` hält ohne Angabe 24
+    Stunden, wenn der Prozess abgebrochen wird, und jeder Deploy bricht den
+    Scheduler ab. Traf es `xgp:wax:check`, wurden WAX-Zahlungen einen Tag
+    lang nicht gutgeschrieben. Jetzt nennt jeder Befehl seine Zeit (WAX: 5
+    Minuten).
+  - *Tick-Sperre:* lag 15 Minuten im Cache, auch nach einem Abbruch, und
+    lief bei längeren Ticks vorher ab. Jetzt `GET_LOCK` von MariaDB, das mit
+    der Verbindung endet.
+  - *Zugangsdaten:* Ein Token in der Adresse des Repositorys stand im
+    Protokoll, auf `/operator/versions` und im Betreiber-Protokoll. Jetzt
+    `***`.
+  - *PHP 8.6:* `composer.json` und Installer lehnen es ab; Laravel 12 (auch
+    12.77) antwortet dort auf jeder Seite mit 500.
+  - *Recht:* „inkl. Umsatzsteuer“ war fest eingebaut und für
+    Kleinunternehmer falsch, jetzt `XGP_VAT`; der Kaufknopf heißt
+    „Zahlungspflichtig bestellen“ (§ 312j BGB); Aufbewahrung 8 statt 10
+    Jahre. Offen für den Anwalt: Widerrufsbutton (§ 356a BGB).
+  - *Tests:* Das restic im Docker-Image (0.14) nennt nur kurze Kennungen;
+    Archiv und Rückholung damit geprüft.
+  - *Offen:* Laravel 12 bekommt nur bis 24. Februar 2027
+    Sicherheitskorrekturen. Der Wechsel auf Laravel 13 steht an.
 
 ## Smoke-Test gegen eine echte Datenbank
 

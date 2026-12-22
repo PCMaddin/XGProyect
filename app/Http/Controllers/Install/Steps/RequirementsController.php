@@ -58,7 +58,7 @@ class RequirementsController extends BaseController
 
             return [
                 'requirement' => __('install/install.php_version_check', ['version' => InstallRequirements::MINIMUM_PHP_VERSION]),
-                'message' => __('install/install.php_version_need', ['version' => InstallRequirements::MINIMUM_PHP_VERSION]),
+                'message' => __('install/install.php_version_need', ['version' => InstallRequirements::MINIMUM_PHP_VERSION, 'below' => InstallRequirements::BELOW_PHP_VERSION]),
                 'result' => 'danger',
             ];
         }

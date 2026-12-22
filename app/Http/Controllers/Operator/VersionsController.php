@@ -64,7 +64,7 @@ class VersionsController extends BaseController
             'fetching' => $this->fetcher->inProgress(),
             'log' => $this->fetcher->log(),
             'upgrades' => $this->upgrades($available),
-            'repositories' => $this->fetcher->allowedRepositories(),
+            'repositories' => array_keys($this->repositories()),
             'opcache' => self::opcache(),
         ]);
     }
@@ -78,17 +78,18 @@ class VersionsController extends BaseController
 
         $data = $request->validate([
             'ref' => ['nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/'],
-            'repo' => ['nullable', 'string', Rule::in($this->fetcher->allowedRepositories())],
+            'repo' => ['nullable', 'string', Rule::in(array_keys($this->repositories()))],
         ]);
+        $shown = $data['repo'] ?? (string) array_key_first($this->repositories());
 
         try {
             // without a choice: the first allowed one, never another
-            $this->fetcher->fetchInBackground($data['ref'] ?? null, $data['repo'] ?? ($this->fetcher->allowedRepositories()[0] ?? null));
+            $this->fetcher->fetchInBackground($data['ref'] ?? null, $this->repositories()[$shown] ?? null);
         } catch (RuntimeException $e) {
             return back()->withInput()->withErrors(['ref' => $e->getMessage()]);
         }
 
-        $this->record($request, OperatorLog::VERSION_FETCH, $data['ref'] ?? 'newest tag', ['repo' => $data['repo'] ?? 'origin']);
+        $this->record($request, OperatorLog::VERSION_FETCH, $data['ref'] ?? 'newest tag', ['repo' => $shown]);
 
         return redirect()->route('operator.versions')->with('status', __('operator/operator.op_fetch_started'));
     }
@@ -123,6 +124,22 @@ class VersionsController extends BaseController
         }
 
         return redirect()->route('operator.versions')->with('status', $deleted === [] ? __('operator/operator.op_pruned_none') : __('operator/operator.op_pruned', ['versions' => implode(', ', $deleted)]));
+    }
+
+    /**
+     * The repositories to choose from, by the address without a token.
+     *
+     * @return array<string, string>
+     */
+    private function repositories(): array
+    {
+        $repositories = [];
+
+        foreach ($this->fetcher->allowedRepositories() as $repository) {
+            $repositories[VersionFetcher::withoutCredentials($repository)] = $repository;
+        }
+
+        return $repositories;
     }
 
     /**

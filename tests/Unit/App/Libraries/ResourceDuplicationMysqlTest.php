@@ -298,7 +298,7 @@ class ResourceDuplicationMysqlTest extends MysqlTestCase
     private function otherConnectionReads(int $planetId): string
     {
         $setting = static fn (string $key): string => is_string($value = config('database.connections.mysql_test.' . $key)) ? $value : '';
-        $pdo = new \PDO('mysql:host=' . $setting('host') . ';dbname=' . $setting('database'), $setting('username'), $setting('password'));
+        $pdo = new \PDO('mysql:host=' . $setting('host') . ';port=' . $setting('port') . ';dbname=' . $setting('database'), $setting('username'), $setting('password'));
         $pdo->exec('SET innodb_lock_wait_timeout = 1');
 
         try {

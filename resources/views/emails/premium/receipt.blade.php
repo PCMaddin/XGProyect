@@ -20,6 +20,10 @@
 @endif
 </x-mail::table>
 
+@if (config('premium.vat') === 'exempt')
+{{ __('game/darkmatter.dm_price_note_exempt') }}
+
+@endif
 {{ __('emails/receipt.rc_waiver', ['date' => date('Y-m-d H:i T', $waivedAt)]) }}
 
 @foreach ($links as $page => $url)

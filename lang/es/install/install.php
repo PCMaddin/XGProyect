@@ -31,7 +31,7 @@ return [
     'requirements_details' => 'Estos son los requerimientos mínimos para instalar XGP.<br><br>Por el momento únicamente contamos con soporte para MySQL / MariaDB, pero intentaremos proveer soporte a otros motores en un futuro. La versión del servidor de base de datos se valida después de ingresar los datos de conexión.',
     'php_version_check' => 'Versión PHP :version',
     'php_version_current' => 'Tienes :php',
-    'php_version_need' => 'Necesitas al menos :version',
+    'php_version_need' => 'Necesitas al menos :version e inferior a :below',
     'mysql_check' => 'MySQL / MariaDB :version+',
     'mysql_check_current' => 'Se valida después de ingresar las credenciales de la base de datos',
     'mysql_check_need' => 'Necesitas MySQL / MariaDB :version o posterior',

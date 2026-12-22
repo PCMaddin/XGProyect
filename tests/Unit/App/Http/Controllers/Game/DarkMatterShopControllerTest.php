@@ -209,6 +209,34 @@ class DarkMatterShopControllerTest extends DatabaseTestCase
         });
     }
 
+    public function testTheShopNamesTheVatAndTheObligationToPay(): void
+    {
+        $shop = fn (): string => $this->content($this->page(Request::create('https://game.example.org/game.php?page=darkmatter')));
+
+        $this->assertStringContainsString('VAT included', $shop());
+        $this->assertStringContainsString('Order with obligation to pay (card)', $shop());
+
+        // a small business charges none and must not say otherwise
+        config(['premium.vat' => 'exempt', 'premium.stripe.automatic_tax' => true]);
+        $this->assertStringContainsString('No VAT is charged', $shop());
+        $this->assertStringNotContainsString('VAT included', $shop());
+
+        Http::fake(['api.stripe.com/*' => Http::response(['id' => 'cs_test_tax', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_tax'])]);
+        $this->page(Request::create('https://game.example.org/game.php?page=darkmatter', 'POST', ['withdrawal_waiver' => '1', 'package' => 'dm_10k']));
+        Http::assertSent(static fn (ClientRequest $request): bool => !str_contains($request->body(), 'automatic_tax'));
+    }
+
+    /**
+     * The shop without the frame around it (the menu needs a whole player).
+     */
+    private function content(Response | \Illuminate\Contracts\View\View $page): string
+    {
+        $this->assertInstanceOf(\Illuminate\View\View::class, $page);
+        $source = preg_replace('/@extends\([^)]*\)|@section\(\'content\'\)|@endsection/', '', (string) file_get_contents($page->getPath()));
+
+        return \Illuminate\Support\Facades\Blade::render((string) $source, $page->getData());
+    }
+
     public function testWithStripeTaxTheSessionAsksForTheTaxWithinThePrice(): void
     {
         config(['premium.stripe.automatic_tax' => true]);

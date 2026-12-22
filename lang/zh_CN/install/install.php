@@ -31,7 +31,7 @@ return [
     'requirements_details' => '这些是运行 XGP 的最低要求。<br><br>目前我们只支持 MySQL / MariaDB，但将来计划支持其他驱动。数据库服务器版本会在你输入连接信息后进行验证。',
     'php_version_check' => 'PHP 版本 :version',
     'php_version_current' => '你的版本: :php',
-    'php_version_need' => '至少需要 :version',
+    'php_version_need' => '需要 :version 或更高且低于 :below',
     'mysql_check' => 'MySQL / MariaDB :version+',
     'mysql_check_current' => '输入数据库凭据后进行验证',
     'mysql_check_need' => '需要 MySQL / MariaDB :version 或更高版本',

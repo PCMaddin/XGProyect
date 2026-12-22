@@ -21,23 +21,27 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// withoutOverlapping() keeps its lock for 24 hours when the scheduler is
+// killed while the command runs (every deployment ends it): each command
+// names how long it can really take, or WAX payments would wait a day
+
 // the universe of the month, see config/instances.php; needs the scheduler
 // in the server's crontab: * * * * * php artisan schedule:run
 Schedule::command('xgp:instance:monthly')
     ->monthlyOn(1, '00:05')
     ->when(static fn (): bool => (bool) config('instances.monthly.enabled'))
-    ->withoutOverlapping();
+    ->withoutOverlapping(30);
 
 // dark matter paid in WAX, see config/premium.php
 Schedule::command('xgp:wax:check')
     ->everyMinute()
     ->when(static fn (): bool => (string) config('premium.wax.account') !== '')
-    ->withoutOverlapping();
+    ->withoutOverlapping(5);
 
 // universes whose season has ended close (see xgp:instance:create --ends)
 Schedule::command('xgp:instance:close-ended')
     ->everyFiveMinutes()
-    ->withoutOverlapping();
+    ->withoutOverlapping(15);
 
 // the game tick of every universe: fleets, statistics, cleanup, bots; page
 // views leave the heavy part to it while it runs
@@ -65,9 +69,9 @@ Schedule::command('xgp:instance:archive --due')
 // error piles up (XGP_ERRORS_MAIL), see config/operators.php
 Schedule::command('xgp:errors:notify')
     ->everyFiveMinutes()
-    ->withoutOverlapping();
+    ->withoutOverlapping(10);
 
 // signs of multiple accounts, pushing and scripts for the admin, see config/cheats.php
 Schedule::command('xgp:cheat:scan')
     ->hourly()
-    ->withoutOverlapping();
+    ->withoutOverlapping(55);

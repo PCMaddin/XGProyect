@@ -52,7 +52,7 @@ class VersionFetcher
             $command[] = '--repo=' . $repository;
         }
 
-        file_put_contents($log, "\n== " . gmdate('Y-m-d H:i:s') . ' UTC: ' . implode(' ', array_slice($command, 2)) . "\n", FILE_APPEND);
+        file_put_contents($log, "\n== " . gmdate('Y-m-d H:i:s') . ' UTC: ' . self::withoutCredentials(implode(' ', array_slice($command, 2))) . "\n", FILE_APPEND);
         $shell = 'nohup ' . implode(' ', array_map('escapeshellarg', $command)) . ' >> ' . escapeshellarg($log) . ' 2>&1 &';
         $process = Process::fromShellCommandline($shell, $this->source ?? base_path(), ['XGP_VERSIONS_PATH' => $this->versions->root()], null, 10);
         $process->run();
@@ -84,6 +84,15 @@ class VersionFetcher
         }
 
         return array_values(array_unique(array_filter($repositories, static fn (string $repository): bool => $repository !== '')));
+    }
+
+    /**
+     * An address like https://user:token@host/… without what signs in: the
+     * log, the page and the operators' records never hold a token.
+     */
+    public static function withoutCredentials(string $text): string
+    {
+        return (string) preg_replace('#(\w+://)[^/@\s]+@#', '$1***@', $text);
     }
 
     /**
@@ -133,7 +142,7 @@ class VersionFetcher
             throw new RuntimeException('Cannot create ' . $root);
         }
 
-        $done = ['Fetching ' . $ref . ' of ' . $repository . '.'];
+        $done = ['Fetching ' . $ref . ' of ' . self::withoutCredentials($repository) . '.'];
 
         try {
             $this->checkout($repository, $ref, $temporary);
@@ -331,7 +340,7 @@ class VersionFetcher
         $process->run();
 
         if (!$process->isSuccessful()) {
-            throw new RuntimeException(implode(' ', array_slice($command, 0, 2)) . ' failed: ' . trim($process->getErrorOutput() . "\n" . $process->getOutput()));
+            throw new RuntimeException(implode(' ', array_slice($command, 0, 2)) . ' failed: ' . self::withoutCredentials(trim($process->getErrorOutput() . "\n" . $process->getOutput())));
         }
 
         return $process->getOutput();

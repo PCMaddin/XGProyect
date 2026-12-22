@@ -101,7 +101,8 @@ class UniverseArchiveMysqlTest extends MysqlTestCase
         $this->assertFalse($this->exists());
         $old = $this->universe();
         $this->assertSame(Instance::ARCHIVED, $old->status);
-        $this->assertMatchesRegularExpression('/^restic:[0-9a-f]{64}$/', $old->archive);
+        // restic before 0.17 (Debian 12, the Docker image) names it by its short id
+        $this->assertMatchesRegularExpression('/^restic:[0-9a-f]{8,64}$/', $old->archive);
         $this->assertNotContains(self::UNIVERSE, app(OffsiteBackup::class)->databases());
         $this->assertSame([], app(InstanceRegistry::class)->withDatabase());
         $this->assertSame('universe_archived', DB::connection('central')->table('operator_events')->value('action'));

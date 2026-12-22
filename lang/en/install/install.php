@@ -31,7 +31,7 @@ return [
     'requirements_details' => 'These requirements are the minimum needed to run XGP.<br><br>At the moment we only support MySQL / MariaDB, but we intend to support other drivers in a future. The database server version is validated after you enter the connection details.',
     'php_version_check' => 'PHP Version :version',
     'php_version_current' => 'You have :php',
-    'php_version_need' => 'You need at least :version',
+    'php_version_need' => 'You need at least :version and below :below',
     'mysql_check' => 'MySQL / MariaDB :version+',
     'mysql_check_current' => 'Validated after you enter the database credentials',
     'mysql_check_need' => 'You need MySQL / MariaDB :version or later',

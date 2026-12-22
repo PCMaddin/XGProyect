@@ -194,6 +194,28 @@ class InstancesMysqlTest extends MysqlTestCase
         $this->post('/universes/u1')->assertRedirect(route('lobby.index'));
     }
 
+    /**
+     * A deployment kills the scheduler: the lock of a tick must go with its
+     * process, not wait out a time in the cache.
+     */
+    public function testAKilledTickFreesItsUniverseAtOnce(): void
+    {
+        $this->createUniverse('u1', 'xgp_test_u1')->assertSuccessful();
+        $setting = static fn (string $key): string => is_string($value = config('database.connections.central.' . $key)) ? $value : '';
+        $other = new \PDO('mysql:host=' . $setting('host') . ';port=' . $setting('port') . ';dbname=' . $setting('database'), $setting('username'), $setting('password'));
+        $lock = $other->query("SELECT GET_LOCK('xgp_tick_" . md5($setting('database') . '|xgp_tick_u1') . "', 0)");
+        $this->assertNotFalse($lock);
+        $this->assertEquals(1, $lock->fetchColumn());
+
+        $this->command('xgp:tick')->expectsOutputToContain('u1: busy')->assertSuccessful();
+
+        // the other process dies without a word
+        unset($lock, $other);
+        $this->command('xgp:tick')->expectsOutputToContain('u1: ok')->assertSuccessful();
+        // and this one gave it back: the next minute ticks again
+        $this->command('xgp:tick')->expectsOutputToContain('u1: ok')->assertSuccessful();
+    }
+
     public function testTheSchedulerTicksEveryOpenUniverseWithItsOwnOptions(): void
     {
         $this->createUniverse('u1', 'xgp_test_u1')->assertSuccessful();
