@@ -72,7 +72,7 @@ If you already created your own `.env`, those values may be different. Check tha
 
 ## Production server
 
-`deploy/` runs the game on a server of your own with one command: HTTPS with automatic certificates (Caddy), several php-fpm 8.4 containers with OPcache, MariaDB, Redis for sessions and cache, and the scheduler for the game clock. Updates roll out without downtime, and a release that does not render its pages never goes live.
+`deploy/` runs the game on a server of your own with one command: HTTPS with automatic certificates (Caddy), several php-fpm 8.5 containers with OPcache, MariaDB, Redis for sessions and cache, and the scheduler for the game clock. Updates roll out without downtime, and a release that does not render its pages never goes live.
 
 ```bash
 deploy/deploy.sh   # first run creates deploy/.env; set the domain and mail, then run it again

@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1.7
 #
-# The game: php-fpm 8.4 with OPcache and the code, run as www-data.
+# The game: php-fpm 8.5 with OPcache (part of PHP itself since 8.5) and the code, run as www-data.
 # Built by deploy.sh; behind a proxy that re-signs TLS, hand its CA in as the
 # build secret "extra_ca" (deploy.sh does it when EXTRA_CA is set).
 
-FROM php:8.4-fpm-bookworm AS php
+FROM php:8.5-fpm-bookworm AS php
 
 RUN set -eux; \
     apt-get update; \
@@ -12,13 +12,13 @@ RUN set -eux; \
         libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev libicu-dev \
         libfcgi-bin mariadb-client restic unzip; \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
-    docker-php-ext-install -j"$(nproc)" bcmath gd intl mysqli opcache pcntl pdo_mysql zip; \
+    docker-php-ext-install -j"$(nproc)" bcmath gd intl mysqli pcntl pdo_mysql zip; \
     rm -rf /var/lib/apt/lists/*
 
 RUN --mount=type=secret,id=extra_ca,required=false \
     set -eux; \
     if [ -f /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra.crt; update-ca-certificates; fi; \
-    curl -fsSL -o /tmp/redis.tgz https://pecl.php.net/get/redis-6.2.0.tgz; \
+    curl -fsSL -o /tmp/redis.tgz https://pecl.php.net/get/redis-6.3.0.tgz; \
     pecl install /tmp/redis.tgz; \
     docker-php-ext-enable redis; \
     rm -rf /tmp/redis.tgz /tmp/pear /usr/local/share/ca-certificates/extra.crt; \

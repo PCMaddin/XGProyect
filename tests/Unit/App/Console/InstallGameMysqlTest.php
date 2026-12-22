@@ -6,6 +6,7 @@ namespace Tests\Unit\App\Console;
 
 use App\Console\Commands\Game\InstallGame;
 use App\Services\Instances\GameInstaller;
+use App\Services\Instances\InstanceProvisioner;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -67,6 +68,26 @@ class InstallGameMysqlTest extends MysqlTestCase
 
         config(['version.files' => '4.0.0']);
         $this->install()->expectsOutput('The game is installed.')->assertSuccessful();
+    }
+
+    public function testTheTablesOfTheContainersStartAreNoGame(): void
+    {
+        // the container runs it at every start, also before the installation
+        app(InstanceProvisioner::class)->prepareRegistry();
+        DB::connection('central')->table('operators')->insert(['email' => 'ops@example.com', 'password' => 'x', 'created_at' => 1]);
+        $tables = array_column(Schema::getTables(DB::getDatabaseName()), 'name');
+        $migrations = DB::table('migrations')->pluck('migration')->all();
+
+        // a failed installation removes what it added and nothing else
+        config(['version.files' => null]);
+        $this->install()->assertFailed();
+        $this->assertSame($tables, array_column(Schema::getTables(DB::getDatabaseName()), 'name'));
+        $this->assertSame($migrations, DB::table('migrations')->pluck('migration')->all());
+
+        config(['version.files' => '4.0.0']);
+        $this->install()->expectsOutput('The game is installed.')->assertSuccessful();
+        $this->assertSame(1, DB::table('planets')->count());
+        $this->assertSame(['ops@example.com'], DB::connection('central')->table('operators')->pluck('email')->all());
     }
 
     public function testADatabaseWithOtherTablesIsLeftAlone(): void

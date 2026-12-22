@@ -586,7 +586,7 @@ Versionsverzeichnis, und der Webserver zeigt auf den Ordner `current`:
   liest den Link `current` aber bei jeder Anfrage frisch und übergibt an
   die Version, auf die er zeigt (`bootstrap/version-current.php`). Das gilt
   für jede Version ab diesem Stand; eine ältere ohne diese Prüfung braucht
-  nach dem Umschalten weg von ihr einmal `systemctl reload php8.4-fpm`.
+  nach dem Umschalten weg von ihr einmal `systemctl reload php8.5-fpm`.
 
 **Im Betreiberbereich** (`/operator` → *Versionen*) geht dasselbe im
 Browser: die Versionen auf dem Server mit den Universen darauf (eine
@@ -1024,8 +1024,7 @@ dann ein weiteres Universum. Mit 1 Mio. Spielern in einem (absichtlich
   `deploy/.env` erhöhen.
 - **PHP 8.5 und 8.6:** laufen ohne Änderungen (alle Tests grün); 8.5 war im
   Lasttest gut 3 % schneller als 8.4 (siehe `MIGRATION.md`). Der
-  Docker-Stack bleibt vorerst auf 8.4; der Wechsel ist eine Zeile im
-  `deploy/Dockerfile`.
+  Docker-Stack nutzt 8.5.
 
 ## Häufige Fehler
 

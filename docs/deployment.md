@@ -13,7 +13,7 @@ Sail). Alles für den Server liegt in `deploy/`.
 | Dienst | Aufgabe |
 |---|---|
 | `web` | Caddy: HTTPS (Let's Encrypt, erneuert sich selbst), HTTP/3, statische Dateien, verteilt PHP-Anfragen auf die App-Container |
-| `app` | php-fpm 8.4 mit OPcache und JIT, mehrere nebeneinander (`APP_REPLICAS`) |
+| `app` | php-fpm 8.5 mit OPcache und JIT, mehrere nebeneinander (`APP_REPLICAS`) |
 | `scheduler` | `php artisan schedule:work`: Spielzeit aller Universen (`xgp:tick`), Monatsstart, WAX, Betrugssuche |
 | `db` | MariaDB 11.4 |
 | `redis-cache` | Cache, darf bei vollem Speicher vergessen (`allkeys-lru`, ohne Festplatte) |

@@ -2929,6 +2929,19 @@ Baseline-Einträge.
   - *Docker:* Der Build nimmt Composer 2.11, 2.8 bekommt keine
     Sicherheitskorrekturen mehr.
 
+- **Docker-Stack auf PHP 8.5** ✅
+  - PHP 8.5 statt 8.4, OPcache gehört dort zu PHP selbst, phpredis 6.3.0.
+    Die CI testet mit 8.4.1 (Minimum) und 8.5 (Docker).
+  - *Erstinstallation repariert:* Seit den Versionen je Universum legt jeder
+    Containerstart die Tabellen der Universen und Betreiber an, auch vor der
+    ersten Installation. `xgp:install` hielt die Datenbank deshalb für
+    installiert, und `deploy.sh` brach auf einem neuen Server ab. Ein Spiel
+    ist jetzt erst da, wenn auch die Tabelle `options` da ist; schlägt die
+    Installation fehl, wird nur entfernt, was sie angelegt hat.
+  - *Geprüft mit `deploy.sh`:* Erstinstallation in eine leere Datenbank mit
+    8.4, dann Update auf 8.5 unter Last: 1.443 Anfragen, alle 200, die
+    Anmeldung blieb gültig.
+
 ## Smoke-Test gegen eine echte Datenbank
 
 Bis hierhin war alles nur mit Unit-Tests auf SQLite und statischer Analyse

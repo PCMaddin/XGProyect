@@ -7,15 +7,20 @@ on:
 
 jobs:
   phpunit:
-    name: PHPUnit
+    name: PHPUnit, PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest composer.lock allows, and the one deploy/Dockerfile ships
+        php: ['8.4.1', '8.5']
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4.1'
+          php-version: ${{ matrix.php }}
           extensions: gd, mysqli, opcache, zip
           coverage: none
 
@@ -32,8 +37,13 @@ jobs:
         run: composer phpunit
 
   phpunit-mariadb:
-    name: PHPUnit (MariaDB)
+    name: PHPUnit (MariaDB), PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest composer.lock allows, and the one deploy/Dockerfile ships
+        php: ['8.4.1', '8.5']
     services:
       mariadb:
         image: mariadb:10.11
@@ -63,7 +73,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4.1'
+          php-version: ${{ matrix.php }}
           extensions: gd, mysqli, pdo_mysql, opcache, zip, redis
           coverage: none
 
