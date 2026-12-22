@@ -184,7 +184,6 @@ abstract class BuildingsController extends BaseController
             $this->getBuildingLevel(BuildingsEnumerator::BUILDING_ROBOT_FACTORY, $planet),
             $this->getBuildingLevel(BuildingsEnumerator::BUILDING_NANO_FACTORY, $planet),
             0,
-            0,
             false
         );
     }

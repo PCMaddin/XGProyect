@@ -109,7 +109,7 @@ class DevelopmentsService
      * Calculate development time based on the element type; discoverers
      * research a quarter faster.
      */
-    public function developmentTime(int $elementId, int $currentLevel, int $roboticsFactory, int $naniteFactory, int $totalLabLevel, int $astrophysicsLevel, bool $technocrateActive, PlayerClass $class = PlayerClass::None): int
+    public function developmentTime(int $elementId, int $currentLevel, int $roboticsFactory, int $naniteFactory, int $totalLabLevel, bool $technocrateActive, PlayerClass $class = PlayerClass::None): int
     {
         $object = $this->registry->get($elementId);
         $price = $object->getPrice();
@@ -131,7 +131,7 @@ class DevelopmentsService
         }
 
         if ($object instanceof Research) {
-            $time = $this->formulas->getResearchTime($costMetal, $costCrystal, $totalLabLevel, $astrophysicsLevel);
+            $time = $this->formulas->getResearchTime($costMetal, $costCrystal, $totalLabLevel);
             $time = floor($time * (1 - ($technocrateActive ? TECHNOCRATE_SPEED : 0)) * $class->researchTimeFactor());
         }
 

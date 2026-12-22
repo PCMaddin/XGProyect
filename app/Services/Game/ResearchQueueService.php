@@ -80,8 +80,6 @@ class ResearchQueueService
         $levelForCalc = $currentLevel + $alreadyQueued;
 
         $labLevel = $this->labLevel($user, $planet);
-        $astrophysicsCol = $this->registry->get(ResearchEnumerator::RESEARCH_ASTROPHYSICS)->getName();
-        $astrophysicsLevel = self::asInt($userData[$astrophysicsCol] ?? 0);
 
         $duration = $this->developmentsService->developmentTime(
             $techId,
@@ -89,7 +87,6 @@ class ResearchQueueService
             0,
             0,
             $labLevel,
-            $astrophysicsLevel,
             $technocrateActive,
             PlayerClass::fromInt($user->player_class)
         );
@@ -169,8 +166,6 @@ class ResearchQueueService
 
         if ($remaining->isNotEmpty()) {
             $currentTime = time();
-            $astrophysicsCol = $this->registry->get(ResearchEnumerator::RESEARCH_ASTROPHYSICS)->getName();
-            $astrophysicsLevel = (int) $user->research->$astrophysicsCol;
             $technocrateActive = $user->premium->premium_officier_technocrat > $currentTime;
 
             $this->rebuildQueueAfterHeadRemoval(
@@ -180,7 +175,6 @@ class ResearchQueueService
                 fn (ResearchQueue $queuedItem): int => $this->resolveDuration(
                     $user,
                     $queuedItem,
-                    $astrophysicsLevel,
                     $technocrateActive
                 )
             );
@@ -383,7 +377,6 @@ class ResearchQueueService
     private function resolveDuration(
         User $user,
         ResearchQueue $item,
-        int $astrophysicsLevel,
         bool $technocrateActive,
     ): int {
         $planet = Planets::with('buildings')->find($item->planet_id);
@@ -398,7 +391,6 @@ class ResearchQueueService
             0,
             0,
             $this->labLevel($user, $planet),
-            $astrophysicsLevel,
             $technocrateActive,
             PlayerClass::fromInt($user->player_class)
         );

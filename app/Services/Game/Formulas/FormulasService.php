@@ -178,11 +178,15 @@ class FormulasService
         return $this->getDevelopmentTime($metalCost, $crystalCost, $shipDefense, $shipyardLevel, $naniteFactoryLevel, 0, false);
     }
 
-    public function getResearchTime(float $metalCost, float $crystalCost, int $totalLabLevel, int $expeditionLevel): float
+    /**
+     * Only the laboratories count, with the research network; astrophysics
+     * is for colonies and expeditions.
+     */
+    public function getResearchTime(float $metalCost, float $crystalCost, int $totalLabLevel): float
     {
         $universeSpeed = $this->settingsService->getInt('game_speed') / 2500;
 
-        return ($metalCost + $crystalCost) / ($universeSpeed * 1000 * (1 + $totalLabLevel) * (1 + $expeditionLevel)) * 3600;
+        return ($metalCost + $crystalCost) / ($universeSpeed * 1000 * (1 + $totalLabLevel)) * 3600;
     }
 
     public function getTearDownTime(int $metalCost, int $crystalCost, int $building, int $roboticsFactory, int $naniteFactory, int $level): float

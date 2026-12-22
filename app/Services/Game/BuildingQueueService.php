@@ -194,7 +194,7 @@ class BuildingQueueService
             return [
                 'level' => $level,
                 'target' => $level + 1,
-                'duration' => $this->developmentsService->developmentTime($buildingId, $level, $robotics, $nanite, 0, 0, false),
+                'duration' => $this->developmentsService->developmentTime($buildingId, $level, $robotics, $nanite, 0, false),
             ];
         }
 
@@ -304,7 +304,7 @@ class BuildingQueueService
                 $item->target_level += $step;
             },
             fn (BuildingQueue $item): int => $item->mode === 'build'
-                ? $this->developmentsService->developmentTime($item->building_id, max(0, $item->target_level - 1), $robotics, $nanite, 0, 0, false)
+                ? $this->developmentsService->developmentTime($item->building_id, max(0, $item->target_level - 1), $robotics, $nanite, 0, false)
                 : (int) $this->developmentsService->tearDownTime($item->building_id, max(1, $item->target_level + 1), $robotics, $nanite)
         );
 

@@ -254,7 +254,6 @@ class ShipyardController extends BaseController
             $this->planetInt($this->objectName(Buildings::BUILDING_HANGAR)),
             $this->planetInt($this->objectName(Buildings::BUILDING_NANO_FACTORY)),
             0,
-            0,
             false
         );
     }

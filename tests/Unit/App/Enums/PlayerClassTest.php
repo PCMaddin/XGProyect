@@ -76,9 +76,9 @@ class PlayerClassTest extends DatabaseTestCase
     {
         DB::table('options')->insert(['name' => 'game_speed', 'value' => '1', 'type' => 'int']);
         $developments = app(DevelopmentsService::class);
-        $normal = $developments->developmentTime(113, 5, 0, 0, 10, 0, false);
+        $normal = $developments->developmentTime(113, 5, 0, 0, 10, false);
 
-        $this->assertSame((int) floor($normal * 0.75), $developments->developmentTime(113, 5, 0, 0, 10, 0, false, PlayerClass::Discoverer));
+        $this->assertSame((int) floor($normal * 0.75), $developments->developmentTime(113, 5, 0, 0, 10, false, PlayerClass::Discoverer));
 
         $plunder = new ReflectionMethod(CombatMission::class, 'plunder');
         $this->assertSame(['metal' => 30000.0, 'crystal' => 0.0, 'deuterium' => 0.0], $plunder->invoke(null, 1000000, 40000, 0, 0, 0.75));

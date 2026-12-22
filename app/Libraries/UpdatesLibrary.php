@@ -817,7 +817,6 @@ class UpdatesLibrary
                         self::numInt($current_planet[$resource[Buildings::BUILDING_HANGAR]] ?? 0),
                         self::numInt($current_planet[$resource[Buildings::BUILDING_NANO_FACTORY]] ?? 0),
                         0,
-                        0,
                         false
                     );
                     $BuildArray[$Node] = [$Item[0], $Item[1] ?? 0, $AcumTime];

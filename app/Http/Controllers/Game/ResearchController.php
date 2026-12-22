@@ -161,8 +161,6 @@ class ResearchController extends BaseController
         );
 
         $totalLabLevel = $this->researchQueueService->labLevel($userModel, $planetModel);
-        $astrophysicsCol = $this->registry->get(ResearchEnumerator::RESEARCH_ASTROPHYSICS)->getName();
-        $astrophysicsLevel = self::asInt($userData[$astrophysicsCol] ?? 0);
 
         $workingPlanet = null;
         if ($activeItem !== null && $activeItem->planet_id !== $planetModel->planet_id) {
@@ -185,7 +183,6 @@ class ResearchController extends BaseController
                 0,
                 0,
                 $totalLabLevel,
-                $astrophysicsLevel,
                 $technocrateActive,
                 app(PlayerClassService::class)->current()
             );

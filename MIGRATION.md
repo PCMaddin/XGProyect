@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.488 PHPUnit-Tests (274 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.490 PHPUnit-Tests (275 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -3174,6 +3174,11 @@ Baseline-Einträge.
   holt sie alle Spieler auf einmal.
   Gemessen mit 100.000 Spielern: Klick mit Spielnachricht an alle und den
   ersten 50 Mails 6,6 s; Versandlauf mit gleichbleibend rund 40 MB Speicher.
+- ✅ **Forschungszeit wie im Original**: Astrophysik teilte die Dauer jeder
+  Forschung durch (1 + Stufe), auf Stufe 9 also durch zehn. Im Spiel stand
+  das nirgends. Jetzt zählen nur Labore samt Forschungsnetzwerk, dazu
+  Technokrat und Entdecker. Laufende und eingereihte Forschungen behalten
+  ihre Dauer; wird die laufende abgebrochen, rechnet die Warteschlange neu.
 
 ## Smoke-Test gegen eine echte Datenbank
 

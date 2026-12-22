@@ -176,7 +176,7 @@ class WreckFieldServiceTest extends DatabaseTestCase
     public function testTheRepairTakesTheShipyardsTimeUpTo12Hours(): void
     {
         $wrecks = app(WreckFieldService::class);
-        $battleship = app(DevelopmentsService::class)->developmentTime(207, 0, 2, 0, 0, 0, false);
+        $battleship = app(DevelopmentsService::class)->developmentTime(207, 0, 2, 0, 0, false);
 
         $this->assertSame(min(43200, max(1800, 3 * $battleship)), $wrecks->repairTime([207 => 3], 2, 0));
         $this->assertSame(12 * 3600, $wrecks->repairTime([207 => 100000], 2, 0));

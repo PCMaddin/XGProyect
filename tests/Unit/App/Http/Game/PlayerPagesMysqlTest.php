@@ -282,7 +282,9 @@ class PlayerPagesMysqlTest extends MysqlTestCase
             $this->playing()->get('/game.php?page=buddies')->assertOk()->assertSee('Other');
             DB::disableQueryLog();
 
-            return count(DB::getQueryLog());
+            // the page also brings the planet up to date, which takes a query
+            // more when a second has passed: only those for the list count
+            return count(array_filter(DB::getQueryLog(), static fn (array $query): bool => preg_match('/buddys|alliance/', $query['query']) === 1));
         };
         DB::table('buddys')->insert(['buddy_sender' => $this->player->id, 'buddy_receiver' => $this->other->id, 'buddy_status' => 1, 'buddy_request_text' => '']);
         $queries();
@@ -292,8 +294,29 @@ class PlayerPagesMysqlTest extends MysqlTestCase
             DB::table('buddys')->insert(['buddy_sender' => $this->register('Friend' . $n)->id, 'buddy_receiver' => $this->player->id, 'buddy_status' => $n % 2, 'buddy_request_text' => 'hi']);
         }
 
+        $this->assertGreaterThan(0, $one);
         $this->assertSame($one, $queries());
         $this->playing()->get('/game.php?page=buddies')->assertSee('Friend1')->assertSee('Friend2');
+    }
+
+    /**
+     * Regression: astrophysics divided the time of every research by one
+     * more than its level.
+     */
+    public function testAstrophysicsDoesNotShortenTheResearch(): void
+    {
+        DB::table('buildings')->where('building_planet_id', $this->player->home_planet_id)->update(['building_laboratory' => 5]);
+        $times = [];
+
+        foreach ([0, 9] as $level) {
+            DB::table('research')->where('research_user_id', $this->player->id)->update(['research_astrophysics' => $level]);
+            $page = (string) $this->playing()->get('/game.php?page=research')->assertOk()->getContent();
+            $this->assertSame(1, preg_match('#' . preg_quote((string) __('game/technologies.research_energy_technology'), '#') . '.*?' . preg_quote((string) __('game/research.re_time'), '#') . '([^<]+)#s', $page, $match));
+            $times[] = trim($match[1] ?? '');
+        }
+
+        $this->assertNotSame('', $times[0]);
+        $this->assertSame($times[0], $times[1]);
     }
 
     private function playing(): static

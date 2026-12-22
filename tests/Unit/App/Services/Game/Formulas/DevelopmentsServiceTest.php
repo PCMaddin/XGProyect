@@ -145,7 +145,6 @@ class DevelopmentsServiceTest extends TestCase
             5,  // robotics factory
             0,  // nanite factory
             0,  // total lab level
-            0,  // astrophysics level
             false
         );
 
@@ -160,11 +159,23 @@ class DevelopmentsServiceTest extends TestCase
             0,  // robotics factory (not relevant)
             0,  // nanite factory (not relevant)
             5,  // total lab level
-            0,  // astrophysics level
             false
         );
 
         $this->assertGreaterThan(0, $time);
+    }
+
+    /**
+     * As in the original: 1.600 + 800 at laboratory level 5 take 24 minutes.
+     */
+    public function testTheResearchTimeFollowsTheLaboratoriesAlone(): void
+    {
+        $settings = $this->createStub(SettingsService::class);
+        $settings->method('getInt')->willReturn(2500);
+        $formulas = new FormulasService($settings);
+
+        $this->assertEqualsWithDelta(1440, $formulas->getResearchTime(1600, 800, 5), 0.001);
+        $this->assertEqualsWithDelta(8640, $formulas->getResearchTime(1600, 800, 0), 0.001);
     }
 
     public function testDevelopmentTimeResearchWithTechnocrate(): void
@@ -175,7 +186,6 @@ class DevelopmentsServiceTest extends TestCase
             0,
             0,
             5,
-            0,
             false
         );
 
@@ -185,7 +195,6 @@ class DevelopmentsServiceTest extends TestCase
             0,
             0,
             5,
-            0,
             true
         );
 

@@ -240,7 +240,7 @@ class WreckFieldService
         $time = 0;
 
         foreach ($ships as $id => $amount) {
-            $time += $this->developments->developmentTime($id, 0, $shipyardLevel, $naniteLevel, 0, 0, false) * $amount;
+            $time += $this->developments->developmentTime($id, 0, $shipyardLevel, $naniteLevel, 0, false) * $amount;
         }
 
         return max(self::MIN_REPAIR_TIME, min(self::MAX_REPAIR_TIME, $time));
