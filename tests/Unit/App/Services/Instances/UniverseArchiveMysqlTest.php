@@ -76,7 +76,7 @@ class UniverseArchiveMysqlTest extends MysqlTestCase
         app(InstanceRegistry::class)->refresh();
 
         // the universe's update migrations are not what this is about
-        $provisioner = $this->createMock(InstanceProvisioner::class);
+        $provisioner = $this->createStub(InstanceProvisioner::class);
         $provisioner->method('migrate')->willReturn('');
         $this->app->instance(InstanceProvisioner::class, $provisioner);
     }

@@ -71,7 +71,7 @@ class ErrorsController extends BaseController
 
         return [
             'errorsList' => $grouped->all(),
-            'totalErrors' => (int) $grouped->sum('count'),
+            'totalErrors' => array_sum(array_column($grouped->all(), 'count')),
         ];
     }
 

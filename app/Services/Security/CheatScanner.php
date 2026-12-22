@@ -87,7 +87,8 @@ class CheatScanner
         $rows = $events()
             ->whereIn($column, $shared)
             ->groupBy($column, 'user_id')
-            ->selectRaw($column . ' as shared, user_id, COUNT(*) as logins')
+            ->select([$column . ' as shared', 'user_id'])
+            ->selectRaw('COUNT(*) as logins')
             ->get();
 
         foreach ($rows as $row) {

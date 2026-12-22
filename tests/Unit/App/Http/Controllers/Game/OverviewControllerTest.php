@@ -18,21 +18,16 @@ class OverviewControllerTest extends TestCase
         $method = new ReflectionMethod(OverviewController::class, 'put');
 
         $rows = [];
+        $steps = [
+            'an empty result only initialises the slot' => ['', ''],
+            'a rendered table fills the slot' => ['<fleet-a>', '<fleet-a>'],
+            'a later rendered table for the same slot overwrites it (last write wins)' => ['<fleet-b>', '<fleet-b>'],
+            'an empty result does not wipe an already-rendered slot' => ['', '<fleet-b>'],
+        ];
 
-        // an empty result only initialises the slot
-        $method->invokeArgs($controller, [&$rows, 100, 5, '']);
-        $this->assertSame(['100_5' => ''], $rows);
-
-        // a rendered table fills the slot
-        $method->invokeArgs($controller, [&$rows, 100, 5, '<fleet-a>']);
-        $this->assertSame(['100_5' => '<fleet-a>'], $rows);
-
-        // a later rendered table for the same slot overwrites it (last write wins)
-        $method->invokeArgs($controller, [&$rows, 100, 5, '<fleet-b>']);
-        $this->assertSame(['100_5' => '<fleet-b>'], $rows);
-
-        // an empty result does not wipe an already-rendered slot
-        $method->invokeArgs($controller, [&$rows, 100, 5, '']);
-        $this->assertSame(['100_5' => '<fleet-b>'], $rows);
+        foreach ($steps as $rule => [$rendered, $expected]) {
+            $method->invokeArgs($controller, [&$rows, 100, 5, $rendered]);
+            $this->assertSame(['100_5' => $expected], $rows, $rule);
+        }
     }
 }

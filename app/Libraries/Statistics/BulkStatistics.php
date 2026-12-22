@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Statistics;
 
+use App\Support\SqlColumn;
 use App\Core\GameObjects\GameObjectRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -243,8 +244,9 @@ class BulkStatistics
     {
         $first = array_key_first($sources);
         $sliced = $first === null ? 't.`' . $key . '`' : $first . '.`id`';
+        $bound = SqlColumn::name($first === null ? $key : 'id');
         $bounds = DB::table($first === null ? $target : $sources[$first])
-            ->selectRaw('MIN(`' . ($first === null ? $key : 'id') . '`) AS low, MAX(`' . ($first === null ? $key : 'id') . '`) AS high')
+            ->selectRaw('MIN(' . $bound . ') AS low, MAX(' . $bound . ') AS high')
             ->first();
         $low = is_object($bounds) && is_numeric($bounds->low ?? null) ? (int) $bounds->low : 0;
         $high = is_object($bounds) && is_numeric($bounds->high ?? null) ? (int) $bounds->high : -1;

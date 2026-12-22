@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Services\Game\Formulas\ProductionService;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +104,7 @@ class MerchantService
             ->where('premium_user_id', $userId)
             ->where('premium_dark_matter', '>=', $price)
             ->update([
-                'premium_dark_matter' => DB::raw('premium_dark_matter - ' . $price),
+                'premium_dark_matter' => ColumnChange::take('premium_dark_matter', $price),
                 'premium_merchant_offer' => $offer,
             ]);
 
@@ -191,10 +192,10 @@ class MerchantService
                 }
             }
 
-            $changes = ['planet_' . $offer['sell'] => DB::raw('planet_' . $offer['sell'] . ' - ' . $cost)];
+            $changes = ['planet_' . $offer['sell'] => ColumnChange::take('planet_' . $offer['sell'], $cost)];
 
             foreach ($amounts as $buy => $amount) {
-                $changes['planet_' . $buy] = DB::raw('planet_' . $buy . ' + ' . $amount);
+                $changes['planet_' . $buy] = ColumnChange::add('planet_' . $buy, $amount);
             }
 
             DB::table('planets')->where('planet_id', $planetId)->update($changes);

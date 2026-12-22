@@ -43,9 +43,9 @@ class InstallRequirementsTest extends TestCase
         $this->assertFalse(InstallRequirements::isSupportedPhpVersion('8.4.0'));
         $this->assertTrue(InstallRequirements::isSupportedPhpVersion('8.4.1'));
         $this->assertTrue(InstallRequirements::isSupportedPhpVersion('8.5.12'));
-        // Laravel 12 answers every page with an error there
-        $this->assertFalse(InstallRequirements::isSupportedPhpVersion('8.6.0RC4'));
-        $this->assertFalse(InstallRequirements::isSupportedPhpVersion('8.6.1'));
+        $this->assertTrue(InstallRequirements::isSupportedPhpVersion('8.6.1'));
+        $this->assertFalse(InstallRequirements::isSupportedPhpVersion('9.0.0RC1'));
+        $this->assertFalse(InstallRequirements::isSupportedPhpVersion('9.0.0'));
     }
 
     public function testItExtractsDatabaseVersionsFromServerStrings(): void

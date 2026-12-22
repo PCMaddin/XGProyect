@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Core\GameObjects\GameObjectInterface;
 use App\Core\GameObjects\GameObjectRegistry;
 use App\Services\Game\Formulas\ProductionService;
@@ -112,7 +113,7 @@ class ScrapMerchantService
             ->where('premium_user_id', $userId)
             ->where('premium_dark_matter', '>=', $price)
             ->update([
-                'premium_dark_matter' => DB::raw('premium_dark_matter - ' . $price),
+                'premium_dark_matter' => ColumnChange::take('premium_dark_matter', $price),
                 'premium_scrap_rate' => $newRate,
                 'premium_scrap_bargains' => DB::raw('COALESCE(premium_scrap_bargains, 0) + 1'),
             ]);
@@ -195,7 +196,7 @@ class ScrapMerchantService
                 }
 
                 $table = str_starts_with($column, 'ship_') ? 'ships' : 'defenses';
-                $changes[$table][$column] = DB::raw('`' . $column . '` - ' . $amount);
+                $changes[$table][$column] = ColumnChange::take($column, $amount);
             }
 
             $payment = $this->payment($amounts, $rate);
@@ -211,9 +212,9 @@ class ScrapMerchantService
             }
 
             DB::table('planets')->where('planet_id', $planetId)->update([
-                'planet_metal' => DB::raw('planet_metal + ' . $payment['metal']),
-                'planet_crystal' => DB::raw('planet_crystal + ' . $payment['crystal']),
-                'planet_deuterium' => DB::raw('planet_deuterium + ' . $payment['deuterium']),
+                'planet_metal' => ColumnChange::add('planet_metal', $payment['metal']),
+                'planet_crystal' => ColumnChange::add('planet_crystal', $payment['crystal']),
+                'planet_deuterium' => ColumnChange::add('planet_deuterium', $payment['deuterium']),
             ]);
             DB::table('premium')->where('premium_user_id', $userId)->update(['premium_scrap_rate' => null, 'premium_scrap_bargains' => 0]);
 

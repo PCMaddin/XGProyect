@@ -18,16 +18,10 @@ class ProcessPoolTest extends TestCase
 {
     public function testTheProcessesRunSideBySideUpToTheLimit(): void
     {
-        $started = microtime(true);
-        $results = (new ProcessPool())->run($this->sleepers(3), 3);
-        $sideBySide = microtime(true) - $started;
-
-        $this->assertSame(['a' => [true, 'a'], 'b' => [true, 'b'], 'c' => [true, 'c']], $results);
-        $this->assertLessThan(1.3, $sideBySide);
-
-        $started = microtime(true);
-        (new ProcessPool())->run($this->sleepers(3), 1);
-        $this->assertGreaterThanOrEqual(1.5, microtime(true) - $started);
+        $this->assertSame(['a', 'b', 'c'], array_keys($this->times(3)));
+        // told by the processes themselves: a busy computer changes no result
+        $this->assertSame(3, self::atOnce($this->times(3)));
+        $this->assertSame(1, self::atOnce($this->times(1)));
     }
 
     public function testAFailureAndATimeoutAreTold(): void
@@ -47,16 +41,44 @@ class ProcessPoolTest extends TestCase
     }
 
     /**
-     * @return array<string, Process>
+     * When each of three processes began and ended.
+     *
+     * @return array<string, array{0: float, 1: float}>
      */
-    private function sleepers(int $count): array
+    private function times(int $parallel): array
     {
         $jobs = [];
 
-        foreach (array_slice(['a', 'b', 'c', 'd'], 0, $count) as $name) {
-            $jobs[$name] = new Process([PHP_BINARY, '-r', 'usleep(500000); echo "' . $name . '";']);
+        foreach (['a', 'b', 'c'] as $name) {
+            $jobs[$name] = new Process([PHP_BINARY, '-r', '$begin = microtime(true); usleep(700000); printf("%.4F %.4F", $begin, microtime(true));']);
         }
 
-        return $jobs;
+        $times = [];
+
+        foreach ((new ProcessPool())->run($jobs, $parallel) as $name => [$ok, $output]) {
+            $this->assertTrue($ok);
+            [$begin, $end] = explode(' ', $output);
+            $times[$name] = [(float) $begin, (float) $end];
+        }
+
+        ksort($times);
+
+        return $times;
+    }
+
+    /**
+     * The most that ran at one moment.
+     *
+     * @param array<string, array{0: float, 1: float}> $times
+     */
+    private static function atOnce(array $times): int
+    {
+        $most = 0;
+
+        foreach ($times as [$moment]) {
+            $most = max($most, count(array_filter($times, static fn (array $time): bool => $time[0] <= $moment && $moment < $time[1])));
+        }
+
+        return $most;
     }
 }

@@ -7,10 +7,10 @@ namespace App\Services;
 final class InstallRequirements
 {
     public const MINIMUM_DATABASE_VERSION = '5.7';
-    /** what composer.lock needs (Symfony 8 asks for 8.4.1); 8.5 runs as well */
+    /** what composer.lock needs (Symfony 8 asks for 8.4.1); 8.5 and 8.6 run as well */
     public const MINIMUM_PHP_VERSION = '8.4.1';
-    /** not from here on: Laravel 12 answers every page with an error on PHP 8.6 */
-    public const BELOW_PHP_VERSION = '8.6';
+    /** not from here on, as in composer.json: a new major version of PHP */
+    public const BELOW_PHP_VERSION = '9.0';
 
     /** @var list<non-empty-string> */
     public const REQUIRED_PHP_EXTENSIONS = [

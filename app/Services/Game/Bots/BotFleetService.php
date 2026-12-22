@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game\Bots;
 
+use App\Support\ColumnChange;
 use App\Core\Concerns\PreparesSql;
 use App\Core\Enumerators\MissionsEnumerator as Missions;
 use App\Core\GameObjects\GameObjectRegistry;
@@ -434,14 +435,9 @@ class BotFleetService
 
         DB::table('fleets')->where('fleet_group', $group)->update([
             'fleet_start_time' => $start,
-            'fleet_end_time' => DB::raw($this->column('fleet_end_time') . ' + ' . ($start - $groupStart)),
+            'fleet_end_time' => ColumnChange::add('fleet_end_time', $start - $groupStart),
         ]);
 
         return $fleet;
-    }
-
-    private function column(string $column): string
-    {
-        return DB::getQueryGrammar()->wrap($column);
     }
 }

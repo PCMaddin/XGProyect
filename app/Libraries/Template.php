@@ -20,6 +20,7 @@ abstract class Template
      *
      * @deprecated use view() helper whenever possible.
      *
+     * @param view-string $view
      * @param array<string, mixed> $data
      * @param array<string, mixed> $mergeData
      */
@@ -46,6 +47,7 @@ abstract class Template
 
         View::share('gameTitle', app(SettingsService::class)->getString('game_name'));
 
+        /** @var view-string $template its file exists */
         return View::make($template, $data)->render();
     }
 

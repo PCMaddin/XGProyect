@@ -122,7 +122,7 @@ class UpdateController extends BaseController
     private function executeFile(string $version, bool $demo): array
     {
         $updatePath = $this->updatePath() . 'update_' . $version . '.php';
-        /** @var array<int, string> $queries */
+        /** @var array<int, literal-string> $queries from the update files that come with the code */
         $queries = [];
 
         require_once $updatePath;

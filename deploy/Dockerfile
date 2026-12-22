@@ -26,7 +26,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 
 FROM php AS build
 
-COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11 /usr/bin/composer /usr/bin/composer
 WORKDIR /srv/app
 COPY composer.json composer.lock ./
 RUN --mount=type=secret,id=extra_ca,required=false \

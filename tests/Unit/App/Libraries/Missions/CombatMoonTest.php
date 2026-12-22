@@ -55,11 +55,10 @@ class CombatMoonTest extends DatabaseTestCase
         $attack = app(Attack::class);
         $createMoon = new ReflectionMethod(Attack::class, 'createMoonIfMissing');
 
-        $createMoon->invoke($attack, 1, 5, 7, 2, 7654);
-        $this->assertSame(1, self::moons());
-
-        $createMoon->invoke($attack, 1, 5, 7, 2, 3000);
-        $this->assertSame(1, self::moons());
+        foreach ([7654, 3000] as $diameter) {
+            $createMoon->invoke($attack, 1, 5, 7, 2, $diameter);
+            $this->assertSame(1, self::moons(), 'after ' . $diameter);
+        }
 
         // the diameter rolled by the battle, not a random one
         $this->assertSame(7654, Planets::query()

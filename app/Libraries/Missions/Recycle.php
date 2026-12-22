@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Missions;
 
+use App\Support\ColumnChange;
 use Illuminate\Support\Facades\DB;
 use App\Core\Enumerators\ShipsEnumerator as Ships;
 use App\Services\Game\DeepSpaceDebrisService;
@@ -218,8 +219,8 @@ class Recycle extends Missions
             );
 
             DB::table('fleets')->where('fleet_id', self::int($fleetRow['fleet_id']))->update([
-                'fleet_resource_metal' => DB::raw('`fleet_resource_metal` + ' . (float) $recycled['metal']),
-                'fleet_resource_crystal' => DB::raw('`fleet_resource_crystal` + ' . (float) $recycled['crystal']),
+                'fleet_resource_metal' => ColumnChange::add('fleet_resource_metal', (float) $recycled['metal']),
+                'fleet_resource_crystal' => ColumnChange::add('fleet_resource_crystal', (float) $recycled['crystal']),
                 'fleet_mess' => 1,
             ]);
         });

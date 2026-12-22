@@ -663,7 +663,7 @@ class UpdatesLibrary
             $ship_points = 0;
             $defense_points = 0;
 
-            if ($builded != '') {
+            if ($builded !== []) {
                 foreach ($builded as $element => $count) {
                     if ($element != '') {
                         // POINTS

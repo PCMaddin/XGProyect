@@ -16,7 +16,7 @@ class MessagesServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $timingService = $this->createMock(TimingService::class);
+        $timingService = $this->createStub(TimingService::class);
         $this->service = new MessagesService($timingService);
     }
 

@@ -92,7 +92,7 @@ class ErrorMonitorTest extends DatabaseTestCase
 
     public function testAnErrorOnAPageIsRecordedWithThePathButNotTheQuery(): void
     {
-        $pages = $this->createMock(LegalPages::class);
+        $pages = $this->createStub(LegalPages::class);
         $pages->method('text')->willThrowException(new RuntimeException('Exploded 7'));
         $this->app->instance(LegalPages::class, $pages);
 

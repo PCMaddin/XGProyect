@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game\Bots;
 
+use App\Support\SqlColumn;
 use App\Core\Enumerators\BuildingsEnumerator as Buildings;
 use App\Core\Enumerators\DefensesEnumerator as Defenses;
 use App\Core\Enumerators\MissionsEnumerator as Missions;
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  * or an ally spied on lately, to clear the way for a raid: as many as it
  * takes to destroy the defences, counting the anti-ballistic missiles that
  * intercept them, and only if they destroy at least their own price.
+ *
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 class BotMissiles
 {
@@ -185,7 +188,7 @@ class BotMissiles
                     ->whereColumn('f.fleet_end_system', 'p.planet_system')
                     ->whereColumn('f.fleet_end_planet', 'p.planet_planet'))
                 ->where('p.planet_type', PlanetTypes::PLANET)
-                ->orderByRaw('ABS(' . DB::getQueryGrammar()->wrap('p.planet_system') . ' - ?)', [$system])
+                ->orderByRaw('ABS(' . SqlColumn::name('p.planet_system') . ' - ?)', [$system])
                 ->limit(10)
                 ->get()
                 ->all()

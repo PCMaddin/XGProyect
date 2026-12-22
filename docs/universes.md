@@ -28,10 +28,12 @@ Spiel. Alles hier ist also optional.
 
 ## Voraussetzungen
 
-- PHP 8.4 (ab 8.4.1) oder 8.5, nicht 8.6: Dort antwortet Laravel 12 auf
-  jeder Seite mit einem Fehler, das geht erst mit Laravel 13. Die Abhängigkeiten in `composer.lock`
-  verlangen 8.4.1; Ubuntu 24.04 bringt nur 8.3 mit. Der Docker-Stack hat
-  das passende PHP schon.
+- PHP ab 8.4.1; geprüft mit 8.4, 8.5 und 8.6. Die Abhängigkeiten in
+  `composer.lock` verlangen 8.4.1; Ubuntu 24.04 bringt nur 8.3 mit. Der
+  Docker-Stack hat das passende PHP schon. Vor dem Wechsel auf 8.6: Alle
+  Versionen auf dem Server laufen im selben PHP. Spielt noch ein Universum
+  auf einem Stand mit Laravel 12, bleib bei 8.4 oder 8.5, denn Laravel 12
+  antwortet unter 8.6 auf jeder Seite mit einem Fehler.
 - MySQL oder MariaDB. Mit SQLite gibt es keine Universen.
 - Der Datenbank-Benutzer des Spiels darf Datenbanken anlegen, mindestens
   nach dem Muster der Universen, zum Beispiel:
@@ -542,6 +544,11 @@ Wie es läuft:
   Migrationen spielt das Universum noch auf dem alten Code.
 - `xgp:instance:list` und der Betreiberbereich zeigen die Version je
   Universum.
+- **Von Laravel 12 auf 13:** Beide laufen nebeneinander, jedes Universum mit
+  dem Laravel seiner Version. Sitzungen speichert Laravel 13 als JSON; wer
+  in dem Universum angemeldet ist, das du auf die neue Version hebst,
+  meldet sich danach einmal neu an. Ohne Universen trifft das nach dem
+  Update alle Spieler.
 
 **Ohne Docker: neue Version per Git in einen neuen Ordner.** Auf einem
 Server ohne Docker ist jede Version ein eigener Git-Checkout unter dem
@@ -1015,7 +1022,7 @@ dann ein weiteres Universum. Mit 1 Mio. Spielern in einem (absichtlich
   Belegung steht unter /operator → *Versionen*; wird er zu klein,
   `PHP_OPCACHE_MB` (und bei sehr vielen Versionen `PHP_OPCACHE_FILES`) in
   `deploy/.env` erhöhen.
-- **PHP 8.5:** läuft ohne Änderungen (alle Tests grün) und war im
+- **PHP 8.5 und 8.6:** laufen ohne Änderungen (alle Tests grün); 8.5 war im
   Lasttest gut 3 % schneller als 8.4 (siehe `MIGRATION.md`). Der
   Docker-Stack bleibt vorerst auf 8.4; der Wechsel ist eine Zeile im
   `deploy/Dockerfile`.

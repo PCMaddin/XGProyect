@@ -81,8 +81,7 @@ class TokenTest extends TestCase
         $rates = app(TokenRates::class);
         $token = new TokenSpec('xgptokens', 'XGP', 4);
 
-        $this->assertSame(0.25, $rates->marketWax($token));
-        $this->assertSame(0.25, $rates->marketWax($token));
+        $this->assertSame([0.25, 0.25], [$rates->marketWax($token), $rates->marketWax($token)]);
         Http::assertSentCount(1);
         Http::assertSent(static fn (Request $request): bool => $request->url() === 'https://alcor.example.org/api/v2/tokens/xgp-xgptokens');
     }

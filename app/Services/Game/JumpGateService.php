@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Core\GameObjects\GameObjectRegistry;
 use App\Libraries\Functions;
 use App\Services\FormatService;
@@ -308,7 +309,7 @@ class JumpGateService
             $arrivals = [];
 
             foreach ($moves as $column => $amount) {
-                $arrivals[$column] = DB::raw('`' . $column . '` + ' . (int) $amount);
+                $arrivals[$column] = ColumnChange::add($column, (int) $amount);
             }
 
             DB::table('ships')->where('ship_planet_id', $targetId)->update($arrivals);

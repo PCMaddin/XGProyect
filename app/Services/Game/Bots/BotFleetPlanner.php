@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game\Bots;
 
+use App\Support\SqlColumn;
 use App\Core\Concerns\PreparesSql;
 use App\Core\Enumerators\MissionsEnumerator as Missions;
 use App\Core\Enumerators\PlanetTypesEnumerator as PlanetTypes;
@@ -361,14 +362,14 @@ class BotFleetPlanner
             ->where('p.planet_galaxy', self::asInt($planet['planet_galaxy'] ?? 0))
             ->whereBetween('p.planet_system', [$system - self::RANGE, $system + self::RANGE])
             ->where('p.planet_type', PlanetTypes::PLANET)
-            ->whereRaw($this->column('p.planet_debris_metal') . ' + ' . $this->column('p.planet_debris_crystal') . ' >= ?', [self::MIN_DEBRIS])
+            ->whereRaw(SqlColumn::name('p.planet_debris_metal') . ' + ' . SqlColumn::name('p.planet_debris_crystal') . ' >= ?', [self::MIN_DEBRIS])
             ->whereNotExists(fn ($fleets) => $fleets->from('fleets AS f')
                 ->where('f.fleet_owner', $userId)
                 ->where('f.fleet_mission', Missions::RECYCLE)
                 ->whereColumn('f.fleet_end_galaxy', 'p.planet_galaxy')
                 ->whereColumn('f.fleet_end_system', 'p.planet_system')
                 ->whereColumn('f.fleet_end_planet', 'p.planet_planet'))
-            ->orderByRaw('ABS(' . $this->column('p.planet_system') . ' - ?)', [$system])
+            ->orderByRaw('ABS(' . SqlColumn::name('p.planet_system') . ' - ?)', [$system])
             ->first(['p.planet_galaxy', 'p.planet_system', 'p.planet_planet', 'p.planet_debris_metal', 'p.planet_debris_crystal']);
 
         if ($field === null) {
@@ -415,7 +416,7 @@ class BotFleetPlanner
                 ->whereColumn('f.fleet_end_galaxy', 'p.planet_galaxy')
                 ->whereColumn('f.fleet_end_system', 'p.planet_system')
                 ->whereColumn('f.fleet_end_planet', 'p.planet_planet'))
-            ->orderByRaw('ABS(' . $this->column('p.planet_system') . ' - ?)', [$system])
+            ->orderByRaw('ABS(' . SqlColumn::name('p.planet_system') . ' - ?)', [$system])
             ->limit(5)
             ->get();
 
@@ -547,7 +548,7 @@ class BotFleetPlanner
             $this->targetQuery($user)
                 ->where('p.planet_galaxy', self::asInt($planet['planet_galaxy'] ?? 0))
                 ->whereBetween('p.planet_system', [$system - self::TARGET_RANGE, $system + self::TARGET_RANGE])
-                ->orderByRaw('ABS(' . $this->column('p.planet_system') . ' - ?)', [$system])
+                ->orderByRaw('ABS(' . SqlColumn::name('p.planet_system') . ' - ?)', [$system])
                 ->orderBy('p.planet_planet')
                 ->limit(30)
                 ->get()
@@ -583,7 +584,7 @@ class BotFleetPlanner
                     ->whereColumn('f.fleet_end_planet', 'p.planet_planet')
                     ->where(fn ($flying) => $flying->where('f.fleet_mission', Missions::ATTACK)
                         ->orWhere(fn ($spy) => $spy->where('f.fleet_mission', Missions::SPY)->where('f.fleet_mess', 0))))
-                ->orderByRaw($this->column('p.planet_metal') . ' + ' . $this->column('p.planet_crystal') . ' + ' . $this->column('p.planet_deuterium') . ' DESC')
+                ->orderByRaw(SqlColumn::name('p.planet_metal') . ' + ' . SqlColumn::name('p.planet_crystal') . ' + ' . SqlColumn::name('p.planet_deuterium') . ' DESC')
                 ->limit(5)
                 ->get()
                 ->all()
@@ -618,14 +619,6 @@ class BotFleetPlanner
         }
 
         return $query;
-    }
-
-    /**
-     * A column for raw SQL, with the table prefix the query builder adds to aliases.
-     */
-    private function column(string $column): string
-    {
-        return DB::getQueryGrammar()->wrap($column);
     }
 
     /**

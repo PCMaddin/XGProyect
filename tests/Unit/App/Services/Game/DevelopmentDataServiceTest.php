@@ -26,7 +26,7 @@ class DevelopmentDataServiceTest extends TestCase
             define('TECHNOCRATE_SPEED', 0.25);
         }
 
-        $settingsService = $this->createMock(SettingsService::class);
+        $settingsService = $this->createStub(SettingsService::class);
         $settingsService->method('getInt')->willReturn(2500);
 
         $registry = new GameObjectRegistry();

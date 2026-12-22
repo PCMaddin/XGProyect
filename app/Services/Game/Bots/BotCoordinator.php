@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game\Bots;
 
+use App\Support\SqlColumn;
 use App\Core\Enumerators\MissionsEnumerator as Missions;
 use App\Core\Enumerators\PlanetTypesEnumerator as PlanetTypes;
 use App\Core\Enumerators\ShipsEnumerator as Ships;
@@ -430,7 +431,7 @@ class BotCoordinator
                 ->whereColumn('e.planet_id', 'p.planet_id')
                 ->whereIn('e.user_id', $spies)
                 ->where('e.spied_at', '>', $now - self::SPY_AGAIN))
-            ->orderByRaw('ABS(' . DB::getQueryGrammar()->wrap('p.planet_system') . ' - ?)', [$system])
+            ->orderByRaw('ABS(' . SqlColumn::name('p.planet_system') . ' - ?)', [$system])
             ->limit(10)
             ->get();
 
@@ -459,7 +460,6 @@ class BotCoordinator
     {
         $system = self::asInt($planet['planet_system'] ?? 0);
         $members = array_merge([self::asInt($user['id'] ?? 0)], $allies);
-        $column = static fn (string $name): string => DB::getQueryGrammar()->wrap($name);
 
         return array_values(array_map(
             static fn (object $row): array => get_object_vars($row),
@@ -480,7 +480,7 @@ class BotCoordinator
                     ->whereColumn('f.fleet_end_galaxy', 'p.planet_galaxy')
                     ->whereColumn('f.fleet_end_system', 'p.planet_system')
                     ->whereColumn('f.fleet_end_planet', 'p.planet_planet'))
-                ->orderByRaw($column('p.planet_metal') . ' + ' . $column('p.planet_crystal') . ' + ' . $column('p.planet_deuterium') . ' DESC')
+                ->orderByRaw(SqlColumn::name('p.planet_metal') . ' + ' . SqlColumn::name('p.planet_crystal') . ' + ' . SqlColumn::name('p.planet_deuterium') . ' DESC')
                 ->limit(5)
                 ->get()
                 ->all()

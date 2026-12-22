@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Core\GameObjects\GameObjectRegistry;
 use App\Enums\PlayerClass;
 use App\Models\Buildings;
@@ -16,7 +17,6 @@ use App\Models\UsersStatistics;
 use App\Services\Game\Formulas\DevelopmentsService;
 use App\Support\Concerns\ReadsMixedValues;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use App\Core\Enumerators\BuildingsEnumerator;
 use App\Core\Enumerators\ResearchEnumerator;
 use App\Libraries\StatisticsLibrary;
@@ -201,7 +201,7 @@ class ResearchQueueService
             }
 
             $techCol = $this->registry->get($item->tech_id)->getName();
-            Research::where('research_user_id', $user->id)->update([$techCol => DB::raw('`' . $techCol . '` + 1'), 'research_current_research' => 0]);
+            Research::where('research_user_id', $user->id)->update([$techCol => ColumnChange::add($techCol, 1), 'research_current_research' => 0]);
             $user->research->refresh();
             $newLevel = (int) $user->research->$techCol;
 

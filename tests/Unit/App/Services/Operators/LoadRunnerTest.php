@@ -29,7 +29,7 @@ class LoadRunnerTest extends TestCase
 {
     private const FORM = '<form id="loginForm"><input type="hidden" name="_token" value="tok123"></form>';
 
-    /** @var ArrayObject<array-key, mixed> what the client sent (Guzzle's history) */
+    /** @var ArrayObject<int, array<mixed>> what the client sent (Guzzle's history) */
     private ArrayObject $sent;
 
     /** @var list<int> */

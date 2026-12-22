@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Core\GameObjects\GameObjectRegistry;
 use App\Exceptions\NoLongerOnPlanet;
 use App\Models\BuildingQueue;
@@ -340,7 +341,7 @@ class BuildingQueueService
         $buildingCol = $this->registry->get($item->building_id)->getName();
         $step = $item->mode === 'destroy' ? -1 : 1;
 
-        Buildings::where('building_planet_id', $planet->planet_id)->update([$buildingCol => DB::raw('`' . $buildingCol . '` + (' . $step . ')')]);
+        Buildings::where('building_planet_id', $planet->planet_id)->update([$buildingCol => ColumnChange::add($buildingCol, $step)]);
         Planets::whereKey($planet->planet_id)->toBase()->update(self::fieldChanges($item->building_id, $step) + ['planet_b_building' => 0]);
 
         $planet->refresh();
@@ -372,7 +373,7 @@ class BuildingQueueService
                 'planet_field_current' => DB::raw('`planet_field_current` + 1'),
                 'planet_field_max' => DB::raw('`planet_field_max` + ' . FIELDS_BY_MOONBASIS_LEVEL),
             ],
-            default => ['planet_field_current' => DB::raw('`planet_field_current` + (' . $step . ')')],
+            default => ['planet_field_current' => ColumnChange::add('planet_field_current', $step)],
         };
     }
 

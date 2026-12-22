@@ -7,7 +7,7 @@ namespace Tests\Unit\App\Services\Admin;
 use App\Services\Game\AllianceRankService;
 use App\Services\Admin\AlliancesService;
 use App\Services\SettingsService;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use App\Core\Enumerators\AllianceRanksEnumerator as AllianceRanks;
 use App\Core\Enumerators\SwitchIntEnumerator as SwitchInt;
@@ -15,12 +15,12 @@ use App\Core\Enumerators\SwitchIntEnumerator as SwitchInt;
 class AlliancesServiceTest extends TestCase
 {
     private AlliancesService $service;
-    private SettingsService & MockObject $settings;
+    private SettingsService & Stub $settings;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->settings = $this->createMock(SettingsService::class);
+        $this->settings = $this->createStub(SettingsService::class);
         $this->service = new AlliancesService($this->settings, new AllianceRankService());
     }
 

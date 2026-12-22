@@ -47,7 +47,7 @@ class UpdateCheckTest extends TestCase
 
     private function homeService(string $version): HomeService
     {
-        $settings = $this->createMock(SettingsService::class);
+        $settings = $this->createStub(SettingsService::class);
         $settings->method('getString')->willReturnMap([['version', $version]]);
         $this->app->instance(SettingsService::class, $settings);
 

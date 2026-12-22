@@ -29,7 +29,7 @@ class CreateMonthlyInstance extends Command
         $time = is_string($date) && $date !== '' ? strtotime($date) : time();
 
         if ($time === false) {
-            $this->error('Not a date: ' . (is_string($date) ? $date : ''));
+            $this->error('Not a date: ' . $date);
 
             return self::FAILURE;
         }

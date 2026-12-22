@@ -87,10 +87,8 @@ class UsersManagementService
      */
     public function loadFullUserData(int $userId): object
     {
-        $prefix = DB::getTablePrefix();
-
         $result = DB::table('users AS u')
-            ->selectRaw("{$prefix}u.*, {$prefix}pr.*")
+            ->select(['u.*', 'pr.*'])
             ->join('preferences AS pr', 'pr.preference_user_id', '=', 'u.id')
             ->where('u.id', $userId)
             ->first();

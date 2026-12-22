@@ -20,8 +20,9 @@ class MarkInstalledUpdatesTest extends DatabaseTestCase
 {
     public function testTheOlderUpdatesAreRecordedOnce(): void
     {
-        $this->assertSame(0, Artisan::call('xgp:mark-installed-updates'));
-        $this->assertSame(0, Artisan::call('xgp:mark-installed-updates'));
+        foreach (['first', 'second'] as $run) {
+            $this->assertSame(0, Artisan::call('xgp:mark-installed-updates'), $run);
+        }
 
         $recorded = $this->recorded();
 

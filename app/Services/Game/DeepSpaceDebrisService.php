@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Enums\PlayerClass;
 use Illuminate\Support\Facades\DB;
 
@@ -34,8 +35,8 @@ class DeepSpaceDebrisService
 
         DB::transaction(function () use ($galaxy, $system, $metal, $crystal, $now): void {
             $updated = DB::table('deep_space_debris')->where('galaxy', $galaxy)->where('system', $system)->update([
-                'metal' => DB::raw('`metal` + ' . $metal),
-                'crystal' => DB::raw('`crystal` + ' . $crystal),
+                'metal' => ColumnChange::add('metal', $metal),
+                'crystal' => ColumnChange::add('crystal', $crystal),
                 'updated_at' => $now,
             ]);
 
@@ -68,8 +69,8 @@ class DeepSpaceDebrisService
     public function take(int $galaxy, int $system, float $metal, float $crystal): void
     {
         DB::table('deep_space_debris')->where('galaxy', $galaxy)->where('system', $system)->update([
-            'metal' => DB::raw('CASE WHEN `metal` > ' . $metal . ' THEN `metal` - ' . $metal . ' ELSE 0 END'),
-            'crystal' => DB::raw('CASE WHEN `crystal` > ' . $crystal . ' THEN `crystal` - ' . $crystal . ' ELSE 0 END'),
+            'metal' => ColumnChange::takeDownToZero('metal', $metal),
+            'crystal' => ColumnChange::takeDownToZero('crystal', $crystal),
         ]);
         DB::table('deep_space_debris')->where('galaxy', $galaxy)->where('system', $system)->where('metal', '<=', 0)->where('crystal', '<=', 0)->delete();
     }

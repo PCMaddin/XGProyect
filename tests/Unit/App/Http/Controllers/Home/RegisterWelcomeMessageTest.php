@@ -63,7 +63,7 @@ class RegisterWelcomeMessageTest extends DatabaseTestCase
     {
         $this->registrationOptions($forumUrl);
 
-        $registration = $this->createMock(RegistrationService::class);
+        $registration = $this->createStub(RegistrationService::class);
         $registration->method('register')->willReturnCallback(function (array $data): User {
             // the name rules do not allow markup, the escaping still must hold
             $user = new User(['name' => 'New <b>bie', 'email' => $data['email'], 'password' => $data['password'], 'home_planet_id' => 1, 'current_planet' => 1]);

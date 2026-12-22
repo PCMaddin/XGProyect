@@ -1,7 +1,7 @@
 # Migrations-Roadmap: `legacy/` → `app/`  ✅ abgeschlossen
 
 > XG Proyect war mitten in einem **Strangler-Fig-Umbau** vom alten prozeduralen
-> XGP-Code (`legacy/`) nach Laravel 12 (`app/`). Dieses Dokument beschreibt den
+> XGP-Code (`legacy/`) nach Laravel (`app/`, inzwischen 13). Dieses Dokument beschreibt den
 > Weg dorthin; die Abschnitte unten sind das Protokoll der einzelnen Wellen.
 
 ## Stand
@@ -2902,8 +2902,32 @@ Baseline-Einträge.
     Jahre. Offen für den Anwalt: Widerrufsbutton (§ 356a BGB).
   - *Tests:* Das restic im Docker-Image (0.14) nennt nur kurze Kennungen;
     Archiv und Rückholung damit geprüft.
-  - *Offen:* Laravel 12 bekommt nur bis 24. Februar 2027
-    Sicherheitskorrekturen. Der Wechsel auf Laravel 13 steht an.
+  - *Laravel 12* bekommt nur bis 24. Februar 2027 Sicherheitskorrekturen;
+    der Wechsel auf 13 folgt im nächsten Punkt.
+
+- **Laravel 13, PHP ab 8.4.1** ✅
+  - *Pakete:* Laravel 12.77 → 13.48, Tinker 3, PHPUnit 12, Symfony teils 8,
+    PHPStan 2.4 mit Larastan 3.16. `symfony/http-kernel` 8.0 ist in
+    `composer.json` ausgeschlossen: Composer wählte sonst 8.0.15, für das
+    acht Sicherheitsmeldungen offen sind; so nimmt es 7.4. Beide Audits
+    leer.
+  - *Gefunden:* Die Anmeldeseite des Admin-Bereichs nutzte
+    `Request::get()`, das es in Symfony 8 nicht mehr gibt, und wäre ein
+    Fehler gewesen (`AdminSignInPageTest`).
+  - *Härtung:* Sitzungen als JSON und `serializable_classes => false` für
+    den Cache: Aus beiden entsteht nie ein PHP-Objekt. Die CSRF-Prüfung
+    ist `PreventRequestForgery`.
+  - *Rohes SQL:* Laravel 13 verlangt dafür Texte aus dem Code. Spaltennamen
+    gehen jetzt durch `App\Support\SqlColumn`, Änderungen an Beständen
+    durch `App\Support\ColumnChange` (geprüfter Spaltenname, endliche
+    Zahl).
+  - *Mischbetrieb geprüft:* ein Universum auf Laravel 12, eins auf 13,
+    dieselbe `.env`: Lobby, Anmeldung, Spielseiten, Tick, danach
+    `xgp:instance:upgrade`.
+  - *PHP:* volle Suite mit MariaDB und Browser-Durchlauf (124 Seiten)
+    unter 8.4, 8.5 und 8.6; die Obergrenze 8.6 entfällt.
+  - *Docker:* Der Build nimmt Composer 2.11, 2.8 bekommt keine
+    Sicherheitskorrekturen mehr.
 
 ## Smoke-Test gegen eine echte Datenbank
 

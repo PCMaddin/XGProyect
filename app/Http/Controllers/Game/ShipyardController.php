@@ -413,8 +413,8 @@ class ShipyardController extends BaseController
         $this->calculateMissilesAmount();
 
         $siloSize = $this->planetInt($this->objectName(44)) * 10;
-        $takenSpace = ($this->missiles[Defenses::DEFENSE_ANTI_BALLISTIC_MISSILE] ?? 0)
-            + (($this->missiles[Defenses::DEFENSE_INTERPLANETARY_MISSILE] ?? 0) * 2);
+        $takenSpace = $this->missiles[Defenses::DEFENSE_ANTI_BALLISTIC_MISSILE]
+            + ($this->missiles[Defenses::DEFENSE_INTERPLANETARY_MISSILE] * 2);
         $available = $siloSize - $takenSpace;
 
         if ($itemId === Defenses::DEFENSE_INTERPLANETARY_MISSILE) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Exceptions\NoLongerOnPlanet;
 use App\Models\Planets;
 use Illuminate\Support\Facades\DB;
@@ -96,7 +97,7 @@ class PlanetStock
 
             if ($amount > 0) {
                 $query->where('planet_' . $resource, '>=', $amount);
-                $changes['planet_' . $resource] = DB::raw('`planet_' . $resource . '` - ' . $amount);
+                $changes['planet_' . $resource] = ColumnChange::take('planet_' . $resource, $amount);
             }
         }
 
@@ -120,7 +121,7 @@ class PlanetStock
             $amount = (float) ($amounts[$resource] ?? 0);
 
             if ($amount > 0) {
-                $changes['planet_' . $resource] = DB::raw('`planet_' . $resource . '` + ' . $amount);
+                $changes['planet_' . $resource] = ColumnChange::add('planet_' . $resource, $amount);
             }
         }
 

@@ -22,6 +22,8 @@
     <rule ref="rulesets/cleancode.xml/StaticAccess">
         <properties>
             <property name="exceptions" value="
+                    \App\Support\ColumnChange,
+                    \App\Support\SqlColumn,
                     \Illuminate\Support\Facades\App,
                     \Illuminate\Support\Facades\Artisan,
                     \Illuminate\Support\Facades\Auth,

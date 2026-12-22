@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Core\Enumerators\ShipsEnumerator;
 use App\Core\GameObjects\GameObjectRegistry;
@@ -463,7 +464,7 @@ class WreckFieldService
 
         foreach ($ships as $id => $amount) {
             $column = $this->registry->get($id)->getName();
-            $columns[$column] = DB::raw('`' . $column . '` + ' . (int) $amount);
+            $columns[$column] = ColumnChange::add($column, (int) $amount);
         }
 
         if ($columns !== []) {

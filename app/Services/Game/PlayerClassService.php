@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Game;
 
+use App\Support\ColumnChange;
 use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Enums\AllianceClass;
 use App\Enums\PlayerClass;
@@ -135,6 +136,6 @@ class PlayerClassService
         DB::table('planets')
             ->where('planet_user_id', $userId)
             ->where('planet_type', PlanetTypesEnumerator::MOON)
-            ->update(['planet_field_max' => DB::raw('CASE WHEN planet_field_max + ' . $fields . ' < 1 THEN 1 ELSE planet_field_max + ' . $fields . ' END')]);
+            ->update(['planet_field_max' => ColumnChange::addAtLeast('planet_field_max', $fields, 1)]);
     }
 }

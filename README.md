@@ -18,7 +18,7 @@ Live Server: https://www.xgproyect.net/
 
 ## Requirements
 
-PHP 8.4.1 or greater, below 8.6  
+PHP 8.4.1 or greater (tested with 8.4, 8.5 and 8.6)  
 MySQL 5.7 / MariaDB equivalent or greater  
 
 ## How to get XG Proyect?

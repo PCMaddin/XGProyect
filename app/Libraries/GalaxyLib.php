@@ -439,7 +439,7 @@ class GalaxyLib
         foreach ($available as $action) {
             $links[] = isset($actions[$action]['url'])
                 ? $this->formatService->link($actions[$action]['url'], $actions[$action]['image'])
-                : $this->formatService->link('', $actions[$action]['image'], '', $actions[$action]['attributes']);
+                : $this->formatService->link('', $actions[$action]['image'], '', $actions[$action]['attributes'] ?? '');
         }
 
         return join('&nbsp;', $links);
