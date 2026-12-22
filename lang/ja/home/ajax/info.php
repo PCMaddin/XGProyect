@@ -14,7 +14,5 @@ return [
     'aj_info_description_line6' => '難攻不落の惑星防衛の陰に<em>資源を蓄え</em>ましょう。',
     'aj_info_description_line7' => '何をしたいとしても、<em>XG Proyect ならそれができます。</em>',
     'aj_info_description_line8' => '周囲を恐怖で支配しますか？それとも無防備な者を襲う者たちの心に恐怖を植え付けますか？',
-    'aj_info_team' => 'チーム',
-    'aj_info_credits' => 'クレジット',
     'aj_info_images' => '画像',
 ];

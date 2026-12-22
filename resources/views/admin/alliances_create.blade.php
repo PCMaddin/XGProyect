@@ -17,13 +17,13 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label for="name">{{ __('admin/alliances.al_create_name') }}</label>
-                                    <input type="text" class="form-control" id="name" name="name" required>
+                                    <input type="text" class="form-control" id="name" name="name" minlength="3" maxlength="30" required>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label for="tag">{{ __('admin/alliances.al_create_tag') }}</label>
-                                    <input type="text" class="form-control" id="tag" name="tag" required>
+                                    <input type="text" class="form-control" id="tag" name="tag" minlength="3" maxlength="8" required>
                                 </div>
                             </div>
                         </div>

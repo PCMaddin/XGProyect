@@ -19,7 +19,7 @@ return [
     'al_create_tag' => 'Tag van de alliantie',
     'al_create_founder' => 'Oprichter van de alliantie',
     'al_create_add' => 'Alliantie toevoegen',
-    'al_create_all_fields' => 'De alliantie kan niet worden aangemaakt. <br><strong>Mogelijke fouten:</strong><br>-De naam bestaat al.<br>-De tag bestaat al.<br>-Geen oprichter opgegeven.',
+    'al_create_all_fields' => 'De alliantie kan niet worden aangemaakt. <br><strong>Mogelijke fouten:</strong><br>-De naam bestaat al.<br>-De tag bestaat al.<br>-Geen oprichter opgegeven.<br>-De naam (3-30 tekens) of tag (3-8 tekens) is ongeldig.<br>-De oprichter zit al in een alliantie.',
     'al_create_added' => 'Alliantie toegevoegd',
     'al_create_founder_rank' => 'Leider',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => 'Wijzigingen opslaan',
     'al_error_alliance_name' => '<br>Ongeldige alliantienaam.<br><br><strong>Mogelijke oorzaken:</strong><br>-De naam bestaat al.<br>-De naam is korter dan 3 tekens<br>-De naam is langer dan 30 tekens',
     'al_error_alliance_tag' => '<br>Ongeldige alliantietag.<br><br><strong>Mogelijke oorzaken:</strong><br>-De tag bestaat al.<br>-De tag is korter dan 3 tekens<br>-De tag is langer dan 8 tekens',
-    'al_error_founder' => 'De gekozen oprichter kan niet worden ingesteld. Misschien zit die al in een andere alliantie.',
+    'al_error_founder' => 'De gekozen oprichter kan niet worden ingesteld: alleen een lid van de alliantie kan oprichter worden.',
     'al_all_ok_message' => 'Wijzigingen opgeslagen!',
     'al_alliance_ranks' => 'Rangen van ":alliance"',
     'al_no_ranks' => 'Geen rangen ingesteld',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'Leden opslaan',
     'al_delete_members' => 'Leden verwijderen',
     'al_rank_not_defined' => 'n.v.t.',
-    'al_cant_delete_last_one' => 'Je kunt het laatste lid van de alliantie niet verwijderen',
+    'al_cant_remove_founder' => 'De oprichter kan niet worden verwijderd. Maak eerst een ander lid oprichter.',
     'al_back' => 'Terug',
     'al_no_members' => 'Geen leden gevonden',
 ];

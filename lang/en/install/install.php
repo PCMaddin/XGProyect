@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => 'On the next step we\'ll check if you can install XGP',
     'requirements_notice' => 'On the next step we\'ll begin to install XGP 🎉',
-    'database_notice' => 'On the next step we\'ll start creating and filling the tables with data. <strong>Warning!</strong> The next step will clean up the database!',
+    'database_notice' => 'On the next step we will create the tables and fill them with data. <strong>Warning!</strong> The database must not hold any tables with this prefix yet; without a prefix, no tables at all.',
     'tables_notice' => 'On the next step we\'ll create the admin account.',
     'admin_notice' => 'On the next step we\'ll do some final checks.',
     'final_notice' => 'All done! 🎉 Let\'s go to the Admin CP',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => 'The connection couldn\'t be stablished. Check them and try again!',
 
     // tables
-    'tables_details' => 'Basic database structure is finally created.<br><br><strong>Caution</strong> - this script will destroy any existing table and their records.',
+    'tables_details' => 'This step creates the tables of the game. The installer does not touch existing tables.',
     'results' => 'Results logs',
-    'wipe' => 'Database cleaned',
     'clear_cache' => 'Cache cleared',
     'prepare_config' => 'Configuration ready',
     'install' => 'Base tables ready',
@@ -73,6 +72,7 @@ return [
     'insert_options' => 'Options records inserted',
     'no_logs' => 'No logs - You need to refresh the page to retry the install.',
     'error_install' => 'Error installing the game! Refresh the page to try again!',
+    'tables_not_empty' => 'This database already holds tables with this prefix (without a prefix: any tables). Nothing was changed. Use an empty database or another prefix, or delete the tables yourself if you no longer need them.',
     'success_install' => 'The game has been installed successfully!',
 
     // admin

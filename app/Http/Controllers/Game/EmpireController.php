@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Game;
 
+use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Core\GameObjects\Building;
 use App\Core\GameObjects\Defense;
 use App\Core\GameObjects\GameObjectInterface;
@@ -186,8 +187,9 @@ class EmpireController extends BaseController
     {
         return $planets->map(function (Planets $planet) use ($resource): array {
             $amount = $this->planetResourceAmount($planet, $resource);
+            // moons have no basic income
             $production = $this->planetResourceProduction($planet, $resource)
-                + $this->settingsService->getInt($resource . '_basic_income');
+                + ($planet->planet_type === PlanetTypesEnumerator::MOON ? 0 : $this->settingsService->getInt($resource . '_basic_income'));
 
             return [
                 'planetId' => $planet->planet_id,
@@ -337,7 +339,7 @@ class EmpireController extends BaseController
             $object instanceof Building => $this->developmentsService->setBuildingPage($object->getId()),
             $object instanceof ResearchObject => 'research',
             $object instanceof Ship => 'shipyard',
-            $object instanceof Defense => 'defense',
+            $object instanceof Defense => 'defenses',
             default => throw new RuntimeException('Unknown object type for: ' . $object->getName()),
         };
 

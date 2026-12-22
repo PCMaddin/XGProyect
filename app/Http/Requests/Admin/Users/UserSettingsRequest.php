@@ -24,7 +24,7 @@ class UserSettingsRequest extends FormRequest
         return [
             'preference_planet_sort' => ['required', 'integer', 'min:0', 'max:4'],
             'preference_planet_sort_sequence' => ['required', 'integer', 'min:0', 'max:1'],
-            'preference_spy_probes' => ['required', 'integer', 'min:0'],
+            'preference_spy_probes' => ['required', 'integer', 'min:0', 'max:1000000'],
             'preference_vacations_status' => ['nullable', 'string'],
             'preference_delete_mode' => ['nullable', 'string'],
         ];

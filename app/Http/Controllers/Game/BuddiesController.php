@@ -31,6 +31,9 @@ class BuddiesController extends BaseController
 
     use PreparesSql;
 
+    /** as the form states */
+    private const MAX_TEXT = 5000;
+
     private const REDIRECT_TARGET = 'game.php?page=buddies';
 
     /** Message type for buddy notifications (Functions::sendMessage GENERAL). */
@@ -176,7 +179,7 @@ class BuddiesController extends BaseController
     private function sendRequest(Request $request): RedirectResponse
     {
         $target = $request->integer('user');
-        $text = is_string($raw = $request->input('text')) ? $raw : '';
+        $text = is_string($raw = $request->input('text')) ? mb_substr($raw, 0, self::MAX_TEXT) : '';
 
         // the form offers only other, existing players; the posted id is not
         // checked by it

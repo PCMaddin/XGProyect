@@ -74,7 +74,8 @@ class DatabaseController extends BaseController
         }
 
         session()->put('connect_success', true);
-        session()->put('db_config', $config);
+        // of another database
+        session()->forget(['tables_started', 'db_installed', 'admin_create_success']);
 
         return back()
             ->with('success', __('install/install.db_connect_success'));

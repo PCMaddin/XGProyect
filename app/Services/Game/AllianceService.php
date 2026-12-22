@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Game;
 
 use App\Core\Concerns\PreparesSql;
+use App\Libraries\Alliance\Ranks;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -68,11 +69,34 @@ class AllianceService
             );
 
             DB::update(
-                $this->prepareSql('UPDATE `' . USERS . '` SET `ally_id` = ?, `ally_register_time` = ? WHERE `id` = ?;'),
-                [$allianceId, $now, $founderId]
+                // an earlier application left its rank (newcomer) behind
+                $this->prepareSql(
+                    'UPDATE `' . USERS . '` SET `ally_id` = ?, `ally_register_time` = ?, `ally_rank_id` = ?,
+                        `ally_request` = 0, `ally_request_text` = \'\'
+                    WHERE `id` = ?;'
+                ),
+                [$allianceId, $now, Ranks::FOUNDER, $founderId]
             );
 
             return $allianceId;
+        });
+    }
+
+    /**
+     * Dissolve an alliance: its members and the players who applied to it
+     * are free again, its statistics row goes too.
+     *
+     * Bugfix: the alliance page and the admin panel left applicants waiting
+     * for the answer of an alliance that no longer existed.
+     */
+    public function dissolve(int $allianceId): void
+    {
+        DB::transaction(function () use ($allianceId): void {
+            DB::table('users')
+                ->where(fn ($users) => $users->where('ally_id', $allianceId)->orWhere('ally_request', $allianceId))
+                ->update(['ally_id' => 0, 'ally_request' => 0, 'ally_request_text' => '', 'ally_register_time' => 0, 'ally_rank_id' => 0]);
+            DB::table('alliance_statistics')->where('alliance_statistic_alliance_id', $allianceId)->delete();
+            DB::table('alliance')->where('alliance_id', $allianceId)->delete();
         });
     }
 

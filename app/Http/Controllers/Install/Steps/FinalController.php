@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Install\Steps;
 
+use App\Services\InstallTables;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -21,6 +23,28 @@ class FinalController extends RequirementsController
         'install' => 'checkInstallDir',
         'files' => 'checkFilesPermissions',
     ];
+
+    public function __construct(private readonly InstallTables $tables)
+    {
+    }
+
+    /**
+     * Bugfix: the page marked the game as installed without tables or an
+     * administrator, and the installer was closed from then on.
+     */
+    protected function missingStep(): ?string
+    {
+        try {
+            if (!$this->tables->complete()) {
+                return 'install.step.tables';
+            }
+
+            return $this->tables->hasAdmin() ? null : 'install.step.admin';
+        } catch (QueryException) {
+            // no connection yet
+            return 'install.step.database';
+        }
+    }
 
     /** @return view-string */
     protected function getView(): string

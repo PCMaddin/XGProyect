@@ -19,7 +19,7 @@ return [
     'al_create_tag' => '联盟标签',
     'al_create_founder' => '联盟创始人',
     'al_create_add' => '添加联盟',
-    'al_create_all_fields' => '无法创建联盟。<br><strong>可能的错误:</strong><br>-联盟名称已存在。<br>-联盟标签已存在。<br>-未指定创始人。',
+    'al_create_all_fields' => '无法创建联盟。<br><strong>可能的错误:</strong><br>-联盟名称已存在。<br>-联盟标签已存在。<br>-未指定创始人。<br>-名称（3-30 个字符）或标签（3-8 个字符）无效。<br>-创始人已加入某个联盟。',
     'al_create_added' => '联盟已添加',
     'al_create_founder_rank' => '盟主',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => '保存更改',
     'al_error_alliance_name' => '<br>联盟名称无效。<br><br><strong>可能的原因:</strong><br>-名称已存在。<br>-联盟名称少于 3 个字符<br>-联盟名称超过 30 个字符',
     'al_error_alliance_tag' => '<br>联盟标签无效。<br><br><strong>可能的原因:</strong><br>-标签已存在。<br>-联盟标签少于 3 个字符<br>-联盟标签超过 8 个字符',
-    'al_error_founder' => '无法设置所选创始人。他可能已属于其他联盟。',
+    'al_error_founder' => '无法设置所选创始人：只有联盟成员才能成为创始人。',
     'al_all_ok_message' => '更改已保存！',
     'al_alliance_ranks' => '“:alliance”的等级',
     'al_no_ranks' => '未定义等级',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => '保存成员',
     'al_delete_members' => '删除成员',
     'al_rank_not_defined' => '无',
-    'al_cant_delete_last_one' => '不能删除联盟的最后一名成员',
+    'al_cant_remove_founder' => '无法移除创始人。请先将其他成员设为创始人。',
     'al_back' => '返回',
     'al_no_members' => '没有找到成员',
 ];

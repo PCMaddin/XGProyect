@@ -32,7 +32,8 @@ return [
     'us_create_existing_name' => 'Ce nom d’utilisateur existe déjà<br>',
     'us_create_existing_email' => 'Cet e-mail existe déjà<br>',
     'us_create_existing_planet' => 'Cette planète existe déjà<br>',
-    'us_create_invalid_password' => 'Mot de passe invalide. Il doit contenir plus de 4 caractères<br>',
+    'us_create_invalid_password' => 'Mot de passe invalide. Il doit contenir au moins 8 caractères<br>',
+    'us_create_invalid_name' => 'Nom invalide. Il doit contenir de 3 à 64 caractères<br>',
     'us_create_added' => 'Utilisateur ajouté avec le mot de passe : %s',
 
     // ── Navigation tabs ───────────────────────────────────────────────────────
@@ -139,6 +140,7 @@ return [
     'us_user_shortcuts' => 'Raccourcis de flotte',
     'us_user_dark_matter' => 'Antimatière',
     'us_error_authlevel' => 'Le niveau de l’utilisateur ne peut pas être vide et doit être compris entre 0 et 3',
+    'us_error_alliance_founder' => 'Le joueur est le fondateur de son alliance et ne peut pas la quitter. Nommez d’abord un autre membre fondateur dans l’alliance.',
 
     // ── Settings page ─────────────────────────────────────────────────────────
     'us_settings_title' => '« :user » — Paramètres',

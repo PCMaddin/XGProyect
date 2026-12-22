@@ -8,6 +8,7 @@ use App\Enums\AllianceClass;
 use App\Services\Game\AllianceClassService;
 use App\Services\Game\AllianceService;
 use App\Support\Concerns\ReadsMixedValues;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -141,29 +142,46 @@ class BotAlliance
     {
         $distances = [];
 
-        foreach (DB::table('alliance')->where('alliance_request_notallow', 1)->pluck('alliance_id') as $id) {
-            $allyId = self::asInt($id);
-            $members = $this->homes(fn ($users) => $users->where('u.ally_id', $allyId)->orWhere('u.ally_request', $allyId));
-            $nearest = PHP_INT_MAX;
-
-            foreach ($members as $member) {
-                if (!(bool) ($member['user_is_bot'] ?? false)) {
-                    continue 2;
-                }
-
-                if (self::asInt($member['id'] ?? 0) !== self::asInt($bot['id'] ?? 0)) {
-                    $nearest = min($nearest, $this->distance($bot, $member));
-                }
-            }
-
-            if (count($members) - (self::asInt($bot['ally_request'] ?? 0) === $allyId ? 1 : 0) < self::MAX_MEMBERS && $nearest <= self::RANGE) {
-                $distances[$allyId] = $nearest;
-            }
+        foreach ($this->neighbours($bot, static fn (Builder $users) => $users->where('u.ally_id', '<>', 0)->orWhere('u.ally_request', '<>', 0)) as $neighbour) {
+            $allyId = self::asInt($neighbour['ally_id'] ?? 0) ?: self::asInt($neighbour['ally_request'] ?? 0);
+            $distances[$allyId] = min($distances[$allyId] ?? PHP_INT_MAX, $this->distance($bot, $neighbour));
         }
 
+        $distances = array_intersect_key($distances, $this->withRoom(array_keys($distances), self::asInt($bot['id'] ?? 0)));
+        ksort($distances);
         asort($distances);
 
         return array_keys($distances);
+    }
+
+    /**
+     * Those of the alliances that take applications and have only bots, and
+     * fewer than the most, without the asking bot; keyed by id.
+     *
+     * @param list<int> $alliances
+     *
+     * @return array<int, true>
+     */
+    private function withRoom(array $alliances, int $botId): array
+    {
+        $open = [];
+
+        foreach (DB::table('alliance')->whereIn('alliance_id', $alliances)->where('alliance_request_notallow', 1)->pluck('alliance_id') as $id) {
+            $open[self::asInt($id)] = 0;
+        }
+
+        $members = DB::table('users')
+            ->where(static fn (Builder $users) => $users->whereIn('ally_id', array_keys($open))->orWhereIn('ally_request', array_keys($open)))
+            ->where('id', '<>', $botId)
+            ->get(['ally_id', 'ally_request', 'user_is_bot']);
+
+        foreach ($members as $member) {
+            $allyId = self::asInt($member->ally_id);
+            // a player in it closes the alliance for bots
+            $open[isset($open[$allyId]) ? $allyId : self::asInt($member->ally_request)] += (bool) $member->user_is_bot ? 1 : self::MAX_MEMBERS;
+        }
+
+        return array_fill_keys(array_keys(array_filter($open, static fn (int $count): bool => $count < self::MAX_MEMBERS)), true);
     }
 
     /**
@@ -173,15 +191,29 @@ class BotAlliance
      */
     private function hasLonelyNeighbour(array $bot): bool
     {
-        $lonely = $this->homes(fn ($users) => $users->where('u.user_is_bot', true)->where('u.ally_id', 0)->where('u.ally_request', 0)->where('u.id', '<>', self::asInt($bot['id'] ?? 0)));
+        return $this->neighbours($bot, static fn (Builder $users) => $users->where('u.ally_id', 0)->where('u.ally_request', 0)) !== [];
+    }
 
-        foreach ($lonely as $other) {
-            if ($this->distance($bot, $other) <= self::RANGE) {
-                return true;
-            }
-        }
+    /**
+     * The other bots with their home planet near the bot's. The database
+     * picks them: every turn of a bot read the members of every open
+     * alliance, one query each, and all bots without one.
+     *
+     * @param array<string, mixed>       $bot
+     * @param callable(Builder): mixed $filter
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function neighbours(array $bot, callable $filter): array
+    {
+        $system = self::asInt($bot['planet_system'] ?? 0);
 
-        return false;
+        return $this->homes(static fn (Builder $users) => $users
+            ->where('u.user_is_bot', true)
+            ->where('u.id', '<>', self::asInt($bot['id'] ?? 0))
+            ->where('p.planet_galaxy', self::asInt($bot['planet_galaxy'] ?? 0))
+            ->whereBetween('p.planet_system', [$system - self::RANGE, $system + self::RANGE])
+            ->where(static fn (Builder $users) => $filter($users)));
     }
 
     /**
@@ -216,7 +248,7 @@ class BotAlliance
     /**
      * Users with the coordinates of their home planet.
      *
-     * @param callable(\Illuminate\Database\Query\Builder): mixed $filter
+     * @param callable(Builder): mixed $filter
      *
      * @return list<array<string, mixed>>
      */
@@ -232,13 +264,13 @@ class BotAlliance
     }
 
     /**
+     * Systems between two homes in the same galaxy.
+     *
      * @param array<string, mixed> $one
      * @param array<string, mixed> $other
      */
     private function distance(array $one, array $other): int
     {
-        return self::asInt($one['planet_galaxy'] ?? 0) === self::asInt($other['planet_galaxy'] ?? 0)
-            ? abs(self::asInt($one['planet_system'] ?? 0) - self::asInt($other['planet_system'] ?? 0))
-            : PHP_INT_MAX;
+        return abs(self::asInt($one['planet_system'] ?? 0) - self::asInt($other['planet_system'] ?? 0));
     }
 }

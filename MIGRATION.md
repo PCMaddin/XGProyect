@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.411 PHPUnit-Tests (225 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.442 PHPUnit-Tests (242 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -3042,9 +3042,65 @@ Baseline-Einträge.
     Abhängigkeits-Audits leer; im echten Docker-Stack Update, Backup über
     sftp, Archiv und Rückholung; ohne Docker Holen, Umschalten und
     Aufräumen mit dem echten Code.
-  - *Nicht im Einzelnen geprüft:* Chat, Suche, Notizen, Imperium, die
-    Installer-Seiten und die Planeten-, Mond- und Allianz-Editoren im Admin
-    (nur vom Browser-Durchlauf und den vorhandenen Tests abgedeckt).
+  - *Damals nicht im Einzelnen geprüft:* Chat, Suche, Notizen, Imperium, die
+    Installer-Seiten und die Planeten-, Mond- und Allianz-Editoren im Admin.
+    Das holt der nächste Punkt nach.
+- ✅ **Nachgeholt im Dezember 2026: die zuvor nur überflogenen Bereiche**
+  (Chat, Nachrichten, Suche, Notizen, Imperium, Highscore, Allianz-Rundmail,
+  Installer, die Editoren im Admin, die Bot-Klassen), Datei für Datei gelesen:
+  - *Schwer:*
+    - **Der Web-Installer löschte die ganze Datenbank.** Schon das Öffnen von
+      `/install/tables` leerte sie, auch Tabellen anderer Programme und nach
+      einer verlorenen Sitzung ein zweites Mal. Jetzt legt er nur Tabellen an.
+      Gibt es schon welche mit dem gewählten Präfix (ohne Präfix: überhaupt
+      welche), bricht er ab und ändert nichts. Nach einem Fehlschlag in
+      derselben Sitzung räumt er nur seine eigenen weg.
+    - **Falscher Heimatplanet.** Beim Anlegen von Spielern im Admin und von
+      Bots und beim Komplett-Reset galt die letzte ID der Verbindung als
+      Planeten-ID; das ist aber die der Schiffszeile. Sobald beide Zähler
+      auseinanderlagen, bekam ein Spieler den Planeten eines anderen oder gar
+      keinen, und der Reset brach mit einem Datenbankfehler ab.
+      `PlanetLib::createPlanet()` gibt jetzt die richtige ID zurück.
+    - **Planeten- und Mond-Editor** nahmen jede Planeten-ID unter jedem
+      Spieler an. Die Regel „der letzte Planet bleibt“ wurde so am falschen
+      Spieler geprüft. Der Schalter „zerstören“ kannte sie gar nicht, ließ
+      den Mond zurück und begann die Frist bei jedem Speichern neu.
+      `PlanetRemoval` wendet jetzt die Regeln des Spiels an, auch die
+      Sperre bei laufender Forschung.
+    - **Allianz-Editor:** Ein Fremder konnte Gründer werden, der Gründer
+      konnte aus der Allianz entfernt werden (auch über den Spieler-Editor),
+      und eine gesendete ID warf Mitglieder anderer Allianzen hinaus.
+  - *Datenschutz:* Das Adressbuch der Nachrichten zeigte allen Spielern die
+    E-Mail-Adressen der Spielleiter, mit denen diese sich im Admin anmelden,
+    dazu die von Freunden und Allianzmitgliedern. Die Links führen jetzt zur
+    Nachricht im Spiel.
+  - *Spielfehler:* Die Rundmail an einen Allianzrang ging an den nächsten
+    Rang. Nach dem Auflösen einer Allianz warteten Bewerber für immer. „Alle
+    angezeigten löschen“ löschte nur den ersten Nachrichtentyp. Monde zeigten
+    im Imperium das Grundeinkommen eines Planeten. `%` und `_` waren in der
+    Suche Platzhalter. Notizen verloren alles nach einem `<`. Platz-Links aus
+    Suche, Übersicht und Galaxie führten auf eine Seite, die es nicht gibt
+    (`GamePageLinksTest` prüft jetzt alle Links), ebenso drei Knöpfe der
+    Startseite.
+  - *Grenzen:* Zu lange Nachrichten, Notizen und Allianztexte endeten in
+    einem Serverfehler; sie werden jetzt gekürzt wie im Formular angegeben.
+    Ein Spieler sendet höchstens 10 Nachrichten je Minute. Die
+    Nachrichtenseite zeigt die neuesten 200, denn ab 500 verwarf PHP einen
+    Teil der angekreuzten (`max_input_vars`).
+  - *Admin:* Speichern der Einstellungen eines Spielers setzte Urlaub und
+    Löschfrist neu. Ein fehlgeschlagenes Anlegen wurde als Erfolg gemeldet.
+    Passwörter brauchen jetzt mindestens 8 Zeichen. Stufen und Mengen bleiben
+    im Bereich ihrer Spalten.
+  - *Installer sonst:* Der letzte Schritt schloss den Installer auch ohne
+    Tabellen oder Administrator; das Datenbankpasswort lag ungenutzt in der
+    Sitzung; die fehlende `config/xgp-db-config.php` legt er jetzt selbst an.
+  - *Leistung:* Bots auf Allianzsuche lasen in jedem Zug die Mitglieder jeder
+    offenen Allianz (eine Abfrage je Allianz) und alle Bots ohne Allianz;
+    jetzt sucht die Datenbank nur in ihrer Nachbarschaft.
+  - *Geprüft:* Die neuen Tests scheitern am alten Stand. Volle Suite mit
+    MariaDB unter 8.4 und 8.5, Browser-Durchlauf mit 124 Seiten je Sprache
+    (en, de), dazu der Web-Installer im Browser gegen eine Datenbank mit
+    fremden Tabellen.
 
 ## Smoke-Test gegen eine echte Datenbank
 

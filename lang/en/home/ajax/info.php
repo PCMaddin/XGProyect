@@ -14,7 +14,5 @@ return [
     'aj_info_description_line6' => '<em>Hoard your resources</em> behind an impregnable wall of planetary defences.',
     'aj_info_description_line7' => 'Whatever you wish to do, <em>XG Proyect can let you do it.</em>',
     'aj_info_description_line8' => 'Will you terrorize the area around you? Or will you strike fear into the hearts of those who attack the helpless?',
-    'aj_info_team' => 'Team',
-    'aj_info_credits' => 'Credits',
     'aj_info_images' => 'Pictures',
 ];

@@ -36,6 +36,13 @@ class MessagesController extends BaseController
 
     private const DELETE_ACTIONS = ['deleteall', 'deletemarked', 'deleteunmarked', 'deleteallshown'];
 
+    /**
+     * The newest messages shown at once: each has two form fields, and PHP
+     * drops those above max_input_vars (1000). Older ones follow once these
+     * are deleted.
+     */
+    private const PER_PAGE = 200;
+
     /** Message type id => checkbox field name used by the premium view. */
     private const TYPE_NAMES = [
         0 => 'espioopen',
@@ -82,7 +89,7 @@ class MessagesController extends BaseController
             );
 
             $messages = $this->rows(
-                'SELECT * FROM `' . MESSAGES . '` WHERE `message_receiver` = ? ORDER BY `message_time` DESC;',
+                'SELECT * FROM `' . MESSAGES . '` WHERE `message_receiver` = ? ORDER BY `message_time` DESC LIMIT ' . self::PER_PAGE . ';',
                 [$userId]
             );
         }
@@ -113,7 +120,7 @@ class MessagesController extends BaseController
                 $messagesList = $this->buildMessagesList($this->rows(
                     'SELECT * FROM `' . MESSAGES . '`
                     WHERE `message_receiver` = ? AND `message_type` IN (' . $placeholders . ')
-                    ORDER BY `message_time` DESC;',
+                    ORDER BY `message_time` DESC LIMIT ' . self::PER_PAGE . ';',
                     array_merge([$userId], $typeIds)
                 ));
 
@@ -330,13 +337,13 @@ class MessagesController extends BaseController
         }
 
         $rows = $this->rows(
-            'SELECT `name`, `email` FROM `' . USERS . '` WHERE `authlevel` > 0 AND `id` <> ?;',
+            'SELECT `id`, `name` FROM `' . USERS . '` WHERE `authlevel` > 0 AND `id` <> ?;',
             [$userId]
         );
 
         return array_map(fn (array $row): array => [
             'name' => $this->asString($row['name'] ?? ''),
-            'email' => $this->asString($row['email'] ?? ''),
+            'id' => $this->asInt($row['id'] ?? 0),
         ], $rows);
     }
 
@@ -352,7 +359,7 @@ class MessagesController extends BaseController
         }
 
         $rows = $this->rows(
-            'SELECT u.`id`, u.`name`, u.`email`
+            'SELECT u.`id`, u.`name`
             FROM `' . BUDDY . '` b
             LEFT JOIN `' . USERS . '` u ON u.`id` = IF(b.`buddy_sender` = ?, b.`buddy_receiver`, b.`buddy_sender`)
             WHERE b.`buddy_sender` = ? OR b.`buddy_receiver` = ?;',
@@ -378,7 +385,7 @@ class MessagesController extends BaseController
         }
 
         $rows = $this->rows(
-            'SELECT `id`, `name`, `email` FROM `' . USERS . '` WHERE `ally_id` = ? AND `id` <> ?;',
+            'SELECT `id`, `name` FROM `' . USERS . '` WHERE `ally_id` = ? AND `id` <> ?;',
             [$allyId, $userId]
         );
 
@@ -529,12 +536,7 @@ class MessagesController extends BaseController
             return;
         }
 
-        DB::delete(
-            $this->prepareSql(
-                'DELETE FROM `' . MESSAGES . '` WHERE `message_type` = ? AND `message_receiver` = ?;'
-            ),
-            [$typeIds[0], $userId]
-        );
+        DB::table('messages')->where('message_receiver', $userId)->whereIn('message_type', $typeIds)->delete();
     }
 
     /**

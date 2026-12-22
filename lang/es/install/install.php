@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => 'En el próximo paso revisaremos si puedes instalar XGP',
     'requirements_notice' => 'En el próximo paso comenzaremos con la instalación de XGP 🎉',
-    'database_notice' => 'En el próximo paso comenzaremos a crear las tablas y a insertar datos en ellas. <strong>¡Precaución!</strong> El próximo paso limpiará la base de datos.',
+    'database_notice' => 'En el próximo paso crearemos las tablas e insertaremos los datos. <strong>¡Atención!</strong> La base de datos no puede contener todavía tablas con este prefijo; sin prefijo, ninguna tabla.',
     'tables_notice' => 'En el próximo paso crearemos la cuenta de administración.',
     'admin_notice' => 'En el próximo paso haremos unas revisiones finales.',
     'final_notice' => '¡Todo listo! 🎉 Continuar al Admin CP',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => 'La conexión ha fallado, revisa los datos de conexión e intenta nuevamente.',
 
     // tables
-    'tables_details' => 'La estructura básica de la base de datos ha sido creada.<br><br><strong>Precaución</strong>: este script destruirá cualquier tabla existente y sus registros.',
+    'tables_details' => 'En este paso se crean las tablas del juego. El instalador no toca las tablas existentes.',
     'results' => 'Registro de resultados',
-    'wipe' => 'Base de datos limpiada',
     'clear_cache' => 'Caché eliminada',
     'prepare_config' => 'Configuración preparada',
     'install' => 'Tablas base listas',
@@ -73,6 +72,7 @@ return [
     'insert_options' => 'Registros de opciones insertados',
     'no_logs' => 'Sin registros - debes refrescar la página para volver a intentarlo.',
     'error_install' => '¡Se produjo un error al instalar la base de datos! Puedes reintentar recargando la página.',
+    'tables_not_empty' => 'Esta base de datos ya contiene tablas con este prefijo (sin prefijo: cualquier tabla). No se ha cambiado nada. Usa una base de datos vacía u otro prefijo, o elimina tú las tablas si ya no las necesitas.',
     'success_install' => '¡La base de datos ha sido instalada correctamente!',
 
     // admin

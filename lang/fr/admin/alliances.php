@@ -19,7 +19,7 @@ return [
     'al_create_tag' => 'Tag de l’alliance',
     'al_create_founder' => 'Fondateur de l’alliance',
     'al_create_add' => 'Ajouter l’alliance',
-    'al_create_all_fields' => 'Impossible de créer l’alliance. <br><strong>Erreurs probables :</strong><br>-Le nom de l’alliance existe déjà.<br>-Le tag de l’alliance existe déjà.<br>-Le fondateur n’est pas défini.',
+    'al_create_all_fields' => 'Impossible de créer l’alliance. <br><strong>Erreurs probables :</strong><br>-Le nom de l’alliance existe déjà.<br>-Le tag de l’alliance existe déjà.<br>-Le fondateur n’est pas défini.<br>-Le nom (3-30 caractères) ou le tag (3-8 caractères) est invalide.<br>-Le fondateur est déjà dans une alliance.',
     'al_create_added' => 'Alliance ajoutée',
     'al_create_founder_rank' => 'Chef',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => 'Enregistrer les modifications',
     'al_error_alliance_name' => '<br>Nom d’alliance invalide.<br><br><strong>Raisons possibles :</strong><br>-Le nom existe déjà.<br>-Le nom de l’alliance fait moins de 3 caractères<br>-Le nom de l’alliance fait plus de 30 caractères',
     'al_error_alliance_tag' => '<br>Tag d’alliance invalide.<br><br><strong>Raisons possibles :</strong><br>-Le tag existe déjà.<br>-Le tag de l’alliance fait moins de 3 caractères<br>-Le tag de l’alliance fait plus de 8 caractères',
-    'al_error_founder' => 'Le fondateur choisi ne peut pas être défini. Il appartient peut-être déjà à une autre alliance.',
+    'al_error_founder' => 'Le fondateur choisi ne peut pas être défini : seul un membre de l’alliance peut en devenir le fondateur.',
     'al_all_ok_message' => 'Modifications enregistrées avec succès !',
     'al_alliance_ranks' => 'Rangs de « :alliance »',
     'al_no_ranks' => 'Aucun rang défini',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'Enregistrer les membres',
     'al_delete_members' => 'Supprimer les membres',
     'al_rank_not_defined' => 'N/A',
-    'al_cant_delete_last_one' => 'Vous ne pouvez pas supprimer le dernier membre de l’alliance',
+    'al_cant_remove_founder' => 'Le fondateur ne peut pas être retiré. Nommez d’abord un autre membre fondateur.',
     'al_back' => 'Retour',
     'al_no_members' => 'Aucun membre trouvé',
 ];

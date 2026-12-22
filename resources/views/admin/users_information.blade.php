@@ -107,6 +107,7 @@
                             <div class="col-md-8">
                                 <select id="home_planet_id" name="home_planet_id" class="form-control">
                                     @foreach ($planets as $planet)
+                                        @continue((int) $planet->planet_type !== 1)
                                         <option value="{{ $planet->planet_id }}"
                                             @selected(old('home_planet_id', $user->home_planet_id) == $planet->planet_id)>
                                             {{ $planet->planet_name }} [{{ $planet->planet_galaxy }}:{{ $planet->planet_system }}:{{ $planet->planet_planet }}]

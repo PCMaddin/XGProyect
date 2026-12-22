@@ -14,7 +14,5 @@ return [
     'aj_info_description_line6' => '在坚不可摧的星球防御之后<em>囤积资源</em>。',
     'aj_info_description_line7' => '无论你想做什么，<em>XG Proyect 都能让你实现。</em>',
     'aj_info_description_line8' => '你会让周围的人闻风丧胆吗？还是会让那些欺凌弱小的人心生恐惧？',
-    'aj_info_team' => '团队',
-    'aj_info_credits' => '鸣谢',
     'aj_info_images' => '图片',
 ];

@@ -32,7 +32,8 @@ return [
     'us_create_existing_name' => 'El nombre de usuario ingresado ya existe<br>',
     'us_create_existing_email' => 'El email ingresado ya existe<br>',
     'us_create_existing_planet' => 'El planeta ingresado ya existe<br>',
-    'us_create_invalid_password' => 'La clave ingresada no es válida. Debe tener 4 caracteres como mínimo.<br>',
+    'us_create_invalid_password' => 'La clave ingresada no es válida. Debe tener al menos 8 caracteres<br>',
+    'us_create_invalid_name' => 'El nombre no es válido. Debe tener de 3 a 64 caracteres<br>',
     'us_create_added' => 'Usuario agregado con la clave: %s',
 
     // ── Navigation tabs ───────────────────────────────────────────────────────
@@ -139,6 +140,7 @@ return [
     'us_user_shortcuts' => 'Atajos de flota',
     'us_user_dark_matter' => 'Materia oscura',
     'us_error_authlevel' => 'El nivel del usuario no puede estar vacío y debe estar entre 0 y 3',
+    'us_error_alliance_founder' => 'El jugador es el fundador de su alianza y no puede dejarla. Nombra primero a otro miembro como fundador en la alianza.',
 
     // ── Settings page ─────────────────────────────────────────────────────────
     'us_settings_title' => '":user" — Ajustes',

@@ -27,6 +27,18 @@ class PlanetLib
 
     public function setNewPlanet(int $galaxy, int $system, int $position, int $owner, string $name = '', bool $main = false): bool
     {
+        return $this->createPlanet($galaxy, $system, $position, $owner, $name, $main) !== null;
+    }
+
+    /**
+     * The id of the new planet, or null when the position is taken.
+     *
+     * Bugfix: callers asked the connection for the last id, which is that of
+     * the planet's ships row, written last. The new player then had another
+     * player's planet as home planet once the two counters differed.
+     */
+    public function createPlanet(int $galaxy, int $system, int $position, int $owner, string $name = '', bool $main = false): ?int
+    {
         $planetExists = Planets::where([
             'planet_galaxy' => $galaxy,
             'planet_system' => $system,
@@ -35,7 +47,7 @@ class PlanetLib
 
         // a relocation reserves the position
         if ($planetExists || app(RelocationService::class)->taken($galaxy, $system, $position)) {
-            return false;
+            return null;
         }
 
         $formulas = app(FormulasService::class);
@@ -83,7 +95,7 @@ class PlanetLib
         $newPlanet->defenses()->create();
         $newPlanet->ships()->create();
 
-        return true;
+        return $newPlanet->planet_id;
     }
 
     /**

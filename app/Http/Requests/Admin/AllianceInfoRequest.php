@@ -52,9 +52,9 @@ class AllianceInfoRequest extends FormRequest
             ],
             'alliance_web' => ['nullable', 'string', 'max:255'],
             'alliance_image' => ['nullable', 'string', 'max:255'],
-            'alliance_description' => ['nullable', 'string'],
-            'alliance_text' => ['nullable', 'string'],
-            'alliance_request' => ['nullable', 'string'],
+            'alliance_description' => ['nullable', 'string', 'max:5000'],
+            'alliance_text' => ['nullable', 'string', 'max:5000'],
+            'alliance_request' => ['nullable', 'string', 'max:5000'],
             'alliance_request_notallow' => ['required', 'integer', Rule::in([0, 1])],
         ];
     }

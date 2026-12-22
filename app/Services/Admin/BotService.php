@@ -10,6 +10,7 @@ use App\Services\SettingsService;
 use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 use App\Libraries\PlanetLib;
 
 /**
@@ -115,9 +116,8 @@ class BotService
                 $bot->research()->create();
                 $bot->stats()->create();
 
-                (new PlanetLib())->setNewPlanet($galaxy, $system, $position, $bot->id, '', true);
-
-                $planetId = (int) DB::getPdo()->lastInsertId();
+                $planetId = (new PlanetLib())->createPlanet($galaxy, $system, $position, $bot->id, '', true)
+                    ?? throw new RuntimeException('The position is taken');
 
                 User::where('id', $bot->id)->update([
                     'user_is_bot' => true,

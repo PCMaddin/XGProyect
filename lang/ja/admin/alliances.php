@@ -19,7 +19,7 @@ return [
     'al_create_tag' => '同盟タグ',
     'al_create_founder' => '同盟の創設者',
     'al_create_add' => '同盟を追加',
-    'al_create_all_fields' => '同盟を作成できません。<br><strong>考えられる原因:</strong><br>-同盟名がすでに存在します。<br>-同盟タグがすでに存在します。<br>-創設者が指定されていません。',
+    'al_create_all_fields' => '同盟を作成できません。<br><strong>考えられる原因:</strong><br>-同盟名がすでに存在します。<br>-同盟タグがすでに存在します。<br>-創設者が指定されていません。<br>-名前（3～30文字）またはタグ（3～8文字）が無効です。<br>-創設者はすでに同盟に所属しています。',
     'al_create_added' => '同盟を追加しました',
     'al_create_founder_rank' => 'リーダー',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => '変更を保存',
     'al_error_alliance_name' => '<br>同盟名が無効です。<br><br><strong>考えられる原因:</strong><br>-名前がすでに存在します。<br>-同盟名が3文字未満です<br>-同盟名が30文字を超えています',
     'al_error_alliance_tag' => '<br>同盟タグが無効です。<br><br><strong>考えられる原因:</strong><br>-タグがすでに存在します。<br>-同盟タグが3文字未満です<br>-同盟タグが8文字を超えています',
-    'al_error_founder' => '選択した創設者を設定できません。すでに別の同盟に所属している可能性があります。',
+    'al_error_founder' => '選択した創設者を設定できません。創設者になれるのは同盟のメンバーだけです。',
     'al_all_ok_message' => '変更を保存しました！',
     'al_alliance_ranks' => '「:alliance」のランク',
     'al_no_ranks' => 'ランクが定義されていません',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'メンバーを保存',
     'al_delete_members' => 'メンバーを削除',
     'al_rank_not_defined' => 'なし',
-    'al_cant_delete_last_one' => '同盟の最後のメンバーは削除できません',
+    'al_cant_remove_founder' => '創設者は外せません。先に別のメンバーを創設者にしてください。',
     'al_back' => '戻る',
     'al_no_members' => 'メンバーが見つかりません',
 ];

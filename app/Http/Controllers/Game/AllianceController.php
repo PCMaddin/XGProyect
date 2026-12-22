@@ -55,6 +55,11 @@ class AllianceController extends BaseController
         3 => ['al_class_bonus_ally_speed', 'al_class_bonus_combat_tech', 'al_class_bonus_espionage'],
     ];
 
+    /** as the forms state */
+    private const MAX_TEXT = 5000;
+    private const MAX_APPLICATION = 6000;
+    private const MAX_ANSWER = 500;
+
     private const ALLIANCE_ASSET = 'assets/upload/skins/xgproyect/alliance/';
 
     /** @var array<string, mixed> */
@@ -204,6 +209,15 @@ class AllianceController extends BaseController
         return redirect('game.php?page=alliance&mode=admin&edit=ally');
     }
 
+    /**
+     * The text of the form, at most as long as the page states: one above
+     * the column's 64 KB fails in the database.
+     */
+    private function playerText(Request $request, int $length = self::MAX_TEXT): string
+    {
+        return mb_substr($this->asString($request->input('text')), 0, $length);
+    }
+
     private function saveAllianceText(Request $request): RedirectResponse
     {
         $tab = min(max($request->integer('t', 1), 1), 3);
@@ -216,7 +230,7 @@ class AllianceController extends BaseController
         // The column is chosen from a fixed whitelist; the text is bound.
         DB::update(
             $this->prepareSql('UPDATE `' . ALLIANCE . '` SET `' . $field . '` = ? WHERE `alliance_id` = ?;'),
-            [$this->asString($request->input('text')), $this->allianceId($request)]
+            [$this->playerText($request), $this->allianceId($request)]
         );
 
         return redirect('game.php?page=alliance&mode=admin&edit=ally&t=' . $tab);
@@ -291,20 +305,7 @@ class AllianceController extends BaseController
 
         $allianceId = $this->allianceId($request);
 
-        DB::transaction(function () use ($allianceId): void {
-            DB::update(
-                $this->prepareSql('UPDATE `' . USERS . '` SET `ally_id` = 0, `ally_rank_id` = 0 WHERE `ally_id` = ?;'),
-                [$allianceId]
-            );
-            DB::delete(
-                $this->prepareSql('DELETE FROM `' . ALLIANCE . '` WHERE `alliance_id` = ? LIMIT 1;'),
-                [$allianceId]
-            );
-            DB::delete(
-                $this->prepareSql('DELETE FROM `' . ALLIANCE_STATISTICS . '` WHERE `alliance_statistic_alliance_id` = ? LIMIT 1;'),
-                [$allianceId]
-            );
-        });
+        $this->alliances->dissolve($allianceId);
 
         return redirect('game.php?page=alliance');
     }
@@ -522,7 +523,7 @@ class AllianceController extends BaseController
     private function resolveRequest(Request $request, int $show, bool $accept): RedirectResponse
     {
         // messages are shown as HTML: escape the player's input
-        $text = e($this->asString($request->input('text')));
+        $text = e($this->playerText($request, self::MAX_ANSWER));
         $current = $this->alliance->getCurrentAlliance();
 
         if (!$this->alliances->answer($show, $this->allianceId($request), $accept)) {
@@ -1045,7 +1046,7 @@ class AllianceController extends BaseController
             Functions::message((string) __('game/alliance.al_alliance_closed'), 'game.php?page=alliance', 3);
         }
 
-        $text = is_string($raw = $request->input('text')) ? $raw : '';
+        $text = $this->playerText($request, self::MAX_APPLICATION);
 
         if ($request->isMethod('post') && $request->filled('send') && $text !== '') {
             $this->alliances->apply($this->userInt('id'), $this->allianceId($request), $text, time());
@@ -1160,14 +1161,15 @@ class AllianceController extends BaseController
 
     private function sendCircular(Request $request): void
     {
+        // 0 for all members, otherwise the rank's id plus one
         $rankFilter = $request->integer('r');
         // messages are shown as HTML: escape the player's input
-        $text = e(is_string($raw = $request->input('text')) ? $raw : '');
+        $text = e($this->playerText($request));
         $allyId = $this->userInt('ally_id');
 
         $members = $rankFilter === 0
             ? $this->rows('SELECT `id`, `name`, `ally_rank_id` FROM `' . USERS . '` WHERE `ally_id` = ?;', [$allyId])
-            : $this->rows('SELECT `id`, `name` FROM `' . USERS . '` WHERE `ally_id` = ? AND `ally_rank_id` = ?;', [$allyId, $rankFilter]);
+            : $this->rows('SELECT `id`, `name` FROM `' . USERS . '` WHERE `ally_id` = ? AND `ally_rank_id` = ?;', [$allyId, $rankFilter - 1]);
 
         $names = [];
 

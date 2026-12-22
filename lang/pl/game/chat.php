@@ -6,6 +6,7 @@ return [
     'pm_subject' => 'Temat',
     'pm_no_text' => 'Brak treści wiadomości',
     'pm_msg_sended' => 'Wiadomość wysłana',
+    'pm_too_many' => 'Za dużo wiadomości. Odczekaj minutę przed wysłaniem kolejnej.',
     'pm_no_subject' => 'Brak tematu',
     'pm_to' => 'Do',
     'pm_send_message' => 'Wyślij wiadomość',

@@ -384,7 +384,7 @@ class OverviewController extends BaseController
         return (string) __('game/overview.ov_place', [
             'points' => $this->formatService->prettyNumber($this->userInt('user_statistic_total_points')),
             'url' => $this->formatService->link(
-                'game.php?page=statistics&range=' . $totalRank,
+                'game.php?page=highscore&range=' . $totalRank,
                 (string) $totalRank,
                 (string) $totalRank
             ),

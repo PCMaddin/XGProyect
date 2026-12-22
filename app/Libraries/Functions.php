@@ -122,11 +122,6 @@ abstract class Functions
         };
     }
 
-    public static function getDefaultVacationTime(): int
-    {
-        return time() + (3600 * 24 * VACATION_TIME_FORCED);
-    }
-
     public static function setImage(string $path, string $title = 'img', string $attributes = ''): string
     {
         if ($attributes !== '') {

@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => 'Im nächsten Schritt prüfen wir, ob du XGP installieren kannst',
     'requirements_notice' => 'Im nächsten Schritt beginnen wir mit der Installation von XGP 🎉',
-    'database_notice' => 'Im nächsten Schritt legen wir die Tabellen an und füllen sie mit Daten. <strong>Achtung!</strong> Der nächste Schritt leert die Datenbank!',
+    'database_notice' => 'Im nächsten Schritt legen wir die Tabellen an und füllen sie mit Daten. <strong>Achtung!</strong> Die Datenbank darf noch keine Tabellen mit diesem Präfix enthalten, ohne Präfix gar keine.',
     'tables_notice' => 'Im nächsten Schritt legen wir das Administratorkonto an.',
     'admin_notice' => 'Im nächsten Schritt führen wir einige abschließende Prüfungen durch.',
     'final_notice' => 'Alles erledigt! 🎉 Weiter zum Admin-Bereich',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => 'Die Verbindung konnte nicht hergestellt werden. Prüfe die Angaben und versuche es erneut!',
 
     // tables
-    'tables_details' => 'Die grundlegende Datenbankstruktur wurde angelegt.<br><br><strong>Vorsicht</strong> - dieses Skript löscht alle vorhandenen Tabellen samt Datensätzen.',
+    'tables_details' => 'Hier entstehen die Tabellen des Spiels. Vorhandene Tabellen rührt der Installer nicht an.',
     'results' => 'Ergebnisprotokoll',
-    'wipe' => 'Datenbank geleert',
     'clear_cache' => 'Cache geleert',
     'prepare_config' => 'Konfiguration bereit',
     'install' => 'Basistabellen bereit',
@@ -73,6 +72,7 @@ return [
     'insert_options' => 'Optionen eingefügt',
     'no_logs' => 'Keine Protokolle - lade die Seite neu, um die Installation erneut zu versuchen.',
     'error_install' => 'Fehler bei der Installation! Lade die Seite neu, um es erneut zu versuchen!',
+    'tables_not_empty' => 'In dieser Datenbank gibt es bereits Tabellen mit diesem Präfix (ohne Präfix: überhaupt Tabellen). Es wurde nichts verändert. Nimm eine leere Datenbank oder ein anderes Präfix, oder lösche die Tabellen selbst, wenn du sie nicht mehr brauchst.',
     'success_install' => 'Das Spiel wurde erfolgreich installiert!',
 
     // admin

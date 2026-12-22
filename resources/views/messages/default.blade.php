@@ -63,8 +63,8 @@
                         @foreach ($operators_list as $item)
                         <tr>
                             <th role="cell" colspan="4">
-                                {{ $item['name'] }} <a href="mailto:{{ $item['email'] }}">
-                                    <img src="{{ asset('assets/upload/skins/xgproyect/img/m.gif') }}" alt=""/>
+                                {{ $item['name'] }} <a href="game.php?page=chat&playerId={{ $item['id'] }}">
+                                    <img src="{{ asset('assets/upload/skins/xgproyect/img/m.gif') }}" alt="{{ __('game/messages.mg_send_message') }}"/>
                                 </a>
                             </th>
                         </tr>

@@ -19,7 +19,7 @@ return [
     'al_create_tag' => 'Tag da aliança',
     'al_create_founder' => 'Fundador da aliança',
     'al_create_add' => 'Adicionar aliança',
-    'al_create_all_fields' => 'Não foi possível criar a aliança. <br><strong>Erros prováveis:</strong><br>-O nome da aliança já existe.<br>-A tag da aliança já existe.<br>-Fundador não definido.',
+    'al_create_all_fields' => 'Não foi possível criar a aliança. <br><strong>Erros prováveis:</strong><br>-O nome da aliança já existe.<br>-A tag da aliança já existe.<br>-Fundador não definido.<br>-O nome (3-30 caracteres) ou a tag (3-8 caracteres) é inválido.<br>-O fundador já está em uma aliança.',
     'al_create_added' => 'Aliança adicionada',
     'al_create_founder_rank' => 'Líder',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => 'Salvar alterações',
     'al_error_alliance_name' => '<br>Nome de aliança inválido.<br><br><strong>Possíveis motivos:</strong><br>-O nome já existe.<br>-O nome da aliança tem menos de 3 caracteres<br>-O nome da aliança tem mais de 30 caracteres',
     'al_error_alliance_tag' => '<br>Tag de aliança inválida.<br><br><strong>Possíveis motivos:</strong><br>-A tag já existe.<br>-A tag da aliança tem menos de 3 caracteres<br>-A tag da aliança tem mais de 8 caracteres',
-    'al_error_founder' => 'O fundador escolhido não pode ser definido. Talvez já pertença a outra aliança.',
+    'al_error_founder' => 'O fundador escolhido não pode ser definido: só um membro da aliança pode se tornar o fundador.',
     'al_all_ok_message' => 'Alterações salvas com sucesso!',
     'al_alliance_ranks' => 'Cargos de ":alliance"',
     'al_no_ranks' => 'Nenhum cargo definido',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'Salvar membros',
     'al_delete_members' => 'Excluir membros',
     'al_rank_not_defined' => 'N/D',
-    'al_cant_delete_last_one' => 'Não é possível excluir o último membro da aliança',
+    'al_cant_remove_founder' => 'O fundador não pode ser removido. Primeiro torne outro membro o fundador.',
     'al_back' => 'Voltar',
     'al_no_members' => 'Nenhum membro encontrado',
 ];

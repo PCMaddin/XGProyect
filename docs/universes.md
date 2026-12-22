@@ -63,7 +63,9 @@ Spiel. Alles hier ist also optional.
 
 ## Erste Einrichtung
 
-1. Das Spiel wie gewohnt mit dem Installer einrichten.
+1. Das Spiel wie gewohnt mit dem Installer einrichten. Er legt nur neue
+   Tabellen an: Enthält die Datenbank schon welche mit dem gewählten Präfix
+   (ohne Präfix: überhaupt welche), bricht er ab und ändert nichts.
 2. Optional das installierte Spiel als erstes Universum übernehmen:
 
    ```bash

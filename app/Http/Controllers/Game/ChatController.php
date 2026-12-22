@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Core\Concerns\PreparesSql;
 use App\Libraries\Functions;
 use App\Libraries\Users;
@@ -26,6 +27,16 @@ class ChatController extends BaseController
 
     /** Message type handled by Functions::sendMessage for player-to-player mail. */
     private const MESSAGE_TYPE_PLAYER = 4;
+
+    /** as the form states; a text above the column's 64 KB fails in the database */
+    private const MAX_SUBJECT = 40;
+    private const MAX_TEXT = 5000;
+
+    /** the sender column has 128 characters, of which the link takes up to 78 */
+    private const MAX_SENDER_NAME = 50;
+
+    /** messages of one player per minute, to all receivers together */
+    private const PER_MINUTE = 10;
 
     private const COLOR_SUCCESS = '#00FF00';
     private const COLOR_ERROR = '#FF0000';
@@ -85,9 +96,9 @@ class ChatController extends BaseController
                     p.`planet_galaxy`,
                     p.`planet_system`,
                     p.`planet_planet`
-                FROM `' . PLANETS . '` AS p
-                INNER JOIN `' . USERS . '` AS u ON p.`planet_user_id` = u.`id`
-                WHERE p.`planet_user_id` = ?;'
+                FROM `' . USERS . '` AS u
+                LEFT JOIN `' . PLANETS . '` AS p ON p.`planet_id` = u.`home_planet_id`
+                WHERE u.`id` = ?;'
             ),
             [$receiverId]
         );
@@ -103,16 +114,16 @@ class ChatController extends BaseController
         $rawSubject = $request->input('subject');
         $rawText = $request->input('text');
 
-        $subject = is_string($rawSubject) ? trim($rawSubject) : '';
-        $text = is_string($rawText) ? trim($rawText) : '';
+        $subject = is_string($rawSubject) ? mb_substr(trim($rawSubject), 0, self::MAX_SUBJECT) : '';
+        $text = is_string($rawText) ? mb_substr(trim($rawText), 0, self::MAX_TEXT) : '';
 
-        $missing = $this->missingField($subject, $text);
+        $error = $this->sendingError($subject, $text);
 
-        if ($missing !== null) {
+        if ($error !== null) {
             return [
                 'subject' => $subject,
                 'text' => $text,
-                'error_text' => __($missing === 'subject' ? 'game/chat.pm_no_subject' : 'game/chat.pm_no_text'),
+                'error_text' => (string) __('game/chat.' . $error),
                 'error_color' => self::COLOR_ERROR,
             ];
         }
@@ -122,7 +133,7 @@ class ChatController extends BaseController
             $this->int($this->user, 'id'),
             0,
             self::MESSAGE_TYPE_PLAYER,
-            e($this->str($this->user, 'name')) . ' ' . $this->formatService->prettyCoords(
+            e(mb_substr($this->str($this->user, 'name'), 0, self::MAX_SENDER_NAME)) . ' ' . $this->formatService->prettyCoords(
                 $this->int($this->user, 'galaxy'),
                 $this->int($this->user, 'system'),
                 $this->int($this->user, 'planet')
@@ -138,6 +149,23 @@ class ChatController extends BaseController
             'error_text' => __('game/chat.pm_msg_sended'),
             'error_color' => self::COLOR_SUCCESS,
         ];
+    }
+
+    /**
+     * The text key of what keeps the message from being sent, or null. A
+     * complete message counts towards the sender's limit.
+     */
+    private function sendingError(string $subject, string $text): ?string
+    {
+        $missing = $this->missingField($subject, $text);
+
+        if ($missing !== null) {
+            return 'pm_no_' . $missing;
+        }
+
+        return RateLimiter::attempt('private-messages:' . $this->int($this->user, 'id'), self::PER_MINUTE, static fn (): bool => true)
+            ? null
+            : 'pm_too_many';
     }
 
     /**

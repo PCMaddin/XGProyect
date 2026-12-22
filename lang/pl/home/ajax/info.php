@@ -14,7 +14,5 @@ return [
     'aj_info_description_line6' => '<em>Gromadź surowce</em> za nieprzeniknionym murem obrony planetarnej.',
     'aj_info_description_line7' => 'Cokolwiek zechcesz zrobić, <em>XG Proyect ci na to pozwoli.</em>',
     'aj_info_description_line8' => 'Czy sterroryzujesz okolicę? A może wzbudzisz strach w sercach tych, którzy atakują bezbronnych?',
-    'aj_info_team' => 'Zespół',
-    'aj_info_credits' => 'Podziękowania',
     'aj_info_images' => 'Obrazy',
 ];

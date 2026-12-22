@@ -14,7 +14,5 @@ return [
     'aj_info_description_line6' => '<em>Horte deine Rohstoffe</em> hinter einem undurchdringlichen Wall planetarer Verteidigung.',
     'aj_info_description_line7' => 'Was immer du vorhast, <em>XG Proyect macht es möglich.</em>',
     'aj_info_description_line8' => 'Wirst du deine Umgebung terrorisieren? Oder wirst du jene das Fürchten lehren, die Wehrlose angreifen?',
-    'aj_info_team' => 'Team',
-    'aj_info_credits' => 'Mitwirkende',
     'aj_info_images' => 'Bilder',
 ];

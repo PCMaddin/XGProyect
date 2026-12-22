@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => 'Na próxima etapa verificaremos se você pode instalar o XGP',
     'requirements_notice' => 'Na próxima etapa começaremos a instalar o XGP 🎉',
-    'database_notice' => 'Na próxima etapa criaremos as tabelas e as preencheremos com dados. <strong>Atenção!</strong> A próxima etapa vai limpar o banco de dados!',
+    'database_notice' => 'Na próxima etapa criaremos as tabelas e as preencheremos com dados. <strong>Atenção!</strong> O banco de dados ainda não pode ter tabelas com este prefixo; sem prefixo, nenhuma tabela.',
     'tables_notice' => 'Na próxima etapa criaremos a conta de administrador.',
     'admin_notice' => 'Na próxima etapa faremos algumas verificações finais.',
     'final_notice' => 'Tudo pronto! 🎉 Vamos ao painel de administração',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => 'Não foi possível estabelecer a conexão. Confira os dados e tente novamente!',
 
     // tables
-    'tables_details' => 'A estrutura básica do banco de dados foi criada.<br><br><strong>Cuidado</strong> - este script apaga todas as tabelas existentes e seus registros.',
+    'tables_details' => 'Esta etapa cria as tabelas do jogo. O instalador não mexe em tabelas existentes.',
     'results' => 'Registro de resultados',
-    'wipe' => 'Banco de dados limpo',
     'clear_cache' => 'Cache limpo',
     'prepare_config' => 'Configuração pronta',
     'install' => 'Tabelas básicas prontas',
@@ -73,6 +72,7 @@ return [
     'insert_options' => 'Opções inseridas',
     'no_logs' => 'Nenhum registro - Atualize a página para tentar a instalação de novo.',
     'error_install' => 'Erro ao instalar o jogo! Atualize a página para tentar de novo!',
+    'tables_not_empty' => 'Este banco de dados já tem tabelas com este prefixo (sem prefixo: qualquer tabela). Nada foi alterado. Use um banco vazio ou outro prefixo, ou apague você mesmo as tabelas se não precisar mais delas.',
     'success_install' => 'O jogo foi instalado com sucesso!',
 
     // admin

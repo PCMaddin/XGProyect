@@ -78,6 +78,30 @@ class BotCoordinatorMysqlTest extends MysqlTestCase
         parent::tearDown();
     }
 
+    /**
+     * Regression: a bot read the members of every open alliance of the
+     * universe in every turn, one query each.
+     */
+    public function testLookingForAnAllianceTakesTheSameQueriesInABigUniverse(): void
+    {
+        $queries = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            app(BotAlliance::class)->act($this->bots[0], time());
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        $few = $queries();
+        $this->assertGreaterThan(0, $few);
+
+        for ($i = 0; $i < 20; $i++) {
+            DB::table('alliance')->insert(['alliance_name' => 'Far ' . $i, 'alliance_tag' => 'F' . $i, 'alliance_owner' => 1, 'alliance_register_time' => 1, 'alliance_request_notallow' => 1, 'alliance_ranks' => '[]']);
+        }
+
+        $this->assertSame($few, $queries());
+    }
+
     public function testNeighboursFoundAndJoinAnAllianceOfBots(): void
     {
         [$founder, $neighbour, $far, $player] = $this->bots;

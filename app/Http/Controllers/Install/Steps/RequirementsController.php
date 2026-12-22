@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Install\Steps;
 use App\Services\InstallRequirements;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\Storage;
@@ -23,8 +24,14 @@ class RequirementsController extends BaseController
 
     protected bool $fail = false;
 
-    public function __invoke(Request $request): View | Factory
+    public function __invoke(Request $request): View | Factory | RedirectResponse
     {
+        $missing = $this->missingStep();
+
+        if ($missing !== null) {
+            return redirect()->route($missing);
+        }
+
         $route = $request->route();
 
         session(['last_step' => $route !== null ? $route->getName() : null]);
@@ -36,6 +43,14 @@ class RequirementsController extends BaseController
                 'fail' => $this->fail,
             ]
         );
+    }
+
+    /**
+     * The route of a step to do first.
+     */
+    protected function missingStep(): ?string
+    {
+        return null;
     }
 
     /** @return view-string */
@@ -93,7 +108,9 @@ class RequirementsController extends BaseController
             'root' => config_path(),
         ]);
 
-        if (!$disk->exists($file)) {
+        // Bugfix: a checkout has no such file, and the page only said that it
+        // is not writable
+        if (!$disk->exists($file) && !$disk->put($file, "<?php\n")) {
             $this->fail = true;
 
             $message = __('install/install.config_writable_need', ['file' => $file]);

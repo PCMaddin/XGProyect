@@ -19,7 +19,7 @@ return [
     'al_create_tag' => 'Tag dell’alleanza',
     'al_create_founder' => 'Fondatore dell’alleanza',
     'al_create_add' => 'Aggiungi alleanza',
-    'al_create_all_fields' => 'Impossibile creare l’alleanza. <br><strong>Errori probabili:</strong><br>-Il nome dell’alleanza esiste già.<br>-Il tag dell’alleanza esiste già.<br>-Fondatore non indicato.',
+    'al_create_all_fields' => 'Impossibile creare l’alleanza. <br><strong>Errori probabili:</strong><br>-Il nome dell’alleanza esiste già.<br>-Il tag dell’alleanza esiste già.<br>-Fondatore non indicato.<br>-Il nome (3-30 caratteri) o il tag (3-8 caratteri) non è valido.<br>-Il fondatore è già in un’alleanza.',
     'al_create_added' => 'Alleanza aggiunta',
     'al_create_founder_rank' => 'Capo',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => 'Salva modifiche',
     'al_error_alliance_name' => '<br>Nome dell’alleanza non valido.<br><br><strong>Possibili motivi:</strong><br>-Il nome esiste già.<br>-Il nome è più corto di 3 caratteri<br>-Il nome è più lungo di 30 caratteri',
     'al_error_alliance_tag' => '<br>Tag dell’alleanza non valido.<br><br><strong>Possibili motivi:</strong><br>-Il tag esiste già.<br>-Il tag è più corto di 3 caratteri<br>-Il tag è più lungo di 8 caratteri',
-    'al_error_founder' => 'Il fondatore scelto non può essere impostato. Forse appartiene già a un’altra alleanza.',
+    'al_error_founder' => 'Il fondatore scelto non può essere impostato: solo un membro dell’alleanza può diventarne il fondatore.',
     'al_all_ok_message' => 'Modifiche salvate!',
     'al_alliance_ranks' => 'Gradi di ":alliance"',
     'al_no_ranks' => 'Nessun grado definito',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'Salva membri',
     'al_delete_members' => 'Elimina membri',
     'al_rank_not_defined' => 'N/D',
-    'al_cant_delete_last_one' => 'Non puoi eliminare l’ultimo membro dell’alleanza',
+    'al_cant_remove_founder' => 'Il fondatore non può essere rimosso. Nomina prima fondatore un altro membro.',
     'al_back' => 'Indietro',
     'al_no_members' => 'Nessun membro trovato',
 ];

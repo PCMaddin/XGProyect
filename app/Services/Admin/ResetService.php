@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Admin;
 
 use App\Models\User;
+use App\Services\Game\PlanetService;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
 use App\Libraries\PlanetLib;
@@ -15,8 +16,10 @@ use App\Libraries\PlanetLib;
  */
 class ResetService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
+    public function __construct(
+        private readonly SettingsService $settings,
+        private readonly PlanetService $places,
+    ) {
     }
 
     public function resetDefenses(): void
@@ -313,8 +316,6 @@ class ResetService
                     'onlinetime' => time(),
                 ]);
 
-                $creator = new PlanetLib();
-
                 foreach (User::all() as $user) {
                     DB::table('research')->insert(['research_user_id' => $user->id]);
 
@@ -325,26 +326,32 @@ class ResetService
 
                     DB::table('preferences')->insert(['preference_user_id' => $user->id]);
 
-                    $creator->setNewPlanet(
-                        (int) $user->galaxy,
-                        (int) $user->system,
-                        (int) $user->planet,
-                        $user->id,
-                        '',
-                        true
-                    );
-
-                    $lastPlanetId = DB::getPdo()->lastInsertId();
-
-                    DB::table('users')->where('id', $user->id)->update([
-                        'home_planet_id' => $lastPlanetId,
-                        'current_planet' => $lastPlanetId,
-                    ]);
+                    $this->newHome($user);
                 }
             });
         } finally {
             DB::statement('SET FOREIGN_KEY_CHECKS=1;');
         }
+    }
+
+    /**
+     * A new home planet where the player's was, or at the next free place
+     * when another player got it (the coordinates of an account can be old).
+     */
+    private function newHome(User $user): void
+    {
+        $planets = new PlanetLib();
+        $place = ['galaxy' => (int) $user->galaxy, 'system' => (int) $user->system, 'planet' => (int) $user->planet];
+        $planetId = min($place) > 0
+            ? $planets->createPlanet($place['galaxy'], $place['system'], $place['planet'], $user->id, '', true)
+            : null;
+
+        if ($planetId === null) {
+            $place = $this->places->calculateNewPlanetPosition();
+            $planetId = $planets->createPlanet($place['galaxy'], $place['system'], $place['planet'], $user->id, '', true);
+        }
+
+        DB::table('users')->where('id', $user->id)->update(['home_planet_id' => $planetId, 'current_planet' => $planetId] + $place);
     }
 
     private function resetBuildingsByType(int $planetType): void

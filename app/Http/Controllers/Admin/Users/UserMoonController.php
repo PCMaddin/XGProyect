@@ -8,7 +8,7 @@ use App\Support\Html;
 use App\Http\Requests\Admin\Users\UserPlanetRequest;
 use App\Http\Traits\Admin\Users\UserPlanetTrait;
 use App\Models\User;
-use App\Services\Admin\PlayerChoices;
+use App\Services\Admin\PlanetRemoval;
 use App\Services\SettingsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -25,8 +25,10 @@ class UserMoonController extends BaseController
 {
     use UserPlanetTrait;
 
-    public function __construct(private readonly SettingsService $settings)
-    {
+    public function __construct(
+        private readonly SettingsService $settings,
+        private readonly PlanetRemoval $removal,
+    ) {
     }
 
     public function showMoons(User $user): View
@@ -62,19 +64,20 @@ class UserMoonController extends BaseController
     public function storeMoon(Request $request, User $user): RedirectResponse
     {
         $planetId = $request->integer('planet');
-        $moonName = Html::cleanName($request->string('name')->toString());
-        $diameter = $request->integer('planet_diameter');
-        $tempMin = $request->integer('planet_temp_min');
-        $tempMax = $request->integer('planet_temp_max');
-        $maxFields = $request->integer('planet_field_max');
+        $moonName = mb_substr(Html::cleanName($request->string('name')->toString()), 0, 30);
+        $diameter = min($request->integer('planet_diameter'), 99999);
+        $tempMin = min(max($request->integer('planet_temp_min'), -1000), 1000);
+        $tempMax = min(max($request->integer('planet_temp_max'), -1000), 1000);
+        $maxFields = min(max($request->integer('planet_field_max'), 1), 999);
 
         $planet = DB::table('planets')
             ->where('planet_id', $planetId)
+            ->where('planet_user_id', $user->id)
             ->where('planet_type', PlanetTypesEnumerator::PLANET)
             ->first();
 
         if (!$planet) {
-            session()->flash('error', __('admin/users.us_create_moon_planet_doesnt_exist'));
+            session()->flash('danger', __('admin/users.us_create_moon_planet_doesnt_exist'));
 
             return redirect()->route('admin.users.moon.create', $user->id);
         }
@@ -117,7 +120,7 @@ class UserMoonController extends BaseController
         }
 
         if ($errors === 0) {
-            (new PlanetLib())->setNewMoon(
+            $created = (new PlanetLib())->setNewMoon(
                 (int) $planet->planet_galaxy,
                 (int) $planet->planet_system,
                 (int) $planet->planet_planet,
@@ -130,7 +133,7 @@ class UserMoonController extends BaseController
                 $maxtemp
             );
 
-            session()->flash('success', __('admin/users.us_create_moon_added'));
+            session()->flash($created ? 'success' : 'warning', __('admin/users.' . ($created ? 'us_create_moon_added' : 'us_create_moon_add_errors')));
 
             return redirect()->route('admin.users.moons', $user->id);
         }
@@ -140,6 +143,8 @@ class UserMoonController extends BaseController
 
     public function showMoon(User $user, int $moon): View
     {
+        $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON);
+
         $moonData = $this->getPlanetData($moon, PlanetTypesEnumerator::MOON);
         if (!$moonData) {
             abort(404);
@@ -148,15 +153,30 @@ class UserMoonController extends BaseController
         return view('admin.users_moon_edit', [
             'user' => $user,
             'moon' => $this->preparePlanetViewData($moonData, $this->dateFormatExtended()),
-            'owners' => app(PlayerChoices::class)->choose(null, (int) ($moonData->planet_user_id ?? 0)),
             'images' => $this->getPlanetImages(),
             'percent_options' => $this->percentOptions(),
             'queue_options' => $this->buildProcessQueue((string) ($moonData->planet_b_building_id ?? '')),
         ]);
     }
 
+    /** @SuppressWarnings("PHPMD.ElseExpression") */
     public function updateMoon(UserPlanetRequest $request, User $user, int $moon): RedirectResponse
     {
+        $place = $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON);
+        $error = null;
+
+        if ($request->boolean('planet_destroyed')) {
+            $error = $this->removal->schedule($user, $place);
+        } else {
+            $this->removal->cancel($place);
+        }
+
+        if ($error !== null) {
+            session()->flash('danger', __($error));
+
+            return redirect()->route('admin.users.moon.edit', [$user->id, $moon]);
+        }
+
         $this->savePlanetData($request, $moon);
         session()->flash('success', __('admin/users.us_all_ok_message'));
 
@@ -165,6 +185,8 @@ class UserMoonController extends BaseController
 
     public function showMoonBuildings(User $user, int $moon): View
     {
+        $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON);
+
         return view('admin.users_planet_buildings', [
             'user' => $user,
             'planet_id' => $moon,
@@ -175,6 +197,8 @@ class UserMoonController extends BaseController
 
     public function updateMoonBuildings(Request $request, User $user, int $moon): RedirectResponse
     {
+        $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON);
+
         $this->saveBuildingsData($request, $moon, PlanetTypesEnumerator::MOON);
         session()->flash('success', __('admin/users.us_all_ok_message'));
 
@@ -183,6 +207,8 @@ class UserMoonController extends BaseController
 
     public function showMoonShips(User $user, int $moon): View
     {
+        $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON);
+
         return view('admin.users_planet_ships', [
             'user' => $user,
             'planet_id' => $moon,
@@ -193,6 +219,8 @@ class UserMoonController extends BaseController
 
     public function updateMoonShips(Request $request, User $user, int $moon): RedirectResponse
     {
+        $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON);
+
         $this->saveShipsData($request, $moon);
         session()->flash('success', __('admin/users.us_all_ok_message'));
 
@@ -201,6 +229,8 @@ class UserMoonController extends BaseController
 
     public function showMoonDefenses(User $user, int $moon): View
     {
+        $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON);
+
         return view('admin.users_planet_defenses', [
             'user' => $user,
             'planet_id' => $moon,
@@ -211,44 +241,26 @@ class UserMoonController extends BaseController
 
     public function updateMoonDefenses(Request $request, User $user, int $moon): RedirectResponse
     {
+        $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON);
+
         $this->saveDefensesData($request, $moon);
         session()->flash('success', __('admin/users.us_all_ok_message'));
 
         return redirect()->route('admin.users.moon.defenses', [$user->id, $moon]);
     }
 
-    /** @SuppressWarnings("PHPMD.StaticAccess") */
     public function softDeleteMoon(User $user, int $moon): RedirectResponse
     {
-        $destroyTime = time() + (PLANETS_LIFE_TIME * 3600);
-
-        $prefix = DB::getTablePrefix();
-
-        DB::statement(
-            "UPDATE `{$prefix}planets` AS m
-             JOIN `{$prefix}users` AS u ON u.`id` = m.`planet_user_id`
-             SET m.`planet_destroyed` = ?,
-                 u.`current_planet` = u.`home_planet_id`
-             WHERE m.`planet_id` = ? AND m.`planet_type` = '3'",
-            [$destroyTime, $moon]
-        );
-
-        session()->flash('success', __('admin/users.us_moon_soft_deleted'));
+        $error = $this->removal->schedule($user, $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON));
+        session()->flash($error === null ? 'success' : 'danger', __($error ?? 'admin/users.us_moon_soft_deleted'));
 
         return redirect()->route('admin.users.moons', $user->id);
     }
 
-    /** @SuppressWarnings("PHPMD.StaticAccess") */
     public function hardDeleteMoon(User $user, int $moon): RedirectResponse
     {
-        $this->hardDeletePlanetRow($moon, PlanetTypesEnumerator::MOON);
-
-        DB::table('users')
-            ->where('id', $user->id)
-            ->where('current_planet', $moon)
-            ->update(['current_planet' => DB::raw('home_planet_id')]);
-
-        session()->flash('success', __('admin/users.us_moon_hard_deleted'));
+        $error = $this->removal->delete($user, $this->placeOf($user, $moon, PlanetTypesEnumerator::MOON));
+        session()->flash($error === null ? 'success' : 'danger', __($error ?? 'admin/users.us_moon_hard_deleted'));
 
         return redirect()->route('admin.users.moons', $user->id);
     }

@@ -22,6 +22,10 @@ class NoticesController extends BaseController
     private const VALID_PRIORITIES = [0, 1, 2];
     private const DEFAULT_PRIORITY = 2;
 
+    /** as the form states; the column has 32 */
+    private const MAX_TITLE = 30;
+    private const MAX_TEXT = 5000;
+
     public function __construct(
         private FormatService $formatService,
         private SettingsService $settingsService,
@@ -78,7 +82,7 @@ class NoticesController extends BaseController
             'note_time' => time(),
             'note_priority' => $this->sanitizePriority($request->integer('u')),
             'note_title' => $this->sanitizeTitle($request->string('title')->toString()),
-            'note_text' => strip_tags($request->string('text')->toString()),
+            'note_text' => $this->sanitizeText($request),
         ]);
     }
 
@@ -90,7 +94,7 @@ class NoticesController extends BaseController
                 'note_time' => time(),
                 'note_priority' => $this->sanitizePriority($request->integer('u')),
                 'note_title' => $this->sanitizeTitle($request->string('title')->toString()),
-                'note_text' => strip_tags($request->string('text')->toString()),
+                'note_text' => $this->sanitizeText($request),
             ]);
     }
 
@@ -169,9 +173,15 @@ class NoticesController extends BaseController
         return in_array($value, self::VALID_PRIORITIES) ? $value : self::DEFAULT_PRIORITY;
     }
 
+    /** the pages escape the note, so its text stays as written */
+    private function sanitizeText(Request $request): string
+    {
+        return mb_substr($request->string('text')->toString(), 0, self::MAX_TEXT);
+    }
+
     private function sanitizeTitle(string $title): string
     {
-        $title = strip_tags(trim($title));
+        $title = mb_substr(trim($title), 0, self::MAX_TITLE);
 
         return $title !== '' ? $title : (string) __('game/notices.nt_your_subject');
     }

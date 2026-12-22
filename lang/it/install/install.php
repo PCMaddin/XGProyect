@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => 'Nel prossimo passaggio verificheremo se puoi installare XGP',
     'requirements_notice' => 'Nel prossimo passaggio inizieremo a installare XGP 🎉',
-    'database_notice' => 'Nel prossimo passaggio creeremo le tabelle e le riempiremo di dati. <strong>Attenzione!</strong> Il prossimo passaggio svuoterà il database!',
+    'database_notice' => 'Nel prossimo passaggio creeremo le tabelle e le riempiremo di dati. <strong>Attenzione!</strong> Il database non deve ancora contenere tabelle con questo prefisso; senza prefisso, nessuna tabella.',
     'tables_notice' => 'Nel prossimo passaggio creeremo l’account amministratore.',
     'admin_notice' => 'Nel prossimo passaggio faremo alcuni controlli finali.',
     'final_notice' => 'Tutto pronto! 🎉 Andiamo al pannello di amministrazione',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => 'Impossibile stabilire la connessione. Controlla i dati e riprova!',
 
     // tables
-    'tables_details' => 'La struttura di base del database è stata creata.<br><br><strong>Attenzione</strong> - questo script elimina tutte le tabelle esistenti e i loro dati.',
+    'tables_details' => 'In questo passaggio vengono create le tabelle del gioco. L’installatore non tocca le tabelle esistenti.',
     'results' => 'Registro dei risultati',
-    'wipe' => 'Database svuotato',
     'clear_cache' => 'Cache svuotata',
     'prepare_config' => 'Configurazione pronta',
     'install' => 'Tabelle di base pronte',
@@ -73,6 +72,7 @@ return [
     'insert_options' => 'Opzioni inserite',
     'no_logs' => 'Nessun registro - Ricarica la pagina per riprovare l’installazione.',
     'error_install' => 'Errore durante l’installazione del gioco! Ricarica la pagina per riprovare!',
+    'tables_not_empty' => 'Questo database contiene già tabelle con questo prefisso (senza prefisso: qualsiasi tabella). Non è stato modificato nulla. Usa un database vuoto o un altro prefisso, oppure elimina tu le tabelle se non ti servono più.',
     'success_install' => 'Il gioco è stato installato con successo!',
 
     // admin

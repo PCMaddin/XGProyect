@@ -14,7 +14,5 @@ return [
     'aj_info_description_line6' => '<em>Spaar je grondstoffen op</em> achter een onneembare muur van planetaire verdediging.',
     'aj_info_description_line7' => 'Wat je ook wilt doen, <em>XG Proyect maakt het mogelijk.</em>',
     'aj_info_description_line8' => 'Ga jij je omgeving terroriseren? Of jaag je angst aan bij wie de weerlozen aanvalt?',
-    'aj_info_team' => 'Team',
-    'aj_info_credits' => 'Credits',
     'aj_info_images' => 'Afbeeldingen',
 ];

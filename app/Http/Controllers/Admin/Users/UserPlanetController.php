@@ -8,7 +8,7 @@ use App\Support\Html;
 use App\Http\Requests\Admin\Users\UserPlanetRequest;
 use App\Http\Traits\Admin\Users\UserPlanetTrait;
 use App\Models\User;
-use App\Services\Admin\PlayerChoices;
+use App\Services\Admin\PlanetRemoval;
 use App\Services\SettingsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -25,8 +25,10 @@ class UserPlanetController extends BaseController
 {
     use UserPlanetTrait;
 
-    public function __construct(private readonly SettingsService $settings)
-    {
+    public function __construct(
+        private readonly SettingsService $settings,
+        private readonly PlanetRemoval $removal,
+    ) {
     }
 
     public function showPlanets(User $user): View
@@ -53,11 +55,8 @@ class UserPlanetController extends BaseController
         $galaxy = $request->integer('galaxy');
         $system = $request->integer('system');
         $planet = $request->integer('planet');
-        $name = Html::cleanName($request->string('name')->toString());
-        $fieldMax = $request->integer('planet_field_max');
-        $error = '';
-        $errors = 0;
-
+        $name = mb_substr(Html::cleanName($request->string('name')->toString()), 0, 30);
+        $fieldMax = min($request->integer('planet_field_max'), 999);
         $planetExists = DB::table('planets')
             ->where('planet_galaxy', $galaxy)
             ->where('planet_system', $system)
@@ -65,21 +64,9 @@ class UserPlanetController extends BaseController
             ->exists();
 
         if (!$planetExists) {
-            if ($galaxy < 1 || $system < 1 || $planet < 1) {
-                $error .= (string) __('admin/users.us_create_planet_unavailable_coords');
-                $errors++;
-            }
+            $error = self::coordinatesError($galaxy, $system, $planet);
 
-            if (
-                $galaxy > MAX_GALAXY_IN_WORLD ||
-                $system > MAX_SYSTEM_IN_GALAXY ||
-                $planet > MAX_PLANET_IN_SYSTEM
-            ) {
-                $error .= (string) __('admin/users.us_create_planet_wrong_coords');
-                $errors++;
-            }
-
-            if ($errors === 0) {
+            if ($error === '') {
                 if ($fieldMax <= 0) {
                     $fieldMax = 163;
                 }
@@ -88,11 +75,14 @@ class UserPlanetController extends BaseController
                     $name = (string) __('admin/users.us_create_planet_default_name');
                 }
 
-                $this->createNewPlanet($galaxy, $system, $planet, $user->id, $fieldMax, $name);
+                if ($this->createNewPlanet($galaxy, $system, $planet, $user->id, $fieldMax, $name)) {
+                    session()->flash('success', __('admin/users.us_create_planet_added'));
 
-                session()->flash('success', __('admin/users.us_create_planet_added'));
+                    return redirect()->route('admin.users.planets', $user->id);
+                }
 
-                return redirect()->route('admin.users.planets', $user->id);
+                // reserved by a relocation
+                $error = (string) __('admin/users.us_create_planet_unavailable_coords');
             }
 
             session()->flash('warning', $error);
@@ -105,6 +95,8 @@ class UserPlanetController extends BaseController
 
     public function showPlanet(User $user, int $planet): View
     {
+        $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET);
+
         $planetData = $this->getPlanetData($planet, PlanetTypesEnumerator::PLANET);
         if (!$planetData) {
             abort(404);
@@ -113,15 +105,30 @@ class UserPlanetController extends BaseController
         return view('admin.users_planet_edit', [
             'user' => $user,
             'planet' => $this->preparePlanetViewData($planetData, $this->dateFormatExtended()),
-            'owners' => app(PlayerChoices::class)->choose(null, (int) ($planetData->planet_user_id ?? 0)),
             'images' => $this->getPlanetImages(),
             'percent_options' => $this->percentOptions(),
             'queue_options' => $this->buildProcessQueue((string) ($planetData->planet_b_building_id ?? '')),
         ]);
     }
 
+    /** @SuppressWarnings("PHPMD.ElseExpression") */
     public function updatePlanet(UserPlanetRequest $request, User $user, int $planet): RedirectResponse
     {
+        $place = $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET);
+        $error = null;
+
+        if ($request->boolean('planet_destroyed')) {
+            $error = $this->removal->schedule($user, $place);
+        } else {
+            $this->removal->cancel($place);
+        }
+
+        if ($error !== null) {
+            session()->flash('danger', __($error));
+
+            return redirect()->route('admin.users.planet.edit', [$user->id, $planet]);
+        }
+
         $this->savePlanetData($request, $planet);
         session()->flash('success', __('admin/users.us_all_ok_message'));
 
@@ -130,6 +137,8 @@ class UserPlanetController extends BaseController
 
     public function showPlanetBuildings(User $user, int $planet): View
     {
+        $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET);
+
         return view('admin.users_planet_buildings', [
             'user' => $user,
             'planet_id' => $planet,
@@ -140,6 +149,8 @@ class UserPlanetController extends BaseController
 
     public function updatePlanetBuildings(Request $request, User $user, int $planet): RedirectResponse
     {
+        $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET);
+
         $this->saveBuildingsData($request, $planet, PlanetTypesEnumerator::PLANET);
         session()->flash('success', __('admin/users.us_all_ok_message'));
 
@@ -148,6 +159,8 @@ class UserPlanetController extends BaseController
 
     public function showPlanetShips(User $user, int $planet): View
     {
+        $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET);
+
         return view('admin.users_planet_ships', [
             'user' => $user,
             'planet_id' => $planet,
@@ -158,6 +171,8 @@ class UserPlanetController extends BaseController
 
     public function updatePlanetShips(Request $request, User $user, int $planet): RedirectResponse
     {
+        $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET);
+
         $this->saveShipsData($request, $planet);
         session()->flash('success', __('admin/users.us_all_ok_message'));
 
@@ -166,6 +181,8 @@ class UserPlanetController extends BaseController
 
     public function showPlanetDefenses(User $user, int $planet): View
     {
+        $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET);
+
         return view('admin.users_planet_defenses', [
             'user' => $user,
             'planet_id' => $planet,
@@ -176,99 +193,26 @@ class UserPlanetController extends BaseController
 
     public function updatePlanetDefenses(Request $request, User $user, int $planet): RedirectResponse
     {
+        $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET);
+
         $this->saveDefensesData($request, $planet);
         session()->flash('success', __('admin/users.us_all_ok_message'));
 
         return redirect()->route('admin.users.planet.defenses', [$user->id, $planet]);
     }
 
-    /** @SuppressWarnings("PHPMD.StaticAccess") */
     public function softDeletePlanet(User $user, int $planet): RedirectResponse
     {
-        // Rule: cannot schedule the only remaining planet for destruction
-        if ($this->countUserPlanets($user->id) <= 1) {
-            session()->flash('danger', __('admin/users.us_cannot_delete_only_planet'));
-            return redirect()->route('admin.users.planets', $user->id);
-        }
-
-        $destroyTime = time() + (PLANETS_LIFE_TIME * 3600);
-
-        // If this is the user's home planet, reassign home + current to the next available planet first
-        if ($user->home_planet_id === $planet) {
-            $nextId = $this->resolveNextHomePlanet($user->id, $planet);
-            if ($nextId) {
-                DB::table('users')->where('id', $user->id)->update([
-                    'home_planet_id' => $nextId,
-                    'current_planet' => $nextId,
-                ]);
-            }
-        }
-
-        $prefix = DB::getTablePrefix();
-
-        DB::statement(
-            "UPDATE `{$prefix}planets` AS p
-             LEFT JOIN `{$prefix}planets` AS m ON m.`planet_galaxy` = p.`planet_galaxy`
-                AND m.`planet_system` = p.`planet_system`
-                AND m.`planet_planet` = p.`planet_planet`
-                AND m.`planet_type` = '3'
-             SET p.`planet_destroyed` = ?,
-                 m.`planet_destroyed` = ?
-             WHERE p.`planet_id` = ? AND p.`planet_type` = '1'",
-            [$destroyTime, $destroyTime, $planet]
-        );
-
-        session()->flash('success', __('admin/users.us_planet_soft_deleted'));
+        $error = $this->removal->schedule($user, $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET));
+        session()->flash($error === null ? 'success' : 'danger', __($error ?? 'admin/users.us_planet_soft_deleted'));
 
         return redirect()->route('admin.users.planets', $user->id);
     }
 
-    /** @SuppressWarnings("PHPMD.StaticAccess") */
     public function hardDeletePlanet(User $user, int $planet): RedirectResponse
     {
-        // Rule: cannot delete the only remaining planet
-        if ($this->countUserPlanets($user->id) <= 1) {
-            session()->flash('danger', __('admin/users.us_cannot_delete_only_planet'));
-            return redirect()->route('admin.users.planets', $user->id);
-        }
-
-        // If this is the user's home planet, reassign home + current to the next available planet
-        if ($user->home_planet_id === $planet) {
-            $nextId = $this->resolveNextHomePlanet($user->id, $planet);
-            if ($nextId) {
-                DB::table('users')->where('id', $user->id)->update([
-                    'home_planet_id' => $nextId,
-                    'current_planet' => $nextId,
-                ]);
-            }
-        }
-
-        // If the user is currently on this planet, send them to the home planet
-        if ($user->home_planet_id !== $planet) {
-            DB::table('users')
-                ->where('id', $user->id)
-                ->where('current_planet', $planet)
-                ->update(['current_planet' => DB::raw('home_planet_id')]);
-        }
-
-        $moonId = DB::table('planets AS p')
-            ->join('planets AS m', function ($join) {
-                $join->on('m.planet_galaxy', '=', 'p.planet_galaxy')
-                     ->on('m.planet_system', '=', 'p.planet_system')
-                     ->on('m.planet_planet', '=', 'p.planet_planet')
-                     ->where('m.planet_type', '=', PlanetTypesEnumerator::MOON);
-            })
-            ->where('p.planet_id', $planet)
-            ->where('p.planet_type', PlanetTypesEnumerator::PLANET)
-            ->value('m.planet_id');
-
-        if ($moonId) {
-            $this->hardDeletePlanetRow(self::asInt($moonId), PlanetTypesEnumerator::MOON);
-        }
-
-        $this->hardDeletePlanetRow($planet, PlanetTypesEnumerator::PLANET);
-
-        session()->flash('success', __('admin/users.us_planet_hard_deleted'));
+        $error = $this->removal->delete($user, $this->placeOf($user, $planet, PlanetTypesEnumerator::PLANET));
+        session()->flash($error === null ? 'success' : 'danger', __($error ?? 'admin/users.us_planet_hard_deleted'));
 
         return redirect()->route('admin.users.planets', $user->id);
     }
@@ -278,25 +222,30 @@ class UserPlanetController extends BaseController
         return $this->settings->getString('date_format_extended') ?: 'Y-m-d H:i:s';
     }
 
-    /** @SuppressWarnings("PHPMD.StaticAccess") */
-    private function createNewPlanet(int $galaxy, int $system, int $planet, int $userId, int $fieldMax, string $name): void
+    private static function coordinatesError(int $galaxy, int $system, int $planet): string
     {
-        try {
-            DB::transaction(function () use ($galaxy, $system, $planet, $userId, $fieldMax, $name) {
-                (new PlanetLib())->setNewPlanet($galaxy, $system, $planet, $userId, '', false);
-
-                DB::table('planets')
-                    ->where('planet_galaxy', $galaxy)
-                    ->where('planet_system', $system)
-                    ->where('planet_planet', $planet)
-                    ->where('planet_type', 1)
-                    ->update([
-                        'planet_field_max' => $fieldMax,
-                        'planet_name' => $name,
-                    ]);
-            });
-        } catch (\Exception $e) {
-            // transaction rolled back automatically
+        if ($galaxy < 1 || $system < 1 || $planet < 1) {
+            return (string) __('admin/users.us_create_planet_unavailable_coords');
         }
+
+        return $galaxy > MAX_GALAXY_IN_WORLD || $system > MAX_SYSTEM_IN_GALAXY || $planet > MAX_PLANET_IN_SYSTEM
+            ? (string) __('admin/users.us_create_planet_wrong_coords')
+            : '';
+    }
+
+    /** @SuppressWarnings("PHPMD.StaticAccess") */
+    private function createNewPlanet(int $galaxy, int $system, int $planet, int $userId, int $fieldMax, string $name): bool
+    {
+        return DB::transaction(function () use ($galaxy, $system, $planet, $userId, $fieldMax, $name): bool {
+            $planetId = (new PlanetLib())->createPlanet($galaxy, $system, $planet, $userId, $name);
+
+            if ($planetId === null) {
+                return false;
+            }
+
+            DB::table('planets')->where('planet_id', $planetId)->update(['planet_field_max' => $fieldMax]);
+
+            return true;
+        });
     }
 }

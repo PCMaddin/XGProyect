@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Services\Game\AllianceService;
 use App\Services\SessionService;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\Auth;
@@ -118,7 +119,7 @@ class Users
         $others = DB::table('users')->where('ally_id', $allyId)->where('id', '!=', $userId);
 
         if (!(clone $others)->exists()) {
-            $this->deleteAllianceById($allyId);
+            app(AllianceService::class)->dissolve($allyId);
 
             return;
         }
@@ -138,7 +139,8 @@ class Users
     private function findRightHandRank(Ranks $ranks): ?int
     {
         foreach ($ranks->getAllRanksAsArray() as $id => $rank) {
-            if (($rank['rights'][AllianceRanks::RIGHT_HAND] ?? null) == SwitchInt::ON) {
+            // the founder's rank has every right too, but only the founder has it
+            if ($id !== Ranks::FOUNDER && ($rank['rights'][AllianceRanks::RIGHT_HAND] ?? null) == SwitchInt::ON) {
                 return $id;
             }
         }
@@ -180,28 +182,6 @@ class Users
     private static function isSessionSet(): bool
     {
         return (bool) session('user_id', false) && (bool) session('user_password', false);
-    }
-
-    private function deleteAllianceById(int $allianceId): void
-    {
-        DB::statement(
-            $this->prepareSql(
-                'DELETE ass, a FROM ' . ALLIANCE . ' AS a
-                INNER JOIN ' . ALLIANCE_STATISTICS . ' AS ass ON ass.alliance_statistic_alliance_id = a.alliance_id
-                WHERE a.`alliance_id` = ?;'
-            ),
-            [$allianceId]
-        );
-
-        DB::statement(
-            $this->prepareSql(
-                'UPDATE `' . USERS . "` SET
-                    `ally_id` = 0, `ally_request` = 0, `ally_request_text` = '',
-                    `ally_register_time` = 0, `ally_rank_id` = 0
-                WHERE `ally_id` = ? OR `ally_request` = ?;"
-            ),
-            [$allianceId, $allianceId]
-        );
     }
 
     private function setUserData(): void

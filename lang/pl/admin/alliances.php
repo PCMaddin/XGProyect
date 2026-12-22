@@ -19,7 +19,7 @@ return [
     'al_create_tag' => 'Tag sojuszu',
     'al_create_founder' => 'Założyciel sojuszu',
     'al_create_add' => 'Dodaj sojusz',
-    'al_create_all_fields' => 'Nie udało się utworzyć sojuszu. <br><strong>Prawdopodobne błędy:</strong><br>-Nazwa sojuszu już istnieje.<br>-Tag sojuszu już istnieje.<br>-Nie podano założyciela.',
+    'al_create_all_fields' => 'Nie udało się utworzyć sojuszu. <br><strong>Prawdopodobne błędy:</strong><br>-Nazwa sojuszu już istnieje.<br>-Tag sojuszu już istnieje.<br>-Nie podano założyciela.<br>-Nazwa (3-30 znaków) lub tag (3-8 znaków) jest nieprawidłowy.<br>-Założyciel należy już do sojuszu.',
     'al_create_added' => 'Sojusz dodany',
     'al_create_founder_rank' => 'Przywódca',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => 'Zapisz zmiany',
     'al_error_alliance_name' => '<br>Nieprawidłowa nazwa sojuszu.<br><br><strong>Możliwe przyczyny:</strong><br>-Nazwa już istnieje.<br>-Nazwa sojuszu ma mniej niż 3 znaki<br>-Nazwa sojuszu ma więcej niż 30 znaków',
     'al_error_alliance_tag' => '<br>Nieprawidłowy tag sojuszu.<br><br><strong>Możliwe przyczyny:</strong><br>-Tag już istnieje.<br>-Tag sojuszu ma mniej niż 3 znaki<br>-Tag sojuszu ma więcej niż 8 znaków',
-    'al_error_founder' => 'Nie można ustawić wybranego założyciela. Możliwe, że należy już do innego sojuszu.',
+    'al_error_founder' => 'Nie można ustawić wybranego założyciela: założycielem może zostać tylko członek sojuszu.',
     'al_all_ok_message' => 'Zmiany zostały zapisane!',
     'al_alliance_ranks' => 'Rangi „:alliance”',
     'al_no_ranks' => 'Brak zdefiniowanych rang',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'Zapisz członków',
     'al_delete_members' => 'Usuń członków',
     'al_rank_not_defined' => 'b.d.',
-    'al_cant_delete_last_one' => 'Nie możesz usunąć ostatniego członka sojuszu',
+    'al_cant_remove_founder' => 'Nie można usunąć założyciela. Najpierw ustaw innego członka jako założyciela.',
     'al_back' => 'Wstecz',
     'al_no_members' => 'Nie znaleziono członków',
 ];

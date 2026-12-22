@@ -14,7 +14,5 @@ return [
     'aj_info_description_line6' => '<em>Amassez vos ressources</em> derrière un mur imprenable de défenses planétaires.',
     'aj_info_description_line7' => 'Quoi que vous souhaitiez faire, <em>XG Proyect vous le permet.</em>',
     'aj_info_description_line8' => 'Allez-vous terroriser vos voisins ? Ou semer la peur dans le cœur de ceux qui attaquent les plus faibles ?',
-    'aj_info_team' => 'Équipe',
-    'aj_info_credits' => 'Crédits',
     'aj_info_images' => 'Images',
 ];

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin\Users;
 
+use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Support\Html;
 use App\Models\User;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\ValidationException;
 
 class UserInfoRequest extends FormRequest
@@ -46,10 +48,21 @@ class UserInfoRequest extends FormRequest
             ],
             'password' => ['nullable', 'string', 'min:8'],
             'authlevel' => ['required', 'integer', 'min:0', 'max:3'],
-            'home_planet_id' => ['required', 'integer', 'min:1', 'exists:planets,planet_id'],
-            'current_planet' => ['required', 'integer', 'min:1', 'exists:planets,planet_id'],
-            'ally_id' => ['required', 'integer', 'min:0'],
+            'home_planet_id' => ['required', 'integer', 'min:1', self::placeOf($user)->where('planet_type', PlanetTypesEnumerator::PLANET)],
+            'current_planet' => ['required', 'integer', 'min:1', self::placeOf($user)],
+            'ally_id' => ['required', 'integer', 'min:0', Rule::when($this->integer('ally_id') !== 0, ['exists:alliance,alliance_id'])],
         ];
+    }
+
+    /**
+     * A planet or moon of the player: with another player's as home planet,
+     * the player would play that one.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private static function placeOf(User $user): Exists
+    {
+        return Rule::exists('planets', 'planet_id')->where('planet_user_id', $user->id)->where('planet_destroyed', 0);
     }
 
     /**

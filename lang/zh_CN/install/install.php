@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => '下一步我们将检查你是否可以安装 XGP',
     'requirements_notice' => '下一步我们将开始安装 XGP 🎉',
-    'database_notice' => '下一步我们将开始创建数据表并填充数据。<strong>警告！</strong>下一步将清空数据库！',
+    'database_notice' => '下一步我们将创建数据表并填充数据。<strong>注意！</strong>数据库中不能已有使用此前缀的数据表；如果没有前缀，则不能有任何数据表。',
     'tables_notice' => '下一步我们将创建管理员账号。',
     'admin_notice' => '下一步我们将进行最后的检查。',
     'final_notice' => '全部完成！🎉 前往管理面板吧',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => '无法建立连接。请检查后重试！',
 
     // tables
-    'tables_details' => '数据库的基本结构已创建完成。<br><br><strong>注意</strong> - 此脚本会删除所有现有的数据表及其记录。',
+    'tables_details' => '此步骤会创建游戏的数据表。安装程序不会改动现有的数据表。',
     'results' => '结果日志',
-    'wipe' => '数据库已清空',
     'clear_cache' => '缓存已清除',
     'prepare_config' => '配置已就绪',
     'install' => '基础数据表已就绪',
@@ -73,6 +72,7 @@ return [
     'insert_options' => '选项记录已插入',
     'no_logs' => '没有日志 - 需要刷新页面重新尝试安装。',
     'error_install' => '游戏安装出错！请刷新页面重试！',
+    'tables_not_empty' => '此数据库中已有使用此前缀的数据表（没有前缀时：任何数据表）。没有做任何更改。请使用空数据库或其他前缀；如果不再需要这些数据表，请自行删除。',
     'success_install' => '游戏安装成功！',
 
     // admin

@@ -269,7 +269,6 @@ class GalaxyLib
             'status' => $formattedUsername ?? e($name),
             'username' => $name,
             'current_rank' => $rank,
-            'start' => ((int) floor($rank / 100) * 100) + 1,
             'actions' => $this->usernameActions(),
         ];
     }

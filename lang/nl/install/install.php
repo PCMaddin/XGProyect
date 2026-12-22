@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => 'In de volgende stap controleren we of je XGP kunt installeren',
     'requirements_notice' => 'In de volgende stap beginnen we met de installatie van XGP 🎉',
-    'database_notice' => 'In de volgende stap maken we de tabellen aan en vullen we ze met gegevens. <strong>Let op!</strong> De volgende stap maakt de database leeg!',
+    'database_notice' => 'In de volgende stap maken we de tabellen aan en vullen we ze met gegevens. <strong>Let op!</strong> De database mag nog geen tabellen met dit voorvoegsel bevatten; zonder voorvoegsel helemaal geen.',
     'tables_notice' => 'In de volgende stap maken we het beheerdersaccount aan.',
     'admin_notice' => 'In de volgende stap doen we enkele laatste controles.',
     'final_notice' => 'Klaar! 🎉 Op naar het beheerpaneel',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => 'De verbinding kon niet worden gemaakt. Controleer de gegevens en probeer het opnieuw!',
 
     // tables
-    'tables_details' => 'De basisstructuur van de database is aangemaakt.<br><br><strong>Let op</strong> - dit script verwijdert alle bestaande tabellen en hun gegevens.',
+    'tables_details' => 'In deze stap worden de tabellen van het spel aangemaakt. Het installatieprogramma raakt bestaande tabellen niet aan.',
     'results' => 'Resultatenlog',
-    'wipe' => 'Database leeggemaakt',
     'clear_cache' => 'Cache geleegd',
     'prepare_config' => 'Configuratie klaar',
     'install' => 'Basistabellen klaar',
@@ -73,6 +72,7 @@ return [
     'insert_options' => 'Opties ingevoegd',
     'no_logs' => 'Geen logs - Vernieuw de pagina om de installatie opnieuw te proberen.',
     'error_install' => 'Fout bij het installeren van het spel! Vernieuw de pagina om het opnieuw te proberen!',
+    'tables_not_empty' => 'Deze database bevat al tabellen met dit voorvoegsel (zonder voorvoegsel: tabellen). Er is niets gewijzigd. Gebruik een lege database of een ander voorvoegsel, of verwijder de tabellen zelf als je ze niet meer nodig hebt.',
     'success_install' => 'Het spel is met succes geïnstalleerd!',
 
     // admin

@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => 'À l’étape suivante, nous vérifierons si vous pouvez installer XGP',
     'requirements_notice' => 'À l’étape suivante, nous commencerons l’installation de XGP 🎉',
-    'database_notice' => 'À l’étape suivante, nous créerons les tables et les remplirons de données. <strong>Attention !</strong> L’étape suivante videra la base de données !',
+    'database_notice' => 'À l’étape suivante, nous créerons les tables et les remplirons de données. <strong>Attention !</strong> La base de données ne doit pas encore contenir de tables avec ce préfixe ; sans préfixe, aucune table.',
     'tables_notice' => 'À l’étape suivante, nous créerons le compte administrateur.',
     'admin_notice' => 'À l’étape suivante, nous effectuerons quelques vérifications finales.',
     'final_notice' => 'Tout est prêt ! 🎉 Direction le panneau d’administration',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => 'La connexion n’a pas pu être établie. Vérifiez les paramètres et réessayez !',
 
     // tables
-    'tables_details' => 'La structure de base de la base de données est enfin créée.<br><br><strong>Attention</strong> - ce script supprime toutes les tables existantes et leurs données.',
+    'tables_details' => 'Cette étape crée les tables du jeu. L’installateur ne touche pas aux tables existantes.',
     'results' => 'Journal des résultats',
-    'wipe' => 'Base de données vidée',
     'clear_cache' => 'Cache vidé',
     'prepare_config' => 'Configuration prête',
     'install' => 'Tables de base prêtes',
@@ -73,6 +72,7 @@ return [
     'insert_options' => 'Options insérées',
     'no_logs' => 'Aucun journal - Actualisez la page pour relancer l’installation.',
     'error_install' => 'Erreur lors de l’installation du jeu ! Actualisez la page pour réessayer !',
+    'tables_not_empty' => 'Cette base de données contient déjà des tables avec ce préfixe (sans préfixe : des tables). Rien n’a été modifié. Utilisez une base vide ou un autre préfixe, ou supprimez vous-même les tables si vous n’en avez plus besoin.',
     'success_install' => 'Le jeu a été installé avec succès !',
 
     // admin

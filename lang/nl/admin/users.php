@@ -32,7 +32,8 @@ return [
     'us_create_existing_name' => 'Gebruikersnaam bestaat al<br>',
     'us_create_existing_email' => 'E-mailadres bestaat al<br>',
     'us_create_existing_planet' => 'Planeet bestaat al<br>',
-    'us_create_invalid_password' => 'Ongeldig wachtwoord. Het moet meer dan 4 tekens bevatten<br>',
+    'us_create_invalid_password' => 'Ongeldig wachtwoord. Het moet minstens 8 tekens bevatten<br>',
+    'us_create_invalid_name' => 'Ongeldige naam. De naam moet 3 tot 64 tekens bevatten<br>',
     'us_create_added' => 'Gebruiker toegevoegd met wachtwoord: %s',
 
     // ── Navigation tabs ───────────────────────────────────────────────────────
@@ -139,6 +140,7 @@ return [
     'us_user_shortcuts' => 'Vlootsnelkoppelingen',
     'us_user_dark_matter' => 'Donkere materie',
     'us_error_authlevel' => 'Het gebruikersniveau mag niet leeg zijn en moet tussen 0 en 3 liggen',
+    'us_error_alliance_founder' => 'De speler is oprichter van de alliantie en kan die niet verlaten. Maak in de alliantie eerst een ander lid oprichter.',
 
     // ── Settings page ─────────────────────────────────────────────────────────
     'us_settings_title' => '":user" — Instellingen',

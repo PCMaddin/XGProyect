@@ -19,7 +19,7 @@ return [
     'al_create_tag' => 'Allianz-Tag',
     'al_create_founder' => 'Allianzgründer',
     'al_create_add' => 'Allianz hinzufügen',
-    'al_create_all_fields' => 'Die Allianz konnte nicht erstellt werden. <br><strong>Mögliche Fehler:</strong><br>-Der Allianzname existiert bereits.<br>-Der Allianz-Tag existiert bereits.<br>-Kein Gründer angegeben.',
+    'al_create_all_fields' => 'Die Allianz konnte nicht erstellt werden. <br><strong>Mögliche Fehler:</strong><br>-Der Allianzname existiert bereits.<br>-Der Allianz-Tag existiert bereits.<br>-Kein Gründer angegeben.<br>-Name (3-30 Zeichen) oder Tag (3-8 Zeichen) ist ungültig.<br>-Der Gründer ist bereits in einer Allianz.',
     'al_create_added' => 'Allianz hinzugefügt',
     'al_create_founder_rank' => 'Anführer',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => 'Änderungen speichern',
     'al_error_alliance_name' => '<br>Ungültiger Allianzname.<br><br><strong>Mögliche Gründe:</strong><br>-Der Name existiert bereits.<br>-Der Allianzname ist kürzer als 3 Zeichen<br>-Der Allianzname ist länger als 30 Zeichen',
     'al_error_alliance_tag' => '<br>Ungültiger Allianz-Tag.<br><br><strong>Mögliche Gründe:</strong><br>-Der Tag existiert bereits.<br>-Der Allianz-Tag ist kürzer als 3 Zeichen<br>-Der Allianz-Tag ist länger als 8 Zeichen',
-    'al_error_founder' => 'Der gewählte Gründer kann nicht gesetzt werden. Möglicherweise gehört er bereits einer anderen Allianz an.',
+    'al_error_founder' => 'Der gewählte Gründer kann nicht gesetzt werden: Gründer kann nur ein Mitglied der Allianz werden.',
     'al_all_ok_message' => 'Änderungen erfolgreich gespeichert!',
     'al_alliance_ranks' => 'Ränge von ":alliance"',
     'al_no_ranks' => 'Keine Ränge definiert',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'Mitglieder speichern',
     'al_delete_members' => 'Mitglieder löschen',
     'al_rank_not_defined' => 'k. A.',
-    'al_cant_delete_last_one' => 'Du kannst das letzte Mitglied der Allianz nicht löschen',
+    'al_cant_remove_founder' => 'Der Gründer kann nicht entfernt werden. Bestimme zuerst ein anderes Mitglied zum Gründer.',
     'al_back' => 'Zurück',
     'al_no_members' => 'Keine Mitglieder gefunden',
 ];

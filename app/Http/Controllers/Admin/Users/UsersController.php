@@ -8,10 +8,12 @@ use App\Services\Account\AccountEraser;
 use App\Support\Html;
 use App\Http\Requests\Admin\Users\UserInfoRequest;
 use App\Http\Requests\Admin\Users\UserSettingsRequest;
+use App\Models\Alliance;
 use App\Models\User;
 use App\Services\Admin\PlayerChoices;
 use App\Services\Admin\StaffRanks;
 use App\Services\Admin\UsersManagementService;
+use App\Services\Game\VacationModeService;
 use App\Services\SettingsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -31,6 +33,7 @@ class UsersController extends BaseController
     public function __construct(
         private readonly UsersManagementService $usersManagement,
         private readonly SettingsService $settings,
+        private readonly VacationModeService $vacationMode,
     ) {
     }
 
@@ -106,6 +109,11 @@ class UsersController extends BaseController
             $errors++;
         }
 
+        if ($name !== '' && (mb_strlen($name) < 3 || mb_strlen($name) > 64)) {
+            $error .= (string) __('admin/users.us_create_invalid_name');
+            $errors++;
+        }
+
         if (!Functions::validEmail(strip_tags($email))) {
             $error .= (string) __('admin/users.us_create_invalid_email');
             $errors++;
@@ -134,14 +142,19 @@ class UsersController extends BaseController
 
         if ($request->has('password_check')) {
             $pass = Functions::generatePassword();
-        } elseif (strlen($pass) < 4) {
+        } elseif (strlen($pass) < 8) {
             $error .= (string) __('admin/users.us_create_invalid_password');
             $errors++;
         }
 
+        if ($errors === 0 && !$this->usersManagement->createUser($name, $email, $auth, $pass, $galaxy, $system, $planet)) {
+            // the position can be reserved by a relocation
+            $error = (string) __('admin/users.us_create_existing_planet');
+            $errors++;
+        }
+
         if ($errors === 0) {
-            $this->usersManagement->createUser($name, $email, $auth, $pass, $galaxy, $system, $planet);
-            session()->flash('success', strtr((string) __('admin/users.us_create_added'), ['%s' => $pass]));
+            session()->flash('success', strtr((string) __('admin/users.us_create_added'), ['%s' => e($pass)]));
         } else {
             session()->flash('warning', '<br>' . $error);
         }
@@ -191,25 +204,18 @@ class UsersController extends BaseController
         $newAllyId = (int) $validated['ally_id'];
         $allyChanged = (int) $user->ally_id !== $newAllyId;
 
+        // an alliance needs its founder: the alliance editor names another
+        if ($allyChanged && Alliance::where('alliance_id', $user->ally_id)->where('alliance_owner', $user->id)->exists()) {
+            session()->flash('danger', __('admin/users.us_error_alliance_founder'));
+
+            return redirect()->route('admin.users.info', $user->id);
+        }
+
         $updateData = [
             'name' => $validated['username'],
             'email' => $validated['email'],
-            'home_planet_id' => $validated['home_planet_id'],
             'current_planet' => $validated['current_planet'],
-            'ally_id' => $newAllyId,
-        ];
-
-        if ($allyChanged && $newAllyId > 0) {
-            $updateData['ally_rank_id'] = 1;
-            $updateData['ally_register_time'] = time();
-        }
-
-        if ($allyChanged && $newAllyId === 0) {
-            $updateData['ally_rank_id'] = 0;
-            $updateData['ally_request'] = 0;
-            $updateData['ally_request_text'] = '';
-            $updateData['ally_register_time'] = 0;
-        }
+        ] + self::homeUpdates((int) $validated['home_planet_id']) + ($allyChanged ? self::allianceUpdates($newAllyId) : []);
 
         // the model's password mutator hashes it (hashing here as well made
         // the new password unusable)
@@ -242,7 +248,7 @@ class UsersController extends BaseController
             'planet_sort_options' => $this->planetSortOptions(),
             'planet_sort_sequence_options' => $this->planetSortSequenceOptions(),
             'vacation_until' => ($prefs && $prefs->preference_vacation_mode > 0)
-                ? date($dateFormat, (int) $prefs->preference_vacation_mode)
+                ? date($dateFormat, (int) $prefs->preference_vacation_mode + VACATION_TIME_FORCED * ONE_DAY)
                 : null,
         ]);
     }
@@ -258,37 +264,26 @@ class UsersController extends BaseController
 
         $vacationOn = $request->input('preference_vacations_status') === 'on';
         $deleteOn = $request->input('preference_delete_mode') === 'on';
-        $vacationTime = Functions::getDefaultVacationTime();
         $currentPrefs = DB::table('preferences')->where('preference_user_id', $user->id)->first();
-        $wasOnVacation = $currentPrefs && $currentPrefs->preference_vacation_mode > 0;
+        // each keeps the time it was switched on: the vacation can end two
+        // days, the account is deleted seven days after it
+        $vacationSince = (int) ($currentPrefs->preference_vacation_mode ?? 0);
+        $deletionSince = (int) ($currentPrefs->preference_delete_mode ?? 0);
+        $wasOnVacation = $vacationSince > 0;
 
         DB::table('preferences')->where('preference_user_id', $user->id)->update([
             'preference_spy_probes' => $request->integer('preference_spy_probes', 0),
             'preference_planet_sort' => $request->integer('preference_planet_sort', 0),
             'preference_planet_sort_sequence' => $request->integer('preference_planet_sort_sequence', 0),
-            'preference_vacation_mode' => $vacationOn ? $vacationTime : null,
-            'preference_delete_mode' => $deleteOn ? time() : null,
+            'preference_vacation_mode' => $vacationOn ? ($vacationSince ?: time()) : null,
+            'preference_delete_mode' => $deleteOn ? ($deletionSince ?: time()) : null,
         ]);
 
         if ($wasOnVacation && !$vacationOn) {
-            DB::table('planets')->where('planet_user_id', $user->id)->update([
-                'planet_last_update' => time(),
-                'planet_building_metal_mine_percent' => 10,
-                'planet_building_crystal_mine_percent' => 10,
-                'planet_building_deuterium_sintetizer_percent' => 10,
-                'planet_building_solar_plant_percent' => 10,
-                'planet_building_fusion_reactor_percent' => 10,
-                'planet_ship_solar_satellite_percent' => 10,
-            ]);
+            DB::table('planets')->where('planet_user_id', $user->id)
+                ->update($this->vacationMode->producerPercents(10) + ['planet_last_update' => time()]);
         } elseif (!$wasOnVacation && $vacationOn) {
-            DB::table('planets')->where('planet_user_id', $user->id)->update([
-                'planet_building_metal_mine_percent' => 0,
-                'planet_building_crystal_mine_percent' => 0,
-                'planet_building_deuterium_sintetizer_percent' => 0,
-                'planet_building_solar_plant_percent' => 0,
-                'planet_building_fusion_reactor_percent' => 0,
-                'planet_ship_solar_satellite_percent' => 0,
-            ]);
+            DB::table('planets')->where('planet_user_id', $user->id)->update($this->vacationMode->producerPercents(0));
         }
 
         session()->flash('success', __('admin/users.us_all_ok_message'));
@@ -317,6 +312,41 @@ class UsersController extends BaseController
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
+
+    /**
+     * The home planet with its coordinates: the messages and lists of
+     * members show those of the account.
+     *
+     * @return array<string, mixed>
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private static function homeUpdates(int $planetId): array
+    {
+        $home = DB::table('planets')->where('planet_id', $planetId)->first(['planet_galaxy', 'planet_system', 'planet_planet']);
+
+        return ['home_planet_id' => $planetId] + ($home === null ? [] : [
+            'galaxy' => $home->planet_galaxy,
+            'system' => $home->planet_system,
+            'planet' => $home->planet_planet,
+        ]);
+    }
+
+    /**
+     * A newcomer of the alliance, or in none (0).
+     *
+     * @return array<string, mixed>
+     */
+    private static function allianceUpdates(int $allianceId): array
+    {
+        return [
+            'ally_id' => $allianceId,
+            'ally_rank_id' => $allianceId > 0 ? 1 : 0,
+            'ally_register_time' => $allianceId > 0 ? time() : 0,
+            'ally_request' => 0,
+            'ally_request_text' => '',
+        ];
+    }
 
     /**
      * @return array<int, array{role_id: int, selected: bool, role_name: string, disabled: bool}>

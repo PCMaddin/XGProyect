@@ -16,7 +16,7 @@ return [
     // next step notices
     'index_notice' => 'W następnym kroku sprawdzimy, czy możesz zainstalować XGP',
     'requirements_notice' => 'W następnym kroku zaczniemy instalować XGP 🎉',
-    'database_notice' => 'W następnym kroku zaczniemy tworzyć tabele i wypełniać je danymi. <strong>Uwaga!</strong> Następny krok wyczyści bazę danych!',
+    'database_notice' => 'W następnym kroku utworzymy tabele i wypełnimy je danymi. <strong>Uwaga!</strong> Baza danych nie może jeszcze zawierać tabel z tym prefiksem, a bez prefiksu żadnych tabel.',
     'tables_notice' => 'W następnym kroku utworzymy konto administratora.',
     'admin_notice' => 'W następnym kroku wykonamy ostatnie sprawdzenia.',
     'final_notice' => 'Gotowe! 🎉 Przejdźmy do panelu administratora',
@@ -60,9 +60,8 @@ return [
     'db_connect_fail' => 'Nie udało się nawiązać połączenia. Sprawdź dane i spróbuj ponownie!',
 
     // tables
-    'tables_details' => 'Podstawowa struktura bazy danych została utworzona.<br><br><strong>Uwaga</strong> - ten skrypt usunie wszystkie istniejące tabele wraz z ich rekordami.',
+    'tables_details' => 'W tym kroku powstają tabele gry. Instalator nie rusza istniejących tabel.',
     'results' => 'Dziennik wyników',
-    'wipe' => 'Baza danych wyczyszczona',
     'clear_cache' => 'Pamięć podręczna wyczyszczona',
     'prepare_config' => 'Konfiguracja gotowa',
     'install' => 'Tabele podstawowe gotowe',
@@ -73,6 +72,7 @@ return [
     'insert_options' => 'Rekordy opcji dodane',
     'no_logs' => 'Brak wpisów - odśwież stronę, aby ponowić instalację.',
     'error_install' => 'Błąd instalacji gry! Odśwież stronę, aby spróbować ponownie!',
+    'tables_not_empty' => 'Ta baza danych zawiera już tabele z tym prefiksem (bez prefiksu: jakiekolwiek tabele). Niczego nie zmieniono. Użyj pustej bazy lub innego prefiksu albo usuń tabele samodzielnie, jeśli nie są już potrzebne.',
     'success_install' => 'Gra została zainstalowana!',
 
     // admin

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services\Admin;
 
 use App\Http\Requests\Admin\AllianceRankRequest;
-use App\Models\User;
 use App\Services\Game\AllianceRankService;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
@@ -22,33 +21,6 @@ class AlliancesService
         private readonly SettingsService $settings,
         private readonly AllianceRankService $rankService,
     ) {
-    }
-
-    public function createAlliance(string $allianceName, string $allianceTag, int $allianceFounder): void
-    {
-        try {
-            DB::transaction(function () use ($allianceName, $allianceTag, $allianceFounder): void {
-                $time = time();
-                $rightsString = '[{"rank":"' . (string) __('admin/alliances.al_create_founder_rank') . '","rights":{"1":1,"2":1,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1,"9":1}},{"rank":"Newcomer","rights":{"1":0,"2":0,"3":0,"4":0,"5":0,"6":0,"7":0,"8":0,"9":0}}]';
-
-                $allianceId = DB::table('alliance')->insertGetId([
-                    'alliance_name' => $allianceName,
-                    'alliance_tag' => $allianceTag,
-                    'alliance_owner' => $allianceFounder,
-                    'alliance_register_time' => $time,
-                    'alliance_ranks' => $rightsString,
-                ]);
-
-                DB::table('alliance_statistics')->insert(['alliance_statistic_alliance_id' => $allianceId]);
-
-                User::where('id', $allianceFounder)->update([
-                    'ally_id' => $allianceId,
-                    'ally_register_time' => $time,
-                ]);
-            });
-        } catch (\Exception $e) {
-            // transaction rolled back automatically
-        }
     }
 
     public function loadAllianceWithStats(int $id): \stdClass

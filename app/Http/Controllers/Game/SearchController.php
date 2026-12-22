@@ -97,7 +97,8 @@ class SearchController extends BaseController
      */
     private function runSearch(string $searchType, string $searchText): array
     {
-        $like = '%' . $searchText . '%';
+        // % and _ are characters to look for, not wildcards
+        $like = '%' . addcslashes($searchText, '%_\\') . '%';
 
         return match ($searchType) {
             'allianceTag' => $this->fetchRows(
@@ -189,7 +190,7 @@ class SearchController extends BaseController
         }
 
         return $this->formatService->link(
-            'game.php?page=statistics&start=' . $userRank,
+            'game.php?page=highscore&range=' . $userRank,
             $this->formatService->prettyNumber($userRank)
         );
     }
@@ -199,13 +200,13 @@ class SearchController extends BaseController
         $chatLink = $this->formatService->link(
             'game.php?page=chat&playerId=' . $userId,
             Functions::setImage(asset(self::MESSAGE_ICON), __('game/search.sh_tip_write')),
-            __('game/search.sh_tip_apply')
+            __('game/search.sh_tip_write')
         );
 
         $buddyLink = $this->formatService->link(
             '#',
             Functions::setImage(asset(self::BUDDY_ICON), __('game/search.sh_tip_buddy_request')),
-            __('game/search.sh_tip_apply'),
+            __('game/search.sh_tip_buddy_request'),
             'onClick="f(\'game.php?page=buddies&mode=2&u=' . $userId . '\', \'' . __('game/search.sh_tip_buddy_request') . '\')"'
         );
 
