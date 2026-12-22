@@ -5,59 +5,73 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Requests\Admin\AnnouncementRequest;
-use App\Mail\Announcement;
 use App\Models\User;
+use App\Services\Admin\MailAnnouncements;
 use App\Services\FormatService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Mail\SentMessage;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Mail;
-use Throwable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use App\Core\Enumerators\MessagesEnumerator;
 use App\Core\Enumerators\UserRanksEnumerator as UserRanks;
-use App\Libraries\Functions;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 class AnnouncementController extends BaseController
 {
+    /** mails sent with the click itself; the scheduler sends the rest */
+    private const AT_ONCE = 50;
+
+    private const AT_ONCE_SECONDS = 10;
+
+    /** so many messages in one INSERT */
+    private const CHUNK = 200;
+
     public function __construct(
         private readonly FormatService $formatService,
+        private readonly MailAnnouncements $mails,
     ) {
     }
 
     public function index(): View
     {
-        return view('admin.announcement');
+        return view('admin.announcement', ['mailings' => $this->mails->latest()]);
     }
 
     public function send(AnnouncementRequest $request): RedirectResponse
     {
-        // bots read nothing, and their addresses do not exist
-        $players = User::select('id', 'name', 'email')->where('user_is_bot', false)->get();
-        // many mails take a while
-        set_time_limit(600);
-
         if ($request->filled('message')) {
-            $this->sendMessages($request, $players);
+            $this->sendMessages($request);
         }
 
         if ($request->filled('mail')) {
-            $this->sendEmails($request, $players);
+            $this->mails->add(
+                (string) $request->string('subject') ?: (string) __('admin/announcement.an_none'),
+                (string) $request->string('text'),
+                time()
+            );
+            $this->mails->send(self::AT_ONCE, self::AT_ONCE_SECONDS);
+            session()->flash('info', __('admin/announcement.an_mail_started'));
+        }
+
+        return redirect()->route('admin.announcement');
+    }
+
+    public function cancel(int $id): RedirectResponse
+    {
+        if ($this->mails->cancel($id, time())) {
+            session()->flash('success', __('admin/announcement.an_state_cancelled'));
         }
 
         return redirect()->route('admin.announcement');
     }
 
     /**
-     * @param Collection<int, User> $players
-     *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
-    private function sendMessages(AnnouncementRequest $request, Collection $players): void
+    private function sendMessages(AnnouncementRequest $request): void
     {
         $user = $request->user();
 
@@ -71,68 +85,29 @@ class AnnouncementController extends BaseController
             : $this->getMessageColor()[$user->authlevel];
 
         $level = (string) ((array) __('admin/global.user_level'))[$user->authlevel];
-        $time = time();
-
-        $from = $this->formatService->customColor($level, $color);
         // messages are shown as HTML: the admin's text is text, in the chosen colour
-        $subject = $this->formatService->customColor(
-            e((string) $request->string('subject') ?: (string) __('admin/announcement.an_none')),
-            $color
-        );
         $message = $this->formatService->customColor(nl2br(e((string) $request->string('text'))), $color);
+        $row = [
+            'message_sender' => (int) $user->id,
+            'message_time' => time(),
+            'message_type' => MessagesEnumerator::GENERAL,
+            'message_from' => $this->formatService->customColor($level, $color),
+            'message_subject' => $this->formatService->customColor(
+                e((string) $request->string('subject') ?: (string) __('admin/announcement.an_none')),
+                $color
+            ),
+        ];
 
-        foreach ($players as $player) {
-            Functions::sendMessage(
-                (int) $player->id,
-                (int) $user->id,
-                $time,
-                MessagesEnumerator::GENERAL,
-                $from,
-                $subject,
-                strtr($message, ['%player%' => $this->formatService->strongText(e($player->name))]),
-                true
-            );
-        }
+        set_time_limit(600);
+        // bots read nothing
+        User::select('id', 'name')->where('user_is_bot', false)->chunkById(self::CHUNK, function (Collection $players) use ($row, $message): void {
+            DB::table('messages')->insert(array_values($players->map(fn (User $player): array => $row + [
+                'message_receiver' => $player->id,
+                'message_text' => strtr($message, ['%player%' => $this->formatService->strongText(e($player->name))]),
+            ])->all()));
+        });
 
         session()->flash('success', __('admin/announcement.an_sent'));
-    }
-
-    /**
-     * @param Collection<int, User> $players
-     */
-    private function sendEmails(AnnouncementRequest $request, Collection $players): void
-    {
-        $results = [];
-
-        foreach ($players as $index => $player) {
-            // one address that fails must not stop the others
-            try {
-                $result = Mail::to($player->email, $player->name)->send(new Announcement(
-                    (string) $request->string('subject'),
-                    strtr((string) $request->string('text'), ['%player%' => $this->formatService->strongText($player->name)])
-                ));
-            } catch (Throwable $e) {
-                report($e);
-                $result = null;
-            }
-
-            $results[] = $player->name . ': ' . ($result instanceof SentMessage
-                ? __('admin/announcement.an_email_sent')
-                : __('admin/announcement.an_email_failed'));
-
-            // Throttle: pause after every 20 emails to prevent flooding
-            if ($index > 0 && $index % 20 === 0) {
-                sleep(1);
-            }
-        }
-
-        session()->flash(
-            'info',
-            strtr(
-                __('admin/announcement.an_delivery_result'),
-                ['%s' => implode('<br>', $results)]
-            )
-        );
     }
 
     private function isValidColor(string $color): bool

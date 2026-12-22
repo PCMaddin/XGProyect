@@ -85,6 +85,49 @@
             </div>
         </div>
     </form>
+
+    @if ($mailings !== [])
+    <div class="row justify-content-center">
+        <div class="col-xl-8 col-lg-10">
+            <x-admin.card title="{{ __('admin/announcement.an_mailings') }}">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead>
+                            <tr>
+                                <th>{{ __('admin/announcement.an_date') }}</th>
+                                <th>{{ __('admin/announcement.an_subject') }}</th>
+                                <th>{{ __('admin/announcement.an_sent_count') }}</th>
+                                <th>{{ __('admin/announcement.an_failed_count') }}</th>
+                                <th>{{ __('admin/announcement.an_state') }}</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($mailings as $mailing)
+                            @php $running = $mailing->status === \App\Models\MailAnnouncement::RUNNING; @endphp
+                            <tr>
+                                <td>{{ date('Y-m-d H:i', $mailing->created_at) }}</td>
+                                <td>{{ $mailing->subject }}</td>
+                                <td>{{ $mailing->sent }} / {{ $mailing->total }}</td>
+                                <td>{{ $mailing->failed }}</td>
+                                <td>{{ __('admin/announcement.an_state_' . ($running && $mailing->tries > 0 ? 'waiting' : $mailing->status)) }}</td>
+                                <td class="text-right">
+                                    @if ($running)
+                                    <form action="{{ route('admin.announcement.cancel', $mailing->id) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">{{ __('admin/announcement.an_cancel') }}</button>
+                                    </form>
+                                    @endif
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </x-admin.card>
+        </div>
+    </div>
+    @endif
 </div>
 
 @push('styles')

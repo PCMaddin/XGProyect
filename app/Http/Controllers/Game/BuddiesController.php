@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Support\Concerns\HydratesModels;
 use App\Enums\Module;
+use App\Services\Game\BuddyPlayers;
 use App\Services\TimingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -44,6 +45,9 @@ class BuddiesController extends BaseController
 
     private Buddy $buddy;
 
+    /** @var array<int, array<string, mixed>> the players of the list, by id */
+    private array $players = [];
+
     public function __construct(private TimingService $timingService)
     {
     }
@@ -60,6 +64,8 @@ class BuddiesController extends BaseController
         if ($response !== null) {
             return $response;
         }
+
+        $this->players = app(BuddyPlayers::class)->listOf($this->userId());
 
         return view('buddies.view', [
             'list_of_requests_received' => $this->mapEntities($this->buddy->getReceivedRequests()),
@@ -319,24 +325,13 @@ class BuddiesController extends BaseController
             ? $this->asInt($buddy->buddy_receiver)
             : $this->asInt($buddy->buddy_sender);
 
-        $row = DB::selectOne(
-            $this->prepareSql(
-                'SELECT u.`id`, u.`name`, u.`galaxy`, u.`system`, u.`planet`, u.`onlinetime`,
-                    a.`alliance_id`, a.`alliance_name`
-                FROM `' . USERS . '` AS u
-                LEFT JOIN `' . ALLIANCE . '` AS a ON a.`alliance_id` = u.`ally_id`
-                WHERE u.`id` = ?;'
-            ),
-            [$idToGet]
-        );
+        $data = $this->players[$idToGet] ?? null;
 
         // The referenced player may have been deleted; skip the orphaned row
         // instead of dereferencing null (the legacy code fatally errored here).
-        if (!is_object($row)) {
+        if ($data === null) {
             return null;
         }
-
-        $data = get_object_vars($row);
 
         return [
             'id' => $this->asInt($data['id'] ?? 0),

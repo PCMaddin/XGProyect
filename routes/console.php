@@ -55,6 +55,13 @@ Schedule::command('xgp:tick')
     ->everyMinute()
     ->runInBackground();
 
+// announcements to all players by mail, a part every minute; in the
+// background, a slow mail server holds up nothing else
+Schedule::command('xgp:announcements:send')
+    ->everyMinute()
+    ->withoutOverlapping(10)
+    ->runInBackground();
+
 // every database to the other server, see config/offsite.php
 Schedule::command('xgp:backup:run')
     ->dailyAt((string) config('offsite.time'))

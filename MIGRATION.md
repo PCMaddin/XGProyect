@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.481 PHPUnit-Tests (273 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.488 PHPUnit-Tests (274 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -3162,6 +3162,18 @@ Baseline-Einträge.
     Serverfehler, dazu eine Neuinstallation mit `deploy.sh`, ein Update der
     vorigen Version und Sichern, Archivieren und Zurückholen eines
     Universums mit echtem restic.
+
+- ✅ **Rundschreiben in Teilen, Freundesliste in einer Abfrage**: E-Mails an
+  alle gingen in einem einzigen Seitenaufruf hinaus, der nach zehn Minuten
+  endete; wer danach kam, bekam nichts, und ein zweiter Versuch schrieb den
+  ersten doppelt. Jetzt merkt sich `mail_announcements` nach jeder Mail den
+  Stand, und `xgp:announcements:send` macht jede Minute weiter. Ist der
+  Mailserver weg, wird niemand übersprungen. Der Admin sieht den Stand und
+  kann abbrechen. Nachrichten im Spiel werden zu je 200 eingetragen statt
+  einzeln. Die Freundesliste fragte je Eintrag einmal die Datenbank; jetzt
+  holt sie alle Spieler auf einmal.
+  Gemessen mit 100.000 Spielern: Klick mit Spielnachricht an alle und den
+  ersten 50 Mails 6,6 s; Versandlauf mit gleichbleibend rund 40 MB Speicher.
 
 ## Smoke-Test gegen eine echte Datenbank
 

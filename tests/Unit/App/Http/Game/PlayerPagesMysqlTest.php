@@ -271,6 +271,31 @@ class PlayerPagesMysqlTest extends MysqlTestCase
         $this->assertSame(1, DB::table('acs_members')->where('acs_group_id', $group)->where('acs_user_id', $this->other->id)->count());
     }
 
+    /**
+     * Regression: the page asked the database once for every buddy.
+     */
+    public function testTheBuddyListTakesTheSameQueriesForAnyLength(): void
+    {
+        $queries = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->playing()->get('/game.php?page=buddies')->assertOk()->assertSee('Other');
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        DB::table('buddys')->insert(['buddy_sender' => $this->player->id, 'buddy_receiver' => $this->other->id, 'buddy_status' => 1, 'buddy_request_text' => '']);
+        $queries();
+        $one = $queries();
+
+        foreach (range(1, 5) as $n) {
+            DB::table('buddys')->insert(['buddy_sender' => $this->register('Friend' . $n)->id, 'buddy_receiver' => $this->player->id, 'buddy_status' => $n % 2, 'buddy_request_text' => 'hi']);
+        }
+
+        $this->assertSame($one, $queries());
+        $this->playing()->get('/game.php?page=buddies')->assertSee('Friend1')->assertSee('Friend2');
+    }
+
     private function playing(): static
     {
         (new ReflectionProperty(Users::class, 'instance'))->setValue(null, null);

@@ -98,6 +98,7 @@ bis du es mit `adopt` (Schritt 2) übernommen hast.
 | `xgp:instance:monthly` | öffnet das Universum des Monats (läuft per Scheduler) |
 | `xgp:instance:close-ended` | schließt Universen, deren Saison vorbei ist (läuft per Scheduler alle fünf Minuten) |
 | `xgp:wax:check` | schreibt WAX-Zahlungen gut (läuft per Scheduler jede Minute) |
+| `xgp:announcements:send {slug?}` | verschickt den nächsten Teil der E-Mail-Rundschreiben (läuft per Scheduler jede Minute) |
 | `xgp:tick` | berechnet in jedem offenen Universum Flotten, Umzüge, Auktionen, Statistik, Aufräumen, Backup und Bots (läuft per Scheduler jede Minute) |
 
 `php artisan <befehl> --help` zeigt alle Optionen.
@@ -951,7 +952,16 @@ Die Admin-Backups (Admin → Backup) enthalten alle Daten. Ihre
 Aufbewahrung stellst du dort ein; nenne sie in der Datenschutzerklärung.
 Dasselbe gilt für die Sicherungen außer Haus (`XGP_BACKUP_KEEP_DAILY`,
 `…_WEEKLY`, `…_MONTHLY`) und das Archiv eines geschlossenen Universums, das
-bis zum Löschen des Snapshots bleibt. Rundschreiben per E-Mail (Admin →
+bis zum Löschen des Snapshots bleibt.
+
+**Rundschreiben an alle Spieler** (Admin → Rundschreiben) stehen im Spiel
+sofort bei jedem im Postfach. E-Mails gehen nach und nach hinaus: die
+ersten 50 mit dem Klick, der Rest über den Scheduler, höchstens
+`XGP_ANNOUNCEMENT_MAILS_PER_MINUTE` je Minute und Universum (Standard 600;
+nach dem Limit deines Mailanbieters richten). Die Seite zeigt den Stand und
+lässt ein laufendes abbrechen. Ohne Cron bleibt es bei den ersten 50. Nimmt
+der Mailserver nichts an, wird es eine Stunde lang jede Minute erneut
+versucht. Nach 90 Tagen wird der Eintrag gelöscht. Rundschreiben per E-Mail (Admin →
 Rundschreiben) sind für Mitteilungen zum Spiel gedacht; Werbung per E-Mail
 braucht die Einwilligung der Spieler (§ 7 UWG), die das Spiel nicht einholt.
 

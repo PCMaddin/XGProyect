@@ -1,6 +1,10 @@
 <?php
 
 return [
+    // announcements to all players (Admin → Announcement): the scheduler sends
+    // so many a minute and universe; mail providers limit how many they take
+    'announcements_per_minute' => (int) env('XGP_ANNOUNCEMENT_MAILS_PER_MINUTE', 600),
+
 
     /*
     |--------------------------------------------------------------------------
