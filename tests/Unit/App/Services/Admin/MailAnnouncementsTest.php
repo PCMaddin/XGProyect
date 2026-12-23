@@ -164,6 +164,39 @@ class MailAnnouncementsTest extends DatabaseTestCase
     }
 
     /**
+     * Regression: the line breaks were lost, and after a blank line and an
+     * indented one the rest of the mail, button and all, came out as code.
+     */
+    public function testTheMailKeepsTheLinesAndTheButton(): void
+    {
+        Mail::fake();
+        $this->announcements->add('News', "One\r\n\r\n    Two <b>x</b>", time());
+        $this->announcements->send(1, 10);
+
+        Mail::assertSent(Announcement::class, static function (Announcement $mail): bool {
+            $html = $mail->render();
+
+            return preg_match('#One<br[^>]*><br[^>]*>\s*Two &lt;b&gt;x&lt;/b&gt;</td>#', $html) === 1 && !str_contains($html, '<code') && str_contains($html, 'button-primary');
+        });
+    }
+
+    /**
+     * Regression: an address nobody confirmed may be a stranger's.
+     */
+    public function testAnUnconfirmedAddressGetsNoMail(): void
+    {
+        DB::table('options')->updateOrInsert(['name' => \App\Services\Account\EmailVerification::OPTION], ['value' => '1']);
+        $this->app->forgetScopedInstances();
+        DB::table('users')->where('id', '>', 2)->update(['email_verified_at' => null]);
+        DB::table('users')->where('id', 4)->update(['authlevel' => 3]);
+        $announcements = app(MailAnnouncements::class);
+
+        $this->assertSame(3, $announcements->add('News', 'x', time())->total);
+        $announcements->send(100, 10);
+        $this->assertSame(['p1@example.com', 'p2@example.com', 'p4@example.com'], $this->got);
+    }
+
+    /**
      * @return array{0: string, 1: int, 2: int}
      */
     private function state(int $id): array
@@ -176,7 +209,7 @@ class MailAnnouncementsTest extends DatabaseTestCase
     private function players(int $from, int $to): void
     {
         foreach (range($from, $to) as $id) {
-            DB::table('users')->insert(['id' => $id, 'name' => 'p' . $id, 'email' => 'p' . $id . '@example.com', 'password' => 'x', 'home_planet_id' => $id, 'current_planet' => $id]);
+            DB::table('users')->insert(['id' => $id, 'name' => 'p' . $id, 'email' => 'p' . $id . '@example.com', 'password' => 'x', 'home_planet_id' => $id, 'current_planet' => $id, 'email_verified_at' => '2026-01-01 00:00:00']);
         }
     }
 }

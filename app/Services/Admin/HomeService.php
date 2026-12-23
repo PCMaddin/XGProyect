@@ -6,7 +6,6 @@ namespace App\Services\Admin;
 
 use App\Support\Concerns\ReadsMixedValues;
 use App\Services\FormatService;
-use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -19,7 +18,6 @@ class HomeService
     use ReadsMixedValues;
 
     public function __construct(
-        private readonly SettingsService $settings,
         private readonly FormatService $formatService,
     ) {
     }
@@ -68,18 +66,13 @@ class HomeService
                 $latestVersion = $response->json('version');
 
                 return is_string($latestVersion) &&
-                    version_compare($this->settings->getString('version'), $latestVersion, '<');
+                    version_compare(self::asString(config('version.files')), $latestVersion, '<');
             }
 
             return false;
         } catch (Throwable) {
             return false;
         }
-    }
-
-    public function hasPendingUpdate(): bool
-    {
-        return $this->settings->getString('version') !== config('version.files');
     }
 
     public function getDbVersion(): string

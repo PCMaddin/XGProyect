@@ -27,7 +27,6 @@ return [
     'hm_errors' => 'サーバーにエラーがあります。<a href="/admin/errors">こちら</a>をクリックして確認できます',
     'hm_old_version' => '新しいバージョンがあります。<a href="https://github.com/XGProyect/XGProyect/releases" target="_blank">こちら</a>をクリックしてダウンロードしてください。',
     'hm_all_ok' => 'アップデートや警告はありません',
-    'hm_update_required' => 'システムと DB のバージョンが異なります。問題を避けるため<a href="/admin/update"><strong>今すぐアップデート！</strong></a>してください。',
     'hm_credits' => 'クレジット',
     'hm_proyect_leader' => 'プロジェクトリーダー',
     'hm_principal_contributors' => '主な貢献者',

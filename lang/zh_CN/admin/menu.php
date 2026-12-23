@@ -13,7 +13,6 @@ return [
 
     // pages
     'server' => '服务器设置',
-    'mailing' => '邮件设置',
     'modules' => '服务器功能',
     'planets' => '新星球设置',
     'expeditions' => '探险几率',
@@ -38,7 +37,6 @@ return [
     'announcement' => '公告',
     'ban' => '封禁',
     'rebuildhighscores' => '重建排行榜',
-    'update' => '更新',
     'repair' => '修复 / 优化表',
     'reset' => '重置宇宙',
 

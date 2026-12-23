@@ -57,7 +57,7 @@ class DatabaseController extends BaseController
 
             if (!InstallRequirements::isSupportedDatabaseVersion($serverVersion)) {
                 return back()
-                    ->withInput()
+                    ->withInput($request->except('password'))
                     ->with('danger', __('install/install.db_version_fail', [
                         'version' => InstallRequirements::MINIMUM_DATABASE_VERSION,
                         'current' => InstallRequirements::extractDatabaseVersion($serverVersion) ?? $serverVersion,
@@ -69,7 +69,7 @@ class DatabaseController extends BaseController
             }
         } catch (Exception $e) {
             return back()
-                ->withInput()
+                ->withInput($request->except('password'))
                 ->with('danger', __('install/install.db_connect_fail'));
         }
 

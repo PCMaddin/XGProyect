@@ -121,8 +121,24 @@ class SeasonPayouts
     {
         $id = (int) substr(trim($memo), strlen(self::MEMO_PREFIX));
 
-        return $this->table()->where('id', $id)->where('claimed_universe', self::RESERVED)->where('wax_account', $to)
+        $paid = $this->table()->where('id', $id)->where('claimed_universe', self::RESERVED)->where('wax_account', $to)
             ->update(['claimed_at' => $now, 'claimed_universe' => self::PAID]) === 1;
+
+        if ($paid) {
+            self::forgetErased($id);
+        }
+
+        return $paid;
+    }
+
+    /**
+     * A player who deleted the account left the WAX account for the open
+     * prize only; settled, it goes too.
+     */
+    public static function forgetErased(int $id): void
+    {
+        DB::connection(InstanceRegistry::CONNECTION)->table('season_results')
+            ->where('id', $id)->where('user_id', 0)->where('name', '-')->whereNotNull('claimed_at')->update(['wax_account' => null]);
     }
 
     public static function isPrizeMemo(string $memo): bool

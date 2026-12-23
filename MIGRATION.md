@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.490 PHPUnit-Tests (275 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.505 PHPUnit-Tests (294 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -3179,6 +3179,39 @@ Baseline-Einträge.
   das nirgends. Jetzt zählen nur Labore samt Forschungsnetzwerk, dazu
   Technokrat und Entdecker. Laufende und eingereihte Forschungen behalten
   ihre Dauer; wird die laufende abgebrochen, rechnet die Warteschlange neu.
+- ✅ **Vollaudit mit vier Durchsichten** (Geld, Konten, Betrieb, Flotten).
+  Behoben, je mit Regressionstest, soweit unten nichts anderes steht:
+  - *Warteschlangen und Handel:* Abbruch und Bestellung zur selben Zeit
+    zahlten doppelt aus oder zum falschen Preis; Gravitonforschung aus der
+    Warteschlange brauchte keine Energie; „0407“ war eine zweite
+    Schildkuppel; ein ausgehandelter Schrottkurs galt für mehrere Verkäufe;
+    eine abgerechnete Auktion nahm Gebote an. Die Warteschlange gehört dem
+    Kommandanten jetzt auch bei von Hand gebauten Anfragen.
+  - *Konten:* fünf falsche Passwörter je Viertelstunde auf allen Seiten, die
+    danach fragen (`PasswordCheck`); Mitarbeiter stellen ihr Konto nicht mehr
+    selbst zur Löschung; abgelaufene Bestellungen und die WAX-Adresse eines
+    ausgezahlten Preises gehen mit dem Konto; scheitert die Basisdatenbank,
+    bleibt das Konto und die Löschung lässt sich wiederholen; die Anmeldung
+    beim Registrieren steht in den Spuren der Betrugserkennung; Werte einer
+    fehlgeschlagenen Abfrage stehen nicht mehr im Protokoll; Passwörter
+    landen nicht in der Sitzung; Freundschaftsanfragen in Schleife füllen
+    kein Postfach. Rundschreiben gehen bei Bestätigungspflicht nur an
+    bestätigte Adressen.
+  - *Betrieb:* automatische Backups mehrerer Universen lagen im selben Ordner
+    und teilten sich den Arbeitsordner; sie verschickten Mails an eine
+    Beispieladresse und wurden nie gelöscht (`XGP_ADMIN_BACKUP_KEEP_DAYS`).
+    `MAIL_ENCRYPTION` wirkt wieder: `tls` verlangt Verschlüsselung. Ein
+    archiviertes Universum lässt sich nicht auf eine Datenbank umstellen. Die
+    Admin-Seiten „E-Mail-Einstellungen“ und „Update“ taten nichts und sind
+    entfernt, samt dem dort unverschlüsselt gespeicherten SMTP-Passwort.
+  - *Flotten:* fällige Flotten laufen in der Reihenfolge ihrer Ankunft
+    (`dueFleets`), und verteidigen darf, wer beim Eintreffen des Angriffs
+    hielt; nur reine Sondenflotten spionieren (andere Schiffe gingen ohne
+    Kampf verloren); wer einem Verband beitritt, hält ihn um höchstens 30 %
+    auf; Raketen achten den Schutz der Administratoren; Beute nur in den
+    freien Laderaum; Sondentrümmer am Mond liegen beim Planeten; haltende
+    Flotten haben einen Rückrufknopf; Sonden zum eigenen Mond teilen in
+    schnellen Universen nicht mehr durch null.
 
 ## Smoke-Test gegen eine echte Datenbank
 

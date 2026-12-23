@@ -626,6 +626,11 @@ class GalaxyController extends BaseController
             }
         }
 
+        // as for fleets
+        if ($this->settingsService->getInt('adm_attack') !== 0 && $this->asInt($targetUser['authlevel'] ?? 0) > 0 && $this->userInt('authlevel') === 0) {
+            $error .= __('game/fleet.fl_admins_cannot_be_attacked') . '<br>';
+        }
+
         if ($this->asInt($targetUser['preference_vacation_mode'] ?? 0) > 0) {
             $error .= __('game/fleet.fl_in_vacation_player') . '<br>';
         }

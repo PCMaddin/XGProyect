@@ -6,7 +6,6 @@ namespace Tests\Unit\App\Services\Admin;
 
 use App\Http\Controllers\Admin\Ajax\UpdateCheckController;
 use App\Services\Admin\HomeService;
-use App\Services\SettingsService;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Tests\TestCase;
@@ -47,9 +46,7 @@ class UpdateCheckTest extends TestCase
 
     private function homeService(string $version): HomeService
     {
-        $settings = $this->createStub(SettingsService::class);
-        $settings->method('getString')->willReturnMap([['version', $version]]);
-        $this->app->instance(SettingsService::class, $settings);
+        config(['version.files' => $version]);
 
         return $this->app->make(HomeService::class);
     }

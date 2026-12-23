@@ -167,10 +167,15 @@ class Spy extends Missions
         $this->sendReportToTarget($fleetRow, $currentData, $targetData, $targetChances);
 
         if ($targetChances >= $spyerChances) {
-            $this->updateCrystalDebrisByPlanetId([
+            // the field lies at the planet, also if they spied on its moon
+            $this->updatePlanetDebrisByCoords([
                 'time' => time(),
-                'crystal' => (0 + $probes * 300),
-                'planet_id' => $targetData['planet_id'],
+                'debris' => ['metal' => 0, 'crystal' => $probes * 300],
+                'coords' => [
+                    'galaxy' => $fleetRow['fleet_end_galaxy'],
+                    'system' => $fleetRow['fleet_end_system'],
+                    'planet' => $fleetRow['fleet_end_planet'],
+                ],
             ]);
 
             parent::removeFleet(self::int($fleetRow['fleet_id']));

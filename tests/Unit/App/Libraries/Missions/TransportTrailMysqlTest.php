@@ -32,7 +32,7 @@ class TransportTrailMysqlTest extends MysqlTestCase
 
         $this->transport($sender, $receiver, $receiver);
         $this->transport($sender, $sender, $sender);
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
 
         $this->assertEquals(
             [['from_user' => $sender->id, 'to_user' => $receiver->id, 'metal' => 5000, 'crystal' => 3000, 'deuterium' => 1000]],

@@ -83,6 +83,7 @@ return [
     'fl_no_enought_deuterium' => 'You have not enough deuterium. Deuterium Consumption: ',
     'fl_no_enought_cargo_capacity' => 'You do not have enough cargo space! Available:',
     'fl_admins_cannot_be_attacked' => 'Administrators and moderators of this game can not be attacked.',
+    'fl_acs_too_slow' => 'Your fleet is too slow: it would delay the group by more than 30 % of its remaining flight time.',
     'fl_fleet_sended' => 'Fleet sent',
     'fl_from' => 'From',
     'fl_arrival_time' => 'Arrival time',

@@ -91,10 +91,7 @@ class ResearchController extends BaseController
             return redirect('game.php?page=research');
         }
 
-        // what the page does not offer cannot be ordered by hand either
-        $blocked = self::asInt($userData['preference_vacation_mode'] ?? 0) > 0 || $this->laboratoryInQueue($planetModel);
-
-        if ($cmd === 'search' && !$blocked && $this->registry->has($techId) && $this->registry->research()->has($techId)) {
+        if ($cmd === 'search' && $this->mayOrder($userData, $userModel, $planetModel) && $this->registry->has($techId) && $this->registry->research()->has($techId)) {
             $technocrateActive = $this->officerService->isOfficerActive(
                 self::asInt($userData['premium_officier_technocrat'] ?? 0),
                 time()
@@ -218,6 +215,21 @@ class ResearchController extends BaseController
             'queueRows' => $queueRows,
             'technologies' => $technologies,
         ]);
+    }
+
+    /**
+     * What the page does not offer cannot be ordered by hand either (a
+     * second research in line takes the commander).
+     *
+     * @param  array<string,mixed>  $userData
+     */
+    private function mayOrder(array $userData, User $user, Planets $planet): bool
+    {
+        if (self::asInt($userData['preference_vacation_mode'] ?? 0) > 0 || $this->laboratoryInQueue($planet)) {
+            return false;
+        }
+
+        return $this->officerService->isOfficerActive(self::asInt($userData['premium_officier_commander'] ?? 0), time()) || !$user->researchQueue()->exists();
     }
 
     /**

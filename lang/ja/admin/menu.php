@@ -13,7 +13,6 @@ return [
 
     // pages
     'server' => 'サーバー設定',
-    'mailing' => 'メール設定',
     'modules' => 'サーバー機能',
     'planets' => '新規惑星の設定',
     'expeditions' => '遠征の確率',
@@ -38,7 +37,6 @@ return [
     'announcement' => 'お知らせ',
     'ban' => 'アカウント凍結',
     'rebuildhighscores' => 'ランキングの再構築',
-    'update' => 'アップデート',
     'repair' => 'テーブルの修復 / 最適化',
     'reset' => '宇宙のリセット',
 

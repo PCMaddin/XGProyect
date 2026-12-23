@@ -162,6 +162,17 @@ class FleetsServiceTest extends TestCase
         $this->assertGreaterThan(0, $result);
     }
 
+    /**
+     * Regression: from a planet to its moon in a fast universe the page
+     * divided by zero.
+     */
+    public function testTheShortestFlightHasItsConsumption(): void
+    {
+        foreach ([[5, 2], [10, 1], [2, 5], [10, 0]] as [$speed, $duration]) {
+            $this->assertGreaterThan(0, $this->service->fleetConsumption([210 => 1], $speed, $duration, 5, 6, 0, 0));
+        }
+    }
+
     public function testGetMaxExpeditions(): void
     {
         $this->assertEquals(0, $this->service->getMaxExpeditions(0));

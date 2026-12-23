@@ -96,7 +96,7 @@ class BotWarMysqlTest extends MysqlTestCase
         $this->assertGreaterThan(10, $attack['fleet_amount'], 'the cruisers fly with the cargo ships');
 
         DB::table('fleets')->where('fleet_id', $attack['fleet_id'])->update(['fleet_start_time' => time() - 1]);
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
 
         $target = $this->planetRow($this->otherPlanet);
         // most rocket launchers fell (some are repaired after the battle)
@@ -201,7 +201,7 @@ class BotWarMysqlTest extends MysqlTestCase
 
         // delivered: the moon builds its lunar base
         DB::table('fleets')->where('fleet_id', $transport['fleet_id'])->update(['fleet_start_time' => time() - 1]);
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
         app(BotPlayerService::class)->play($this->bot, time());
 
         $this->assertEquals(Buildings::BUILDING_MONDBASIS, DB::table('building_queues')->where('planet_id', $moon)->value('building_id'));

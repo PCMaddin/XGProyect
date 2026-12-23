@@ -136,9 +136,9 @@ class UpdatesLibrary
                     'SELECT u.`id`
                     FROM `' . USERS . '` AS u
                     INNER JOIN `' . PREFERENCES . "` AS p ON p.preference_user_id = u.id
-                    WHERE (p.`preference_delete_mode` < '" . $delDeleted . "'
-                        AND p.`preference_delete_mode` <> 0)
-                        OR (u.`onlinetime` < '" . $delInactive . "' AND u.`onlinetime` <> 0 AND u.`authlevel` <> 3 AND u.`user_is_bot` = 0)"
+                    WHERE u.`authlevel` <> 3
+                        AND ((p.`preference_delete_mode` < '" . $delDeleted . "' AND p.`preference_delete_mode` <> 0)
+                            OR (u.`onlinetime` < '" . $delInactive . "' AND u.`onlinetime` <> 0 AND u.`user_is_bot` = 0))"
                 )
             )
         );
@@ -196,7 +196,12 @@ class UpdatesLibrary
         $this->afterResponse(static function (): void {
             if (!app(BackupService::class)->createBackup()) {
                 report(new RuntimeException('The automatic backup failed, see the log.'));
+
+                return;
             }
+
+            $days = config('backup.keep_days');
+            app(BackupService::class)->prune(is_int($days) ? $days : 0, time());
         });
     }
 
@@ -305,8 +310,7 @@ class UpdatesLibrary
     {
         // let's start the missions control process
         $mission_control = new MissionControlLib();
-        $mission_control->arrivingFleets();
-        $mission_control->returningFleets();
+        $mission_control->dueFleets();
     }
 
     /**
@@ -340,7 +344,8 @@ class UpdatesLibrary
     private function afterResponse(\Closure $work): void
     {
         if (app()->runningInConsole()) {
-            $work();
+            // a failed backup must not keep the universe's fleets waiting
+            rescue($work);
 
             return;
         }

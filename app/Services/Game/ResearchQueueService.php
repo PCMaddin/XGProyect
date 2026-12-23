@@ -50,10 +50,21 @@ class ResearchQueueService
     public function add(User $user, Planets $planet, array $userData, int $techId, bool $technocrateActive): bool
     {
         return DB::transaction(function () use ($user, $planet, $userData, $techId, $technocrateActive): bool {
-            User::whereKey($user->id)->lockForUpdate()->toBase()->value('id');
+            $this->lock($user);
 
             return $this->addLocked($user, $planet, $userData, $techId, $technocrateActive);
         });
+    }
+
+    /**
+     * The levels are read again behind the lock: a request that waited for
+     * the one that finished a research still had the level before it, and got
+     * the next level at the price of the last.
+     */
+    private function lock(User $user): void
+    {
+        User::whereKey($user->id)->lockForUpdate()->toBase()->value('id');
+        $user->research->refresh();
     }
 
     /**
@@ -61,6 +72,7 @@ class ResearchQueueService
      */
     private function addLocked(User $user, Planets $planet, array $userData, int $techId, bool $technocrateActive): bool
     {
+        $userData = $user->research->getAttributes() + $userData;
         $queue = $user->researchQueue()->orderBy('position')->get();
         $count = $queue->count();
 
@@ -135,7 +147,7 @@ class ResearchQueueService
     public function cancel(User $user): bool
     {
         return DB::transaction(function () use ($user): bool {
-            User::whereKey($user->id)->lockForUpdate()->toBase()->value('id');
+            $this->lock($user);
 
             return $this->cancelLocked($user);
         });
@@ -162,33 +174,38 @@ class ResearchQueueService
             $workingPlanet->planet_b_tech = 0;
             $workingPlanet->save();
         }
-        $remaining = $user->researchQueue()->orderBy('position')->get();
 
-        if ($remaining->isNotEmpty()) {
-            $currentTime = time();
-            $technocrateActive = $user->premium->premium_officier_technocrat > $currentTime;
-
-            $this->rebuildQueueAfterHeadRemoval(
-                $remaining,
-                $item->tech_id,
-                $currentTime,
-                fn (ResearchQueue $queuedItem): int => $this->resolveDuration(
-                    $user,
-                    $queuedItem,
-                    $technocrateActive
-                )
-            );
-
-            foreach ($remaining as $queuedItem) {
-                $queuedItem->save();
-            }
-        }
-
+        $this->moveUp($user, $item->tech_id, time());
         $user->research->research_current_research = 0;
         $user->research->save();
         $this->startNext($user);
 
         return true;
+    }
+
+    /**
+     * The researches behind one that is gone move up and are timed again;
+     * those of the same technology start a level lower.
+     */
+    private function moveUp(User $user, int $removedTechId, int $startTime): void
+    {
+        $remaining = $user->researchQueue()->orderBy('position')->get();
+
+        if ($remaining->isEmpty()) {
+            return;
+        }
+
+        $technocrateActive = $user->premium->premium_officier_technocrat > time();
+        $this->rebuildQueueAfterHeadRemoval(
+            $remaining,
+            $removedTechId,
+            $startTime,
+            fn (ResearchQueue $item): int => $this->resolveDuration($user, $item, $technocrateActive)
+        );
+
+        foreach ($remaining as $item) {
+            $item->save();
+        }
     }
 
     public function removeAt(User $user, int $position): void
@@ -197,11 +214,14 @@ class ResearchQueueService
             return;
         }
 
-        $this->queueSequenceService->removeTailOccurrenceAtPosition(
-            $user->researchQueue()->orderBy('position')->get(),
-            $position,
-            static fn (ResearchQueue $item): int => $item->tech_id
-        );
+        DB::transaction(function () use ($user, $position): void {
+            $this->lock($user);
+            $this->queueSequenceService->removeTailOccurrenceAtPosition(
+                $user->researchQueue()->orderBy('position')->get(),
+                $position,
+                static fn (ResearchQueue $item): int => $item->tech_id
+            );
+        });
     }
 
     public function processCompletions(User $user): void
@@ -223,7 +243,7 @@ class ResearchQueueService
     private function completeFirst(User $user): bool
     {
         return DB::transaction(function () use ($user): bool {
-            User::whereKey($user->id)->lockForUpdate()->toBase()->value('id');
+            $this->lock($user);
             $item = $user->researchQueue()->where('position', 1)->first();
 
             if ($item === null || $item->end_time > time()) {
@@ -274,7 +294,7 @@ class ResearchQueueService
 
             if (ResearchQueue::whereKey($next->getKey())->delete() === 1) {
                 // those behind it do not wait for the time it would have taken
-                $this->shiftPositionsDown($user, $next->duration);
+                $this->moveUp($user, $next->tech_id, $next->end_time - $next->duration);
             }
         }
     }
@@ -327,13 +347,18 @@ class ResearchQueueService
 
     /**
      * Pays and starts a queued research; false if its planet cannot pay it
-     * (it was never paid when queued: it went below zero before).
+     * (it was never paid when queued: it went below zero before). Energy is
+     * asked for, not spent: graviton costs nothing else, and came for free.
      */
     private function startItem(User $user, ResearchQueue $item): bool
     {
         $planet = Planets::find($item->planet_id);
 
         if ($planet === null) {
+            return false;
+        }
+
+        if (!$this->developmentsService->isDevelopmentPayable($this->developmentDataService->planetResources($planet), $item->tech_id, $item->target_level - 1)) {
             return false;
         }
 
@@ -396,11 +421,10 @@ class ResearchQueueService
         );
     }
 
-    private function shiftPositionsDown(User $user, int $earlier = 0): void
+    private function shiftPositionsDown(User $user): void
     {
         foreach ($user->researchQueue()->orderBy('position')->get() as $item) {
             $item->position -= 1;
-            $item->end_time -= $earlier;
             $item->save();
         }
     }

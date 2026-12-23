@@ -153,7 +153,7 @@ class RelocationMysqlTest extends MysqlTestCase
 
         // they land at the new position
         DB::table('fleets')->where('fleet_owner', $this->player->id)->where('fleet_mission', 4)->update(['fleet_start_time' => time() - 1]);
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
 
         $this->assertSame(10, $this->ships($this->planet, 'ship_light_fighter'));
         $this->assertSame(3, $this->ships($this->moon, 'ship_small_cargo_ship'));

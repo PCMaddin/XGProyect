@@ -83,6 +83,7 @@ return [
     'fl_no_enought_deuterium' => 'Vous n’avez pas assez de deutérium. Consommation de deutérium : ',
     'fl_no_enought_cargo_capacity' => 'Vous n’avez pas assez de place dans les soutes ! Disponible :',
     'fl_admins_cannot_be_attacked' => 'Les administrateurs et modérateurs du jeu ne peuvent pas être attaqués.',
+    'fl_acs_too_slow' => 'Ta flotte est trop lente : elle retarderait le groupe de plus de 30 % de son temps de vol restant.',
     'fl_fleet_sended' => 'Flotte envoyée',
     'fl_from' => 'De',
     'fl_arrival_time' => 'Heure d’arrivée',

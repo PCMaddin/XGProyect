@@ -52,6 +52,9 @@ class Fleet4Controller extends BaseController
 
     public const REDIRECT_TARGET = 'game.php?page=movement';
 
+    /** the share of its remaining flight a joining fleet may delay a group */
+    private const MAX_GROUP_DELAY = 0.3;
+
     /** @var array<string, mixed> */
     private array $user = [];
 
@@ -400,7 +403,7 @@ class Fleet4Controller extends BaseController
     {
         return match ($mission) {
             Missions::ATTACK, Missions::ACS => !$this->ownPlanet,
-            Missions::SPY => isset($fleet[Ships::SHIP_ESPIONAGE_PROBE]) && !$this->ownPlanet,
+            Missions::SPY => array_keys(array_filter($fleet)) === [Ships::SHIP_ESPIONAGE_PROBE] && !$this->ownPlanet,
             Missions::COLONIZE => isset($fleet[Ships::SHIP_COLONY_SHIP]),
             Missions::EXPEDITION => $this->asInt($this->sessionTarget()['planet'] ?? 0) === MAX_PLANET_IN_SYSTEM + 1 && !$this->inDeepSpace(),
             Missions::RECYCLE => $this->inDeepSpace()
@@ -667,6 +670,11 @@ class Fleet4Controller extends BaseController
 
         // the others wait for this one, once it really flies (sendFleet)
         $this->groupWait = $startTime - $acsStartTime;
+
+        // as in the original: else one guest puts the attack off for days
+        if ($acsStartTime > 0 && $this->groupWait > self::MAX_GROUP_DELAY * ($acsStartTime - time())) {
+            $this->showMessage((string) __('game/fleet.fl_acs_too_slow'));
+        }
 
         return [$startTime, $endTime];
     }

@@ -148,6 +148,11 @@ class Fleet2Controller extends BaseController
             $amount = min($requested, $available);
             $speed = $this->fleetsService->getShipSpeed($shipId, $this->driveLevel('combustion'), $this->driveLevel('impulse'), $this->driveLevel('hyperspace'), app(PlayerClassService::class)->currentBonuses());
 
+            // solar satellites and crawlers stay where they are
+            if ($speed <= 0) {
+                continue;
+            }
+
             $this->fleetData['fleet_array'][$shipId] = $amount;
             $this->fleetData['fleet_list'] .= $shipId . ',' . $amount . ';';
             $this->fleetData['amount'] += $amount;

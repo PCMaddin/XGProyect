@@ -79,6 +79,8 @@ class SeasonRewards
             return 0;
         }
 
+        SeasonPayouts::forgetErased($id);
+
         return (int) $reward;
     }
 

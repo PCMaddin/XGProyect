@@ -100,6 +100,25 @@ class ScrapMerchantService
      */
     public function bargain(int $userId): ?string
     {
+        return DB::transaction(function () use ($userId): ?string {
+            $this->lock($userId);
+
+            return $this->raise($userId);
+        });
+    }
+
+    /**
+     * One bargain or sale at a time: sales at once from several planets were
+     * all paid at the rate bargained for one, and two bargains raised it
+     * once.
+     */
+    private function lock(int $userId): void
+    {
+        DB::table('premium')->where('premium_user_id', $userId)->lockForUpdate()->value('premium_user_id');
+    }
+
+    private function raise(int $userId): ?string
+    {
         $rate = $this->rate($userId);
 
         if ($rate >= $this->maxRate()) {
@@ -168,9 +187,9 @@ class ScrapMerchantService
             return ['error' => ['tr_scrap_nothing_selected', '']];
         }
 
-        $rate = $this->rate($userId);
-
-        return DB::transaction(function () use ($userId, $planetId, $amounts, $units, $rate): array {
+        return DB::transaction(function () use ($userId, $planetId, $amounts, $units): array {
+            $this->lock($userId);
+            $rate = $this->rate($userId);
             $planet = DB::table('planets AS p')
                 ->join('ships AS s', 's.ship_planet_id', '=', 'p.planet_id')
                 ->join('defenses AS d', 'd.defense_planet_id', '=', 'p.planet_id')

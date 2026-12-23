@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Game;
 use App\Support\Concerns\HydratesModels;
 use App\Enums\Module;
 use App\Services\Game\BuddyPlayers;
+use App\Services\Game\BuddyRequestLimit;
 use App\Services\TimingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -196,11 +197,14 @@ class BuddiesController extends BaseController
             return redirect(self::REDIRECT_TARGET);
         }
 
-        if ($this->relationshipExists($target)) {
-            Functions::message(__('game/buddies.bu_request_exists'), self::REDIRECT_TARGET, 3, true);
+        $limit = app(BuddyRequestLimit::class);
+        $refusal = $limit->refusal($this->userId(), $this->relationshipExists($target));
+
+        if ($refusal !== null) {
+            Functions::message(__($refusal), self::REDIRECT_TARGET, 3, true);
         }
 
-        $this->sendBuddyMessage($target, 4);
+        $limit->write($this->userId(), $target, fn () => $this->sendBuddyMessage($target, 4));
 
         DB::insert(
             $this->prepareSql(

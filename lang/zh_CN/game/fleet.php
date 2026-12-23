@@ -83,6 +83,7 @@ return [
     'fl_no_enought_deuterium' => '重氢不足。重氢消耗: ',
     'fl_no_enought_cargo_capacity' => '载货量不足！可用:',
     'fl_admins_cannot_be_attacked' => '不能攻击本游戏的管理员和版主。',
+    'fl_acs_too_slow' => '你的舰队太慢：会使联合舰队的剩余飞行时间延长超过30%。',
     'fl_fleet_sended' => '舰队已派出',
     'fl_from' => '从',
     'fl_arrival_time' => '抵达时间',

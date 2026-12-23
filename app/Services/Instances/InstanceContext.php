@@ -34,7 +34,7 @@ class InstanceContext
      * .log); the cache and the sessions in files know no prefix, they get a
      * folder of their own (the player signed in here is another one there)
      */
-    private const PER_UNIVERSE = ['cache.prefix', 'cache.stores.file.path', 'session.files', 'backup.backup.name', 'logging.channels.single.path', 'logging.channels.daily.path'];
+    private const PER_UNIVERSE = ['cache.prefix', 'cache.stores.file.path', 'session.files', 'backup.backup.name', 'backup.backup.temporary_directory', 'logging.channels.single.path', 'logging.channels.daily.path'];
 
     /** log channels that write the files above */
     private const LOG_CHANNELS = ['stack', 'single', 'daily'];

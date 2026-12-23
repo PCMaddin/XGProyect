@@ -135,6 +135,27 @@ class ShipyardController extends BaseController
             return redirect('game.php?page=' . $this->page);
         }
 
+        DB::transaction(fn () => $this->order($items));
+
+        return redirect('game.php?page=' . $this->page);
+    }
+
+    /**
+     * One order at a time per planet, from the stock and the queue as they
+     * are then: two at once, or one item under two spellings of its number
+     * ("407" and "0407"), brought a second shield dome or more missiles
+     * than the silo holds.
+     *
+     * @param  array<mixed>  $items
+     */
+    private function order(array $items): void
+    {
+        $now = DB::table('planets')
+            ->join('defenses', 'defense_planet_id', '=', 'planet_id')
+            ->where('planet_id', $this->planetInt('planet_id'))
+            ->lockForUpdate()
+            ->first(['planet_metal', 'planet_crystal', 'planet_deuterium', 'planet_b_hangar_id', 'defenses.*']);
+        $this->planet = (array) $now + $this->planet;
         $this->resourcesConsumed = [
             'metal' => (float) $this->planetInt('planet_metal'),
             'crystal' => (float) $this->planetInt('planet_crystal'),
@@ -148,7 +169,7 @@ class ShipyardController extends BaseController
             $itemId = $this->asInt($item);
             $requested = $this->asInt($amount);
 
-            if (!in_array($itemId, $this->allowedStructures, true) || $requested <= 0 || $this->isShieldDomeAvailable($itemId)) {
+            if ((string) $item !== (string) $itemId || !in_array($itemId, $this->allowedStructures, true) || $requested <= 0 || $this->isShieldDomeAvailable($itemId)) {
                 continue;
             }
 
@@ -185,8 +206,6 @@ class ShipyardController extends BaseController
                 [$queue, $cost['metal'], $cost['crystal'], $cost['deuterium'], $this->planetInt('planet_id'), $cost['metal'], $cost['crystal'], $cost['deuterium']]
             );
         }
-
-        return redirect('game.php?page=' . $this->page);
     }
 
     /**

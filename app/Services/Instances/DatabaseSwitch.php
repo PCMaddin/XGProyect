@@ -25,6 +25,10 @@ class DatabaseSwitch
      */
     public function switch(Instance $instance, string $database): void
     {
+        if (!$instance->hasDatabase()) {
+            throw new RuntimeException('The universe ' . $instance->slug . ' is archived: bring it back first (xgp:instance:unarchive).');
+        }
+
         if (preg_match('/^[A-Za-z0-9_]{1,64}$/', $database) !== 1) {
             throw new RuntimeException('Not a database name: ' . $database);
         }

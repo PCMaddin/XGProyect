@@ -149,6 +149,6 @@ class FleetEscapeMysqlTest extends MysqlTestCase
             'fleet_mess' => 0, 'fleet_group' => 0,
         ]);
 
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
     }
 }

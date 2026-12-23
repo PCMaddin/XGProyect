@@ -936,20 +936,25 @@ Rohstoffübergaben bis zur regulären Löschung.
 |---|---|
 | Anmeldungen mit IP und Browser, Rohstoffübergaben, Aktivität | 60 Tagen (`XGP_CHEATS_KEEP_DAYS`) |
 | Nachrichten und Kampfberichte | 7 Tagen |
-| Konto, das 7 Tage im Löschmodus war | sofort danach |
+| Konto, das 7 Tage im Löschmodus war (außer Admins) | sofort danach |
 | Konto ohne Anmeldung (außer Admins und Bots) | 1 Monat |
 | Konto mit unbestätigter E-Mail-Adresse | 7 Tagen nach der Registrierung |
 | Verdachtsfälle der Betrugserkennung (offen oder ausgeräumt, mit IP-Adressen) | 60 Tagen nach dem letzten Fund (`XGP_CHEATS_KEEP_DAYS`); ein Ausschluss bleibt, aber ohne die Belege |
 | Fehlermeldungen der Spieler (Name, Browser), erledigte | 90 Tagen |
-| Fehlergruppen unter /operator, erledigte | 90 Tagen |
+| Fehlergruppen unter /operator (offen, stumm oder erledigt) | 90 Tagen nach dem letzten Auftreten |
+| Admin-Backups | 30 Tagen (`XGP_ADMIN_BACKUP_KEEP_DAYS`), das neueste bleibt immer |
 | Zugriffsprotokoll des Webservers (Docker-Stack) | ohne die letzten Stellen der IP-Adresse (IPv4 /24, IPv6 /56), ohne Cookies; 5 × 20 MB je Container, dann überschrieben |
 | Sitzung | 120 Minuten ohne Aktivität (`SESSION_LIFETIME`) |
 | Log-Dateien | 14 Tagen mit `LOG_CHANNEL=daily` (Standard der Beispiel-`.env`); mit `stack` wächst eine einzige Datei ohne Ende |
 | letzte IP und Browser am Konto | mit dem Konto |
+| nicht bezahlte Bestellungen (abgelaufen, fehlgeschlagen) | mit dem Konto |
 | bezahlte Bestellungen | nie automatisch (gesetzliche Aufbewahrung; in Deutschland 8 Jahre für Buchungsbelege) |
 
-Die Admin-Backups (Admin → Backup) enthalten alle Daten. Ihre
-Aufbewahrung stellst du dort ein; nenne sie in der Datenschutzerklärung.
+Die Admin-Backups (Admin → Backup) enthalten alle Daten. Nach jedem
+automatischen Backup werden die gelöscht, die älter als
+`XGP_ADMIN_BACKUP_KEEP_DAYS` sind (Standard 30, 0 behält alle), auch von Hand
+angelegte; ohne automatische Backups wird nichts gelöscht. Jedes Universum
+hat seinen eigenen Ordner. Nenne die Frist in der Datenschutzerklärung.
 Dasselbe gilt für die Sicherungen außer Haus (`XGP_BACKUP_KEEP_DAILY`,
 `…_WEEKLY`, `…_MONTHLY`) und das Archiv eines geschlossenen Universums, das
 bis zum Löschen des Snapshots bleibt.

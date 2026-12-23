@@ -83,6 +83,7 @@ return [
     'fl_no_enought_deuterium' => 'Você não tem deutério suficiente. Consumo de deutério: ',
     'fl_no_enought_cargo_capacity' => 'Você não tem espaço de carga suficiente! Disponível:',
     'fl_admins_cannot_be_attacked' => 'Administradores e moderadores deste jogo não podem ser atacados.',
+    'fl_acs_too_slow' => 'Sua frota é lenta demais: ela atrasaria o grupo em mais de 30 % do tempo de voo restante.',
     'fl_fleet_sended' => 'Frota enviada',
     'fl_from' => 'De',
     'fl_arrival_time' => 'Hora de chegada',

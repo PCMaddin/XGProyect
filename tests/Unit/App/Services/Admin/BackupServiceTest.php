@@ -106,7 +106,7 @@ class BackupServiceTest extends TestCase
         $artisan = $this->createMock(ArtisanKernel::class);
         $artisan->expects($this->once())
             ->method('call')
-            ->with('backup:run', ['--only-db' => true]);
+            ->with('backup:run', ['--only-db' => true, '--destination-path' => 'test-app', '--disable-notifications' => true]);
 
         $this->service($artisan)->createBackup();
     }
@@ -185,6 +185,35 @@ class BackupServiceTest extends TestCase
         $this->assertNotNull($first);
 
         $this->assertSame($expected, $first['file_size']);
+    }
+
+    // -------------------------------------------------------------------------
+    // prune
+    // -------------------------------------------------------------------------
+
+    #[DataProvider('keptDays')]
+    public function testOldBackupsAreDeletedButNeverTheNewest(int $days, string $now, int $deleted): void
+    {
+        $gone = [];
+        $this->disk->method('exists')->willReturn(true);
+        $this->disk->method('allFiles')->willReturn(['test-app/2026-01-01-00-00-00.zip', 'test-app/2026-02-28-12-00-00.zip', 'test-app/2026-02-01-00-00-00.zip']);
+        $this->disk->method('delete')->willReturnCallback(function (string $path) use (&$gone): bool {
+            $gone[] = $path;
+
+            return true;
+        });
+
+        $this->assertSame($deleted, $this->service->prune($days, (int) strtotime($now)));
+        $this->assertCount($deleted, $gone);
+        $this->assertNotContains('test-app/2026-02-28-12-00-00.zip', $gone);
+    }
+
+    /**
+     * @return array<string, array{0: int, 1: string, 2: int}>
+     */
+    public static function keptDays(): array
+    {
+        return ['30 days' => [30, '2026-02-28 13:00', 1], 'long ago' => [30, '2027-01-01', 2], 'kept for good' => [0, '2027-01-01', 0]];
     }
 
     // -------------------------------------------------------------------------

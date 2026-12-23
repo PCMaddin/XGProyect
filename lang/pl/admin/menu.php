@@ -13,7 +13,6 @@ return [
 
     // pages
     'server' => 'Ustawienia serwera',
-    'mailing' => 'Ustawienia poczty',
     'modules' => 'Funkcje serwera',
     'planets' => 'Ustawienia nowych planet',
     'expeditions' => 'Szanse ekspedycji',
@@ -38,7 +37,6 @@ return [
     'announcement' => 'Ogłoszenie',
     'ban' => 'Blokady',
     'rebuildhighscores' => 'Przebuduj ranking',
-    'update' => 'Aktualizacja',
     'repair' => 'Napraw / optymalizuj tabele',
     'reset' => 'Zresetuj wszechświat',
 

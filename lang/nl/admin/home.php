@@ -27,7 +27,6 @@ return [
     'hm_errors' => 'Er zijn fouten op je server. Bekijk ze <a href="/admin/errors">hier</a>',
     'hm_old_version' => 'Er is een nieuwe versie beschikbaar. Klik <a href="https://github.com/XGProyect/XGProyect/releases" target="_blank">hier</a> om die te downloaden.',
     'hm_all_ok' => 'Geen updates of meldingen',
-    'hm_update_required' => 'De versies van je systeem en database verschillen, <a href="/admin/update"><strong>werk nu bij!</strong></a> om problemen te voorkomen.',
     'hm_credits' => 'Credits',
     'hm_proyect_leader' => 'Projectleiders',
     'hm_principal_contributors' => 'Belangrijkste bijdragers',

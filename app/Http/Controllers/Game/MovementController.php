@@ -228,7 +228,8 @@ class MovementController extends BaseController
 
     private function buildActionsBlock(FleetsModel $fleet): string
     {
-        if ($this->asInt($fleet->fleet_mess) !== 0 || $this->asInt($fleet->fleet_mission) === Missions::MISSILE || !$this->originExists($fleet)) {
+        // a fleet on hold (2) can be called back too
+        if ($this->asInt($fleet->fleet_mess) === 1 || $this->asInt($fleet->fleet_mission) === Missions::MISSILE || !$this->originExists($fleet)) {
             return '-';
         }
 

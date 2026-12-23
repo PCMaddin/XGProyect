@@ -45,6 +45,8 @@ class UpdateInstance extends Command
         }
 
         try {
+            // a date that is none stops here, before anything has changed
+            $changes = $this->changes();
             $database = $this->option('database');
 
             if (is_string($database) && $database !== '') {
@@ -55,7 +57,7 @@ class UpdateInstance extends Command
                 $instance = $registry->find($slug) ?? $instance;
             }
 
-            $changed = $provisioner->change($instance, $this->changes());
+            $changed = $provisioner->change($instance, $changes);
             $this->changeRewards($provisioner, $changed);
         } catch (Throwable $e) {
             $this->error($e->getMessage());

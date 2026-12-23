@@ -6,6 +6,7 @@ namespace App\Services\Account;
 
 use App\Core\Enumerators\UserRanksEnumerator;
 use App\Libraries\Users;
+use App\Models\DarkMatterOrder;
 use App\Services\Instances\InstanceContext;
 use App\Services\Instances\InstanceRegistry;
 use App\Services\Instances\SeasonPayouts;
@@ -63,6 +64,9 @@ class AccountEraser
                 DB::table('password_reset_tokens')->where('email', $email)->delete();
             }
 
+            // orders nothing was paid for are no books to keep
+            DB::table('dark_matter_orders')->where('user_id', $userId)->whereIn('status', [DarkMatterOrder::EXPIRED, DarkMatterOrder::FAILED])->delete();
+
             $this->handBansOver($userId);
             $this->users->deleteUser($userId);
 
@@ -70,9 +74,11 @@ class AccountEraser
             if (DB::table('users')->where('id', $userId)->exists()) {
                 throw new RuntimeException('The account ' . $userId . ' is still there after deleting it.');
             }
-        });
 
-        $this->eraseInBaseDatabase($userId);
+            // last and inside: if it fails the account stays, and deleting
+            // it can be tried again
+            $this->eraseInBaseDatabase($userId);
+        });
     }
 
     /**

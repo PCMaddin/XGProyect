@@ -13,7 +13,6 @@ return [
 
     // pages
     'server' => 'Serverinstellingen',
-    'mailing' => 'E-mailinstellingen',
     'modules' => 'Serverfuncties',
     'planets' => 'Instellingen nieuwe planeten',
     'expeditions' => 'Expeditiekansen',
@@ -38,7 +37,6 @@ return [
     'announcement' => 'Aankondiging',
     'ban' => 'Verbannen',
     'rebuildhighscores' => 'Ranglijst herberekenen',
-    'update' => 'Bijwerken',
     'repair' => 'Tabellen herstellen / optimaliseren',
     'reset' => 'Universum resetten',
 

@@ -42,7 +42,7 @@ const ACCOUNT = ['/account/security', '/account/privacy', '/account/report?from=
 const ADMIN = [
   'admin', 'admin/home', 'admin/announcement', 'admin/search', 'admin/alliances', 'admin/alliances/create', `admin/alliances/${seed.alliance}`,
   `admin/alliances/${seed.alliance}/members`, `admin/alliances/${seed.alliance}/ranks`, 'admin/backup', 'admin/ban', 'admin/bots', 'admin/changelog',
-  'admin/changelog/create', 'admin/errors', 'admin/expeditions', 'admin/fleets', 'admin/languages', 'admin/mailing', 'admin/messages', 'admin/modules',
+  'admin/changelog/create', 'admin/errors', 'admin/expeditions', 'admin/fleets', 'admin/languages', 'admin/messages', 'admin/modules',
   'admin/permissions', 'admin/planets', 'admin/premium', 'admin/premium/orders', 'admin/registration', 'admin/repair', 'admin/reset', 'admin/server',
   'admin/statistics', 'admin/suspicions', 'admin/tasks', 'admin/users', 'admin/users/create', `admin/users/${seed.marker}`, `admin/users/${seed.marker}/settings`,
   `admin/users/${seed.marker}/research`, `admin/users/${seed.marker}/premium`, `admin/users/${seed.marker}/planets`,

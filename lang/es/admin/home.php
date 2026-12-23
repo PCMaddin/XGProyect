@@ -27,7 +27,6 @@ return [
     'hm_errors' => 'Hay errores en tu servidor. Puedes verlos haciendo <a href="/admin/errors">click aquí</a>',
     'hm_old_version' => 'Hay una nueva versión disponible. Haz click <a href="https://github.com/XGProyect/XGProyect/releases" target="_blank">aquí</a> para descargarla',
     'hm_all_ok' => 'No hay actualizaciones ni advertencias',
-    'hm_update_required' => 'La versión del sistema y la de tu DB no coinciden, <a href="/admin/update"><strong>¡Actualiza ahora!</strong></a> para evitar errores.',
     'hm_credits' => 'Créditos',
     'hm_proyect_leader' => 'Project Leads',
     'hm_principal_contributors' => 'Colaboradores más importantes',

@@ -7,11 +7,10 @@ namespace App\Http\Controllers\Home;
 use App\Http\Requests\RegisterRequest;
 use App\Services\Account\EmailVerification;
 use App\Services\Account\RegistrationGate;
+use App\Services\Auth\LoginFlow;
 use App\Services\RegistrationService;
 use App\Exceptions\UniverseFull;
-use App\Services\SessionService;
 use App\Services\SettingsService;
-use Illuminate\Auth\AuthManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Routing\Controller as BaseController;
@@ -21,9 +20,8 @@ use App\Libraries\Functions;
 class RegisterController extends BaseController
 {
     public function __construct(
-        private AuthManager $auth,
         private RegistrationService $registrationService,
-        private SessionService $sessionService,
+        private LoginFlow $loginFlow,
         private SettingsService $settingsService,
         private EmailVerification $verification,
         private RegistrationGate $gate,
@@ -108,17 +106,8 @@ class RegisterController extends BaseController
         $this->verification->greet($newUser, $this->settingsService->getBool('reg_welcome_email'));
 
         if (Auth::attempt($request->only('email', 'password'))) {
-            $request->session()->regenerate();
-
-            $authUser = $this->auth->getUser();
-            if ($authUser !== null) {
-                $this->sessionService->setLoginData(
-                    $this->auth->id(),
-                    $authUser->getAuthPassword()
-                );
-            }
-
-            return redirect('game.php?page=overview');
+            // like every sign-in: the cheat detection sees where from
+            return $this->loginFlow->complete($request, $newUser, LoginFlow::GAME);
         }
 
         return back()->withErrors([

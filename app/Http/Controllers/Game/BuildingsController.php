@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Game;
 use App\Support\Concerns\ReadsMixedValues;
 use App\Core\GameObjects\GameObjectRegistry;
 use App\Enums\Module;
+use App\Models\BuildingQueue;
 use App\Models\Planets;
 use App\Services\FormatService;
 use App\Services\Game\BuildingQueueService;
@@ -359,7 +360,19 @@ abstract class BuildingsController extends BaseController
         // vacation nobody attacks, so nothing is built
         return self::asInt($user['preference_vacation_mode'] ?? 0) === 0 &&
             in_array($buildingId, $this->resolveAllowedBuildings($user, $planet), true) &&
-            !$this->isWorkInProgress($buildingId, $user, $planet);
+            !$this->isWorkInProgress($buildingId, $user, $planet) &&
+            $this->mayQueue($user, self::asInt($planet['planet_id'] ?? 0));
+    }
+
+    /**
+     * A second order in line takes the commander.
+     *
+     * @param  array<string,mixed>  $user
+     */
+    private function mayQueue(array $user, int $planetId): bool
+    {
+        return $this->officerService->isOfficerActive(self::asInt($user['premium_officier_commander'] ?? 0), time()) ||
+            !BuildingQueue::where('planet_id', $planetId)->exists();
     }
 
     /**

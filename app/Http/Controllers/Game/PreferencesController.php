@@ -53,7 +53,14 @@ class PreferencesController extends BaseController
                 $preferences->refresh();
             }
 
-            $error = $this->accountUpdate->save($request, $user, $preferences, $this->preferencesService->formUpdates($request, $preferences));
+            $updates = $this->preferencesService->formUpdates($request, $preferences);
+
+            // as on the privacy page: staff hand in their rights first
+            if ($user->authlevel > 0) {
+                $updates['preference_delete_mode'] = null;
+            }
+
+            $error = $this->accountUpdate->save($request, $user, $preferences, $updates);
             $user->refresh();
             $preferences->refresh();
         }

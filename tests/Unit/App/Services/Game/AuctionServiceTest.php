@@ -57,6 +57,18 @@ class AuctionServiceTest extends DatabaseTestCase
         $this->assertSame(0, $this->auctions()->shownTimeLeft(1000, 2000));
     }
 
+    /**
+     * Regression: a bid that waited while the auction was settled was paid.
+     */
+    public function testASettledAuctionTakesNoBid(): void
+    {
+        $this->start();
+        DB::table('auctions')->update(['settled' => true]);
+
+        $this->assertSame('tr_au_no_auction', $this->auctions()->bid(1, 1, 'metal', 10, $this->hour + 60));
+        $this->assertEquals(100000, DB::table('planets')->where('planet_id', 1)->value('planet_metal'));
+    }
+
     public function testBidsMustTopTheOthersAndAreNeverRefunded(): void
     {
         $this->start();

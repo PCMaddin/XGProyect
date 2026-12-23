@@ -117,8 +117,6 @@ Route::prefix('admin')->group(function () {
             Route::get('/home', [Admin\HomeController::class, 'index'])->name('admin.home');
             Route::get('/languages', [Admin\LanguagesController::class, 'index'])->name('admin.languages');
             Route::post('/languages', [Admin\LanguagesController::class, 'update'])->name('admin.languages.update');
-            Route::get('/mailing', [Admin\MailingController::class, 'index'])->name('admin.mailing');
-            Route::post('/mailing', [Admin\MailingController::class, 'update'])->name('admin.mailing.update');
             Route::get('/messages', [Admin\MessagesController::class, 'index'])->name('admin.messages');
             Route::delete('/messages/{message}', [Admin\MessagesController::class, 'destroy'])->name('admin.messages.destroy');
             Route::post('/messages/delete-batch', [Admin\MessagesController::class, 'destroyBatch'])->name('admin.messages.destroy-batch');
@@ -152,8 +150,6 @@ Route::prefix('admin')->group(function () {
             Route::get('/statistics', [Admin\StatisticsController::class, 'index'])->name('admin.statistics');
             Route::post('/statistics', [Admin\StatisticsController::class, 'update'])->name('admin.statistics.update');
             Route::any('/tasks', Admin\TasksController::class)->name('admin.tasks');
-            Route::get('/update', [Admin\UpdateController::class, 'index'])->name('admin.update');
-            Route::post('/update', [Admin\UpdateController::class, 'run'])->name('admin.update.run');
             // Ajax
             Route::get('/ajax/update/check', AdminAjax\UpdateCheckController::class)->name('admin.update.check');
             // Users — core (search, create, info, settings, delete)

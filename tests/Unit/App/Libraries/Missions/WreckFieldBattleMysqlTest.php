@@ -118,7 +118,7 @@ class WreckFieldBattleMysqlTest extends MysqlTestCase
             'fleet_mess' => 0, 'fleet_group' => 0,
         ]);
 
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
 
         $this->assertSame(1, DB::table('reports')->count());
     }

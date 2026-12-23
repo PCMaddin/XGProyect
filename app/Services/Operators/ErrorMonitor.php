@@ -34,7 +34,7 @@ class ErrorMonitor
     public const PAGE_SIZE = 50;
 
     /** resolved groups not seen again for this long are deleted */
-    private const KEEP_RESOLVED = 90 * 86400;
+    private const KEEP = 90 * 86400;
 
     private const TRACE_LENGTH = 8000;
 
@@ -161,11 +161,12 @@ class ErrorMonitor
     }
 
     /**
-     * Deletes resolved groups that did not come back for 90 days.
+     * Deletes what was last seen 90 days ago, looked at or not: messages
+     * and traces may name players.
      */
     public function prune(int $now): int
     {
-        return $this->table()->where('status', self::RESOLVED)->where('last_seen', '<', $now - self::KEEP_RESOLVED)->delete();
+        return $this->table()->where('last_seen', '<', $now - self::KEEP)->delete();
     }
 
     /**

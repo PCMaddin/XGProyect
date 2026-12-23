@@ -115,7 +115,8 @@ class AuctionService
         return DB::transaction(function () use ($userId, $planetId, $resource, $amount, $rate, $now): ?string {
             $auction = DB::table('auctions')->where('starts_at', self::hourStart($now))->lockForUpdate()->first();
 
-            if ($auction === null || (int) $auction->ends_at <= $now) {
+            // settled while this bid waited for the lock: it could not win
+            if ($auction === null || (bool) $auction->settled || (int) $auction->ends_at <= $now) {
                 return 'tr_au_no_auction';
             }
 

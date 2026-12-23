@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Enums\Module;
 use App\Models\Planets;
+use App\Services\Account\PasswordCheck;
 use App\Services\FormatService;
 use App\Services\Game\HomePlanetService;
 use App\Services\Game\RelocationService;
@@ -14,7 +15,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use App\Core\Concerns\PreparesSql;
 use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Libraries\Functions;
@@ -177,8 +177,10 @@ class PlanetlayerController extends BaseController
 
         $password = is_string($raw = $request->input('password')) ? $raw : '';
 
-        if (!Hash::check($password, $this->str($this->user, 'password'))) {
-            Functions::popupMessage(__('game/planetlayer.wrong_password'), self::REDIRECT_TARGET, 3);
+        $refusal = app(PasswordCheck::class)->refusal($this->int($this->user, 'id'), $this->str($this->user, 'password'), $password, 'game/planetlayer.wrong_password');
+
+        if ($refusal !== null) {
+            Functions::popupMessage($refusal, self::REDIRECT_TARGET, 3);
 
             return;
         }

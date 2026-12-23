@@ -992,20 +992,6 @@ class Missions
         );
     }
 
-    /**
-     * @param array{time: mixed, crystal: mixed, planet_id: mixed} $data
-     */
-    protected function updateCrystalDebrisByPlanetId(array $data): void
-    {
-        $this->statement(
-            'UPDATE ' . PLANETS . ' SET
-                    `planet_invisible_start_time` = ?,
-                    `planet_debris_crystal` = `planet_debris_crystal` + ?
-                    WHERE `planet_id` = ?;',
-            [$data['time'], $data['crystal'], $data['planet_id']]
-        );
-    }
-
     protected function updateReturningFleetResources(int $fleedId = 0): void
     {
         if ($fleedId > 0) {

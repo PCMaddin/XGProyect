@@ -42,7 +42,7 @@ class AdminController extends BaseController
             report($e);
 
             return back()
-                ->withInput()
+                ->withInput($request->except('password', 'password-confirm'))
                 ->with('danger', __('install/install.admin_create_fail') . (config('app.debug') ? ' (' . $e->getMessage() . ')' : ''));
         }
 

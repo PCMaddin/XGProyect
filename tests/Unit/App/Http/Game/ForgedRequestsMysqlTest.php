@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Http\Game;
 
+use App\Support\FleetShips;
+use App\Libraries\UpdatesLibrary;
+use ReflectionClass;
+use ReflectionMethod;
 use App\Http\Controllers\Game\AllianceController;
 use App\Http\Controllers\Game\BuildingsController;
 use App\Http\Controllers\Game\Fleet4Controller;
@@ -133,6 +137,42 @@ class ForgedRequestsMysqlTest extends MysqlTestCase
         $this->assertSame('', $this->orders($planet)[2]);
     }
 
+    /**
+     * Regression: "0407" is the small shield dome too, and a second one.
+     */
+    public function testOneShieldDomeHoweverItsNumberIsSpelt(): void
+    {
+        $planet = $this->planetOf($this->attacker);
+        DB::table('buildings')->where('building_planet_id', $planet)->update(['building_hangar' => 8]);
+        DB::table('research')->update(['research_shielding_technology' => 6, 'research_energy_technology' => 6]);
+        DB::table('planets')->update(['planet_b_hangar_id' => '']);
+
+        $this->asPlayer($this->attacker)->post('/game.php?page=defenses', ['fmenge' => ['407' => 1, '0407' => 1, '00407' => 1]]);
+        $this->asPlayer($this->attacker)->post('/game.php?page=defenses', ['fmenge' => ['407' => 1]]);
+
+        $this->assertSame('407,1;', $this->orders($planet)[2]);
+    }
+
+    /**
+     * Regression: the queue is the commander's, but only the page knew.
+     */
+    public function testASecondOrderTakesTheCommander(): void
+    {
+        $planet = $this->planetOf($this->attacker);
+        DB::table('buildings')->where('building_planet_id', $planet)->update(['building_laboratory' => 1]);
+        $order = function () use ($planet): array {
+            foreach (['supplies&cmd=insert&building=1', 'supplies&cmd=insert&building=4', 'research&cmd=search&tech=113', 'research&cmd=search&tech=113'] as $page) {
+                $this->asPlayer($this->attacker)->post('/game.php?page=' . $page);
+            }
+
+            return array_slice($this->orders($planet), 0, 2);
+        };
+
+        $this->assertSame([1, 1], $order());
+        DB::table('premium')->where('premium_user_id', $this->attacker->id)->update(['premium_officier_commander' => time() + 1000]);
+        $this->assertSame([3, 3], $order());
+    }
+
     public function testNoResearchWhileTheLaboratoryIsRebuilt(): void
     {
         $planet = $this->planetOf($this->attacker);
@@ -206,12 +246,154 @@ class ForgedRequestsMysqlTest extends MysqlTestCase
     }
 
     /**
+     * Regression: ships sent along with probes were deleted without a
+     * battle when the target noticed them.
+     */
+    public function testOnlyProbesSpy(): void
+    {
+        $planet = $this->planetOf($this->attacker);
+        DB::table('ships')->where('ship_planet_id', $planet)->update(['ship_espionage_probe' => 50, 'ship_cruiser' => 50]);
+
+        $this->assertSame(0, $this->send($this->route($planet, [210 => 1, 206 => 10], 6), 6));
+        $this->assertSame(1, $this->send($this->route($planet, [210 => 1], 6), 6));
+    }
+
+    /**
+     * Regression: a guest with a slow fleet put the attack of the others
+     * off for hours; the original allows 30 % of the remaining flight.
+     */
+    public function testAGuestDelaysTheGroupByAThirdAtMost(): void
+    {
+        $planet = $this->planetOf($this->attacker);
+        DB::table('ships')->where('ship_planet_id', $planet)->update(['ship_cruiser' => 50]);
+        $target = $this->target();
+        DB::table('acs')->insert(['acs_id' => 5, 'acs_name' => 'KV5', 'acs_owner' => $this->victim->id, 'acs_galaxy' => $target['galaxy'], 'acs_system' => $target['system'], 'acs_planet' => $target['planet'], 'acs_planet_type' => 1]);
+        DB::table('acs_members')->insert(['acs_group_id' => 5, 'acs_user_id' => $this->attacker->id]);
+        $joins = function (int $arrivesIn) use ($planet): int {
+            DB::table('fleets')->delete();
+            DB::table('fleets')->insert([
+                'fleet_owner' => $this->victim->id, 'fleet_mission' => 1, 'fleet_amount' => 1, 'fleet_array' => serialize([204 => 1]), 'fleet_group' => '5',
+                'fleet_start_time' => time() + $arrivesIn, 'fleet_end_time' => time() + 2 * $arrivesIn, 'fleet_mess' => 0, 'fleet_creation' => time(),
+            ]);
+
+            return $this->send($this->route($planet, [206 => 1], 2, 5), 2);
+        };
+
+        $this->assertSame(1, $joins(1_000_000));
+        $flight = self::int(DB::table('fleets')->where('fleet_owner', $this->attacker->id)->value('fleet_end_time')) - 1_000_000 - time();
+        $this->assertGreaterThan(100, $flight);
+        $this->assertSame(1, $joins((int) ($flight / 1.2)));
+        $this->assertSame(0, $joins((int) ($flight / 1.4)));
+    }
+
+    /**
+     * Regression: fleets respected the protection of the staff, missiles not.
+     */
+    public function testNoMissilesAtProtectedStaff(): void
+    {
+        $planet = $this->planetOf($this->attacker);
+        DB::table('buildings')->where('building_planet_id', $planet)->update(['building_missile_silo' => 4]);
+        DB::table('defenses')->where('defense_planet_id', $planet)->update(['defense_interplanetary_missile' => 5]);
+        DB::table('research')->update(['research_impulse_drive' => 20]);
+        DB::table('users')->where('id', $this->victim->id)->update(['authlevel' => 3]);
+        $target = $this->target();
+        DB::table('planets')->where('planet_id', $planet)->update(['planet_galaxy' => $target['galaxy'], 'planet_system' => $target['system']]);
+        $launch = function (int $protected) use ($target): int {
+            app(SettingsService::class)->write('adm_attack', $protected);
+            $this->asPlayer($this->attacker)->post('/game.php?page=galaxy&mode=3&missiles=true&galaxy=' . $target['galaxy'] . '&system=' . $target['system'] . '&planet=' . $target['planet'], ['SendMI' => 1, 'Target' => 'all']);
+
+            return DB::table('fleets')->where('fleet_mission', 10)->count();
+        };
+
+        $this->assertSame(0, $launch(1));
+        $this->assertSame(1, $launch(0));
+    }
+
+    public function testAFleetOnHoldCanBeCalledBack(): void
+    {
+        $target = $this->target();
+        $home = (array) DB::table('planets')->where('planet_user_id', $this->attacker->id)->first();
+        $id = DB::table('fleets')->insertGetId([
+            'fleet_owner' => $this->attacker->id, 'fleet_mission' => 5, 'fleet_amount' => 1, 'fleet_array' => FleetShips::encode([204 => 1]), 'fleet_group' => '0',
+            'fleet_start_time' => time() - 100, 'fleet_end_stay' => time() + 3600, 'fleet_end_time' => time() + 3800, 'fleet_mess' => 2, 'fleet_creation' => time() - 300,
+            'fleet_start_galaxy' => $home['planet_galaxy'], 'fleet_start_system' => $home['planet_system'], 'fleet_start_planet' => $home['planet_planet'], 'fleet_start_type' => 1,
+            'fleet_end_galaxy' => $target['galaxy'], 'fleet_end_system' => $target['system'], 'fleet_end_planet' => $target['planet'], 'fleet_end_type' => 1, 'fleet_target_owner' => $this->victim->id,
+        ]);
+
+        $this->asPlayer($this->attacker)->get('/game.php?page=movement')->assertOk()->assertSee('name="fleetid" value="' . $id . '"', false);
+        $this->asPlayer($this->attacker)->post('/game.php?page=movement&action=return', ['fleetid' => $id]);
+        $this->assertSame(1, self::int(DB::table('fleets')->where('fleet_id', $id)->value('fleet_mess')));
+    }
+
+    /**
+     * Regression: a request sent and taken back in a loop filled an inbox.
+     */
+    public function testRequestsInALoopDoNotFillAnInbox(): void
+    {
+        for ($i = 0; $i < 6; $i++) {
+            $this->asPlayer($this->attacker)->post('/game.php?page=buddies&mode=1&sm=3', ['user' => $this->victim->id, 'text' => 'hi']);
+            $this->assertSame(1, DB::table('buddys')->count());
+            DB::table('buddys')->delete();
+        }
+
+        $this->assertSame(3, DB::table('messages')->where('message_receiver', $this->victim->id)->where('message_sender', $this->attacker->id)->count());
+    }
+
+    /**
+     * Regression: an admin who ticked the box lost the account (and the
+     * universe its admin); the privacy page refuses staff.
+     */
+    public function testStaffDoNotAskForTheirDeletion(): void
+    {
+        $asked = function (): bool {
+            $this->asPlayer($this->attacker)->post('/game.php?page=preferences', ['preference_delete_mode' => 'on']);
+
+            return self::int(DB::table('preferences')->where('preference_user_id', $this->attacker->id)->value('preference_delete_mode')) > 0;
+        };
+
+        $this->assertTrue($asked());
+        DB::table('users')->where('id', $this->attacker->id)->update(['authlevel' => 3]);
+        $this->attacker->refresh();
+        $this->assertFalse($asked());
+
+        // asked for before the promotion: the cleanup leaves an admin alone
+        DB::table('preferences')->update(['preference_delete_mode' => 1]);
+        (new ReflectionMethod(UpdatesLibrary::class, 'runCleanUp'))->invoke((new ReflectionClass(UpdatesLibrary::class))->newInstanceWithoutConstructor());
+        $this->assertSame([$this->attacker->id], DB::table('users')->pluck('id')->all());
+    }
+
+    /**
+     * @return array{galaxy: int, system: int, planet: int}
+     */
+    private function target(): array
+    {
+        $target = (array) DB::table('planets')->where('planet_user_id', $this->victim->id)->first();
+
+        return ['galaxy' => self::int($target['planet_galaxy']), 'system' => self::int($target['planet_system']), 'planet' => self::int($target['planet_planet'])];
+    }
+
+    /**
+     * A fleet to the victim's planet, as step 3 hands it on.
+     *
+     * @param array<int, int> $ships
+     *
+     * @return array<string, mixed>
+     */
+    private function route(int $planet, array $ships, int $mission, int $group = 0): array
+    {
+        return FleetRoute::seal([
+            'fleetarray' => str_rot13(base64_encode(serialize($ships))), 'fleet_speed' => 5000, 'speed' => 10, 'distance' => 1000, 'consumption' => 10,
+            'target' => $this->target() + ['type' => 1, 'group' => $group, 'acs_target' => '0'],
+        ], $planet, [$mission]);
+    }
+
+    /**
      * @param array<string, mixed> $fleet
      */
-    private function send(array $fleet): int
+    private function send(array $fleet, int $mission = 3): int
     {
         $before = DB::table('fleets')->where('fleet_owner', $this->attacker->id)->count();
-        $this->asPlayer($this->attacker)->withSession(['fleet_data' => $fleet])->post('/game.php?page=fleet4', ['mission' => 3, 'resource1' => 100, 'resource2' => 0, 'resource3' => 0]);
+        $this->asPlayer($this->attacker)->withSession(['fleet_data' => $fleet])->post('/game.php?page=fleet4', ['mission' => $mission, 'resource1' => $mission === 3 ? 100 : 0, 'resource2' => 0, 'resource3' => 0]);
 
         return DB::table('fleets')->where('fleet_owner', $this->attacker->id)->count() - $before;
     }

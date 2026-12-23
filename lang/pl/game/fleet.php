@@ -83,6 +83,7 @@ return [
     'fl_no_enought_deuterium' => 'Masz za mało deuteru. Zużycie deuteru: ',
     'fl_no_enought_cargo_capacity' => 'Masz za mało ładowności! Dostępne:',
     'fl_admins_cannot_be_attacked' => 'Administratorów i moderatorów gry nie można atakować.',
+    'fl_acs_too_slow' => 'Twoja flota jest za wolna: opóźniłaby grupę o ponad 30 % pozostałego czasu lotu.',
     'fl_fleet_sended' => 'Flota wysłana',
     'fl_from' => 'Z',
     'fl_arrival_time' => 'Czas przylotu',

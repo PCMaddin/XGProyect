@@ -83,6 +83,7 @@ return [
     'fl_no_enought_deuterium' => 'Je hebt niet genoeg deuterium. Deuteriumverbruik: ',
     'fl_no_enought_cargo_capacity' => 'Je hebt niet genoeg laadruimte! Beschikbaar:',
     'fl_admins_cannot_be_attacked' => 'Beheerders en moderators van dit spel kunnen niet worden aangevallen.',
+    'fl_acs_too_slow' => 'Je vloot is te langzaam: ze zou de groep meer dan 30 % van de resterende vliegtijd ophouden.',
     'fl_fleet_sended' => 'Vloot verstuurd',
     'fl_from' => 'Van',
     'fl_arrival_time' => 'Aankomsttijd',

@@ -47,14 +47,36 @@ class MissionControlLib
         MissionsEnumerator::MISSILE,
     ];
 
-    public function arrivingFleets(): void
+    /**
+     * Everything due, in the order it happened: a fleet that came home
+     * before an attack defends, and of two attacks the first one loots.
+     * Before, all arrivals came first, by fleet number.
+     */
+    public function dueFleets(): void
     {
-        $this->processMissions($this->getArrivingFleets());
+        // the second time for fleets that arrived and are already back
+        for ($round = 0; $round < 2; $round++) {
+            $fleets = array_merge($this->getArrivingFleets(), $this->getReturningFleets());
+
+            if ($fleets === []) {
+                return;
+            }
+
+            usort($fleets, static fn (array $one, array $other): int => self::dueAt($one) <=> self::dueAt($other));
+            $this->processMissions($fleets);
+        }
     }
 
-    public function returningFleets(): void
+    /**
+     * @param array<string, mixed> $fleet
+     *
+     * @return array{0: int, 1: int} the moment, then the fleet's number
+     */
+    private static function dueAt(array $fleet): array
     {
-        $this->processMissions($this->getReturningFleets());
+        $moment = self::text($fleet['fleet_mess'] ?? '') === '0' ? 'fleet_start_time' : 'fleet_end_time';
+
+        return [(int) self::text($fleet[$moment] ?? 0), (int) self::text($fleet['fleet_id'] ?? 0)];
     }
 
     /**

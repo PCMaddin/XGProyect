@@ -68,7 +68,6 @@ class HomeController extends AdminSettingsController
                 $this->homeService->isVersionOutdated() ? (string) __('admin/home.hm_old_version') : null,
                 $this->homeService->isDebugModeOn() ? (string) __('admin/home.hm_debug_mode') : null,
                 $this->homeService->isInstallFilePresent() ? (string) __('admin/home.hm_install_file_detected') : null,
-                $this->homeService->hasPendingUpdate() ? (string) __('admin/home.hm_update_required') : null,
             ])
             : [];
 

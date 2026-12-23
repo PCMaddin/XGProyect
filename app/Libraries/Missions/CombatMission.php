@@ -170,7 +170,9 @@ abstract class CombatMission extends Missions
                     'planet' => $fleetRow['fleet_end_planet'],
                     'type' => $fleetRow['fleet_end_type'],
                 ],
-                'time' => time(),
+                // who held there when the attack arrived, not when it is
+                // worked out
+                'time' => $fleetRow['fleet_start_time'],
             ]),
             $targetUser
         );
@@ -258,7 +260,7 @@ abstract class CombatMission extends Missions
 
             $room = min(
                 $reapers * $this->shipCapacity(Ships::SHIP_REAPER, $fleet['player']),
-                $this->fleetCapacity($fleet['ships'], $fleet['player']) - $fleet['loot']
+                $this->fleetCapacity($fleet['ships'], $fleet['player']) - $fleet['loot'] - ($this->cargo[$fleetId] ?? 0)
             );
             $load = DebrisLoad::split(floor($left['metal']), floor($left['crystal']), floor($room));
 
@@ -508,17 +510,21 @@ abstract class CombatMission extends Missions
     }
 
     /**
-     * Total cargo capacity of the surviving attackers.
+     * Total free cargo space of the surviving attackers.
      */
     private function getCapacity(PlayerGroup $players): int | float
     {
         $capacity = 0;
 
         foreach ($players->getIterator() as $playerId => $player) {
-            foreach ($player->getIterator() as $fleet) {
+            foreach ($player->getIterator() as $fleetId => $fleet) {
+                $ships = [];
+
                 foreach ($fleet->getIterator() as $shipId => $shipType) {
-                    $capacity += $shipType->getCount() * $this->storageOf((int) $shipId, (int) $playerId);
+                    $ships[(int) $shipId] = $shipType->getCount();
                 }
+
+                $capacity += $this->freeSpace($ships, (int) $playerId, (int) $fleetId);
             }
         }
 
@@ -635,12 +641,10 @@ abstract class CombatMission extends Missions
      */
     private function fleetLoot(array $ships, int | float $capacity, array $targetPlanet, int $attackerId, int $fleetId = 0): array
     {
-        $fleetCapacity = 0;
+        $fleetCapacity = $this->freeSpace($ships, $attackerId, $fleetId);
 
-        foreach ($ships as $shipId => $amount) {
-            // bugfix: the bare capacity against a total with technology: with
-            // hyperspace technology a fleet left part of the loot behind
-            $fleetCapacity += $amount * $this->storageOf((int) $shipId, $attackerId);
+        if ($fleetCapacity <= 0) {
+            return ['metal' => 0, 'crystal' => 0, 'deuterium' => 0];
         }
 
         $share = $this->defenderInactive ? ($this->playerClasses[$attackerId] ?? new ClassBonuses())->player->inactiveLootShare() : $this->honourLootShare;
@@ -655,6 +659,23 @@ abstract class CombatMission extends Missions
         }
 
         return self::plunder($fleetCapacity, $metal, $crystal, $deuterium, $share);
+    }
+
+    /**
+     * The room for loot: with technology and class, without what the fleet
+     * brought along (it came home with twice what it can carry).
+     *
+     * @param array<int, int|float> $ships
+     */
+    private function freeSpace(array $ships, int $playerId, int $fleetId): int | float
+    {
+        $capacity = 0;
+
+        foreach ($ships as $shipId => $amount) {
+            $capacity += $amount * $this->storageOf($shipId, $playerId);
+        }
+
+        return max(0, $capacity - ($this->cargo[$fleetId] ?? 0));
     }
 
     public static function isLootPriority(string $priority): bool

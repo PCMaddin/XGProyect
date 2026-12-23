@@ -136,7 +136,8 @@ class FleetsService
             if ($shipId > 0) {
                 $shipSpeed = $this->getShipSpeed($shipId, $combustion, $impulse, $hyperspace, $bonuses);
                 $shipCons = $this->shipConsumption($shipId, $combustion, $impulse, $hyperspace, $bonuses);
-                $spd = 35000 / ($missionDuration * $speedFactor - 10) * sqrt($missionDistance * 10 / $shipSpeed);
+                // planet to moon in a fast universe takes a second or two: zero
+                $spd = 35000 / max(1, $missionDuration * $speedFactor - 10) * sqrt($missionDistance * 10 / $shipSpeed);
 
                 $basicConsumption = $spd + $count * $shipCons * pow((($spd / 10) + 1), 2);
                 $consumption += $basicConsumption * $missionDistance / 35000 + 1;

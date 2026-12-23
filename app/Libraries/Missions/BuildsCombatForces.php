@@ -30,6 +30,9 @@ trait BuildsCombatForces
     /** @var array<int, string> the plunder priority an admiral set, by fleet */
     private array $lootPriorities = [];
 
+    /** @var array<int, int|float> what each fleet brought along, by fleet */
+    private array $cargo = [];
+
     /** @var array<int, ClassBonuses> the class bonuses of each player in the battle */
     private array $playerClasses = [];
 
@@ -166,6 +169,8 @@ trait BuildsCombatForces
     {
         $fleet = new Fleet(self::int($fleetRow['fleet_id']));
         $this->lootPriorities[self::int($fleetRow['fleet_id'])] = self::str($fleetRow['fleet_loot_priority'] ?? '');
+
+        $this->cargo[self::int($fleetRow['fleet_id'])] = self::num($fleetRow['fleet_resource_metal'] ?? 0) + self::num($fleetRow['fleet_resource_crystal'] ?? 0) + self::num($fleetRow['fleet_resource_deuterium'] ?? 0);
 
         foreach (FleetShips::decode(self::str($fleetRow['fleet_array'])) as $id => $count) {
             if ($id != 0 && $count != 0) {

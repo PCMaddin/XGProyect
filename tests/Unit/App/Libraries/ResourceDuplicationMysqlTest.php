@@ -292,6 +292,91 @@ class ResourceDuplicationMysqlTest extends MysqlTestCase
         $this->assertGreaterThanOrEqual(0, $this->resource('planet_crystal'));
     }
 
+    /**
+     * Regression: graviton costs energy alone, which was asked for only when
+     * nothing else was in line.
+     */
+    public function testAQueuedGravitonNeedsItsEnergy(): void
+    {
+        $queue = function (): int {
+            DB::table('research')->update(['research_graviton_technology' => 0]);
+            ResearchQueue::create(['user_id' => $this->player->id, 'planet_id' => $this->home['planet_id'], 'position' => 1, 'tech_id' => 106, 'target_level' => 1, 'duration' => 10, 'end_time' => time() - 5]);
+            ResearchQueue::create(['user_id' => $this->player->id, 'planet_id' => $this->home['planet_id'], 'position' => 2, 'tech_id' => 199, 'target_level' => 1, 'duration' => 1, 'end_time' => time() - 4]);
+            app(ResearchQueueService::class)->processCompletions(User::findOrFail($this->player->id));
+
+            return self::int(DB::table('research')->where('research_user_id', $this->player->id)->value('research_graviton_technology'));
+        };
+
+        DB::table('planets')->update(['planet_energy_max' => 299_999]);
+        $this->assertSame(0, $queue());
+        DB::table('planets')->update(['planet_energy_max' => 300_000]);
+        $this->assertSame(1, $queue());
+    }
+
+    /**
+     * Regression: a request that read the level before another finished the
+     * research ordered the next level at the price of the last.
+     */
+    public function testTheNextLevelCostsItsOwnPrice(): void
+    {
+        DB::table('buildings')->where('building_planet_id', $this->home['planet_id'])->update(['building_laboratory' => 3]);
+        DB::table('planets')->where('planet_id', $this->home['planet_id'])->update(['planet_metal' => 100_000, 'planet_crystal' => 100_000, 'planet_deuterium' => 100_000]);
+        $user = User::with('research')->findOrFail($this->player->id);
+        $planet = Planets::with('buildings')->findOrFail($this->home['planet_id']);
+        [$userData] = $this->read();
+        // meanwhile, in the other request
+        DB::table('research')->where('research_user_id', $this->player->id)->update(['research_computer_technology' => 1]);
+        DB::table('buildings')->where('building_planet_id', $this->home['planet_id'])->update(['building_metal_mine' => 1]);
+
+        $this->assertTrue(app(ResearchQueueService::class)->add($user, $planet, $userData, 108, false));
+        $this->assertTrue(app(BuildingQueueService::class)->add($planet, $userData, 1));
+
+        $this->assertSame(2, ResearchQueue::firstOrFail()->target_level);
+        $this->assertSame(100_000 - 800, $this->resource('planet_crystal') + self::int(app(\App\Services\Game\Formulas\DevelopmentsService::class)->developmentPrice(1, 1)['crystal']));
+        $this->assertSame(2, BuildingQueue::firstOrFail()->target_level);
+    }
+
+    /**
+     * Regression: behind a dropped research the next level of the same one
+     * was paid for a level it did not reach.
+     */
+    public function testBehindADroppedResearchTheLevelsMoveDown(): void
+    {
+        $rich = DB::table('planets')->insertGetId(['planet_user_id' => $this->player->id, 'planet_name' => 'Rich', 'planet_type' => 1, 'planet_galaxy' => 9, 'planet_system' => 1, 'planet_planet' => 1, 'planet_metal' => 10_000, 'planet_crystal' => 10_000, 'planet_deuterium' => 10_000]);
+        DB::table('buildings')->insert(['building_planet_id' => $rich, 'building_laboratory' => 1]);
+        DB::table('planets')->where('planet_id', $this->home['planet_id'])->update(['planet_metal' => 0, 'planet_crystal' => 0, 'planet_deuterium' => 0]);
+
+        foreach ([[106, 1, $this->home['planet_id']], [108, 1, $this->home['planet_id']], [108, 2, $rich]] as $i => [$tech, $level, $planet]) {
+            ResearchQueue::create(['user_id' => $this->player->id, 'planet_id' => $planet, 'position' => $i + 1, 'tech_id' => $tech, 'target_level' => $level, 'duration' => 1000, 'end_time' => time() - 1 + $i * 1000]);
+        }
+
+        app(ResearchQueueService::class)->processCompletions(User::findOrFail($this->player->id));
+
+        $left = ResearchQueue::where('user_id', $this->player->id)->get();
+        $this->assertSame([[108, 1, 1]], $left->map(static fn (ResearchQueue $order): array => [$order->tech_id, $order->target_level, $order->position])->all());
+        $this->assertSame(10_000 - 400, self::int(DB::table('planets')->where('planet_id', $rich)->value('planet_crystal')));
+    }
+
+    /**
+     * Regression: a second sale at the same time was paid at the rate
+     * bargained for the first.
+     */
+    public function testABargainedRateIsForOneSale(): void
+    {
+        DB::table('premium')->where('premium_user_id', $this->player->id)->update(['premium_scrap_rate' => 75]);
+        DB::table('buildings')->where('building_planet_id', $this->home['planet_id'])->update(['building_metal_store' => 8, 'building_crystal_store' => 8]);
+        $this->dock(2);
+        $merchant = app(\App\Services\Game\ScrapMerchantService::class);
+
+        // the other sale gets there first
+        $this->interject('from `xgp_premium`', function () use ($merchant): void {
+            $merchant->scrap($this->player->id, $this->home['planet_id'], [Ships::SHIP_SMALL_CARGO_SHIP => 1]);
+        });
+        $sale = $merchant->scrap($this->player->id, $this->home['planet_id'], [Ships::SHIP_SMALL_CARGO_SHIP => 1]);
+
+        $this->assertSame(['metal' => 700, 'crystal' => 700, 'deuterium' => 0], $sale['payment'] ?? null);
+    }
+
     public function testACancelledBuildingIsRefundedOnce(): void
     {
         $planet = Planets::with('buildings')->findOrFail($this->home['planet_id']);
@@ -427,6 +512,96 @@ class ResourceDuplicationMysqlTest extends MysqlTestCase
 
         $left = BuildingQueue::where('planet_id', $this->home['planet_id'])->get();
         $this->assertSame([[1, 2, $now + 99]], $left->map(static fn (BuildingQueue $order): array => [$order->position, $order->building_id, $order->end_time])->all());
+    }
+
+    /**
+     * Regression: after a pause every arrival was worked out before every
+     * return: the attack met a planet whose fleet had long been home.
+     */
+    public function testAFleetHomeBeforeTheAttackDefends(): void
+    {
+        $this->attack(['fleet_start_time' => time() - 10]);
+        $this->fleet(['fleet_mess' => 1, 'fleet_array' => FleetShips::encode([Ships::SHIP_BATTLESHIP => 200]), 'fleet_amount' => 200, 'fleet_end_time' => time() - 50]);
+
+        (new MissionControlLib())->dueFleets();
+
+        $this->assertSame(0, DB::table('fleets')->count());
+        $this->assertSame(200, $this->ships('ship_battleship'));
+    }
+
+    /**
+     * Regression: a fleet whose hold ended between the attack and the next
+     * tick was not asked.
+     */
+    public function testWhoHeldWhenTheAttackArrivedDefends(): void
+    {
+        $attack = $this->attack(['fleet_start_time' => time() - 30]);
+        $this->fleet(['fleet_mission' => 5, 'fleet_mess' => 2, 'fleet_array' => FleetShips::encode([Ships::SHIP_BATTLESHIP => 200]), 'fleet_amount' => 200, 'fleet_end_stay' => time() - 10, 'fleet_end_time' => time() + 100]);
+
+        (new MissionControlLib())->dueFleets();
+
+        $this->assertSame(0, DB::table('fleets')->where('fleet_id', $attack)->count());
+    }
+
+    /**
+     * Regression: a fleet full of cargo came home with twice what it holds.
+     */
+    public function testAFullFleetLootsNothing(): void
+    {
+        DB::table('planets')->where('planet_id', $this->home['planet_id'])->update(['planet_metal' => 1_000_000]);
+        $ships = ['fleet_array' => FleetShips::encode([Ships::SHIP_SMALL_CARGO_SHIP => 10]), 'fleet_amount' => 10];
+        $full = $this->attack($ships + ['fleet_resource_crystal' => 50_000]);
+        $half = $this->attack($ships + ['fleet_resource_crystal' => 30_000]);
+
+        (new MissionControlLib())->dueFleets();
+
+        $cargo = static fn (int $id): int => (int) DB::table('fleets')->where('fleet_id', $id)->sum(DB::raw('fleet_resource_metal + fleet_resource_crystal + fleet_resource_deuterium'));
+        $this->assertSame(50_000, $cargo($full));
+        $this->assertGreaterThan(30_000, $cargo($half));
+        $this->assertLessThanOrEqual(50_000, $cargo($half));
+    }
+
+    /**
+     * Regression: what is left of probes lay at the moon, where no recycler
+     * can go.
+     */
+    public function testProbesShotDownAtAMoonLeaveTheirFieldAtThePlanet(): void
+    {
+        $moon = (array) DB::table('planets')->where('planet_id', $this->home['planet_id'])->first();
+        unset($moon['planet_id']);
+        $id = DB::table('planets')->insertGetId(['planet_type' => 3] + $moon);
+        DB::table('buildings')->insert(['building_planet_id' => $id]);
+        DB::table('defenses')->insert(['defense_planet_id' => $id]);
+        DB::table('ships')->insert(['ship_planet_id' => $id, 'ship_battleship' => 1000]);
+
+        // noticed every second time
+        for ($i = 0; $i < 30; $i++) {
+            $this->attack(['fleet_mission' => 6, 'fleet_end_type' => 3, 'fleet_array' => FleetShips::encode([Ships::SHIP_ESPIONAGE_PROBE => 10]), 'fleet_amount' => 10]);
+        }
+
+        (new MissionControlLib())->dueFleets();
+
+        $this->assertGreaterThan(0, $this->resource('planet_debris_crystal'));
+        $this->assertSame(0, self::int(DB::table('planets')->where('planet_id', $id)->value('planet_debris_crystal')));
+    }
+
+    /**
+     * A light fighter of another player at the planet, unless told otherwise.
+     *
+     * @param array<string, mixed> $changes
+     */
+    private function attack(array $changes): int
+    {
+        $pirate = User::where('name', 'Pirate')->first() ?? app(RegistrationService::class)->register(['name' => 'Pirate', 'email' => 'pirate@example.com', 'password' => 'secret-password']);
+        $this->assertInstanceOf(User::class, $pirate);
+        $base = DB::table('planets')->where('planet_user_id', $pirate->id)->first();
+        $this->assertNotNull($base);
+
+        return $this->fleet($changes + [
+            'fleet_owner' => $pirate->id, 'fleet_mission' => 1, 'fleet_amount' => 1, 'fleet_array' => FleetShips::encode([Ships::SHIP_LIGHT_FIGHTER => 1]),
+            'fleet_start_galaxy' => $base->planet_galaxy, 'fleet_start_system' => $base->planet_system, 'fleet_start_planet' => $base->planet_planet,
+            'fleet_start_time' => time() - 20, 'fleet_end_time' => time() + 1000,
+        ]);
     }
 
     /**

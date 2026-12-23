@@ -7,10 +7,10 @@ namespace App\Services\Game;
 use App\Models\Preferences;
 use App\Models\User;
 use App\Services\Account\EmailChange;
+use App\Services\Account\PasswordCheck;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 /**
  * The account part of the preferences form: new name, password and email,
@@ -25,6 +25,7 @@ class AccountUpdateService
     public function __construct(
         private PreferencesService $preferencesService,
         private EmailChange $emailChange,
+        private PasswordCheck $passwords,
     ) {
     }
 
@@ -115,8 +116,10 @@ class AccountUpdateService
             return null;
         }
 
-        if (!Hash::check($password, $user->password)) {
-            return $this->translation('game/preferences.pr_error_wrong_password');
+        $refusal = $this->passwords->refusal($user->id, $user->password, $password, 'game/preferences.pr_error_wrong_password');
+
+        if ($refusal !== null) {
+            return $refusal;
         }
 
         if (!$this->preferencesService->isValidNickname($newUserName)) {
@@ -152,8 +155,10 @@ class AccountUpdateService
             return null;
         }
 
-        if (!Hash::check($currentPassword, $user->password)) {
-            return $this->translation('game/preferences.pr_error_wrong_password');
+        $refusal = $this->passwords->refusal($user->id, $user->password, $currentPassword, 'game/preferences.pr_error_wrong_password');
+
+        if ($refusal !== null) {
+            return $refusal;
         }
 
         // as for the registration; the form alone asked for it
@@ -180,8 +185,10 @@ class AccountUpdateService
             return null;
         }
 
-        if (!Hash::check($password, $user->password)) {
-            return $this->translation('game/preferences.pr_error_wrong_password');
+        $refusal = $this->passwords->refusal($user->id, $user->password, $password, 'game/preferences.pr_error_wrong_password');
+
+        if ($refusal !== null) {
+            return $refusal;
         }
 
         $emailLength = strlen($newEmail);

@@ -187,7 +187,7 @@ class BotCoordinatorMysqlTest extends MysqlTestCase
         // the defenders have arrived, the attack comes in
         DB::table('fleets')->where('fleet_id', $stay['fleet_id'])->update(['fleet_start_time' => time() - 60]);
         DB::table('fleets')->where('fleet_id', $attackId)->update(['fleet_start_time' => time() - 1]);
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
 
         $owners = $this->reportOwners();
         $this->assertContains((string) $helper, $owners);
@@ -232,7 +232,7 @@ class BotCoordinatorMysqlTest extends MysqlTestCase
 
         // both arrive and fight as one
         DB::table('fleets')->where('fleet_group', $group)->update(['fleet_start_time' => time() - 1]);
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
 
         $owners = $this->reportOwners();
         $this->assertSame([(string) $leader, (string) $member, (string) $target], $owners);
@@ -309,7 +309,7 @@ class BotCoordinatorMysqlTest extends MysqlTestCase
         $this->assertSame((30 + 60 * 10), $missiles['fleet_start_time'] - $now);
 
         DB::table('fleets')->where('fleet_id', $missiles['fleet_id'])->update(['fleet_start_time' => time() - 1]);
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
 
         $this->assertSame(0, $this->value('defenses', 'defense_planet_id', $this->home($target), 'defense_rocket_launcher'));
         $this->assertSame(0, $this->value('defenses', 'defense_planet_id', $this->home($target), 'defense_anti-ballistic_missile'));

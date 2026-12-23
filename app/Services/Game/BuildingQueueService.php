@@ -156,9 +156,15 @@ class BuildingQueueService
         return $this->hasFreeField($planet, $queue->where('building_id', '!=', BuildingsEnumerator::BUILDING_SPACE_DOCK)->count());
     }
 
+    /**
+     * The planet and its levels are read again behind the lock: another
+     * request may have finished an order while this one waited.
+     */
     private function lock(Planets $planet): void
     {
         Planets::whereKey($planet->planet_id)->lockForUpdate()->toBase()->value('planet_id');
+        $planet->refresh();
+        $planet->load('buildings');
     }
 
     /**
@@ -339,17 +345,23 @@ class BuildingQueueService
         return true;
     }
 
+    /**
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
     public function removeAt(Planets $planet, int $position): void
     {
         if ($position <= 1) {
             return;
         }
 
-        $this->queueSequenceService->removeTailOccurrenceAtPosition(
-            $planet->buildingQueue()->orderBy('position')->get(),
-            $position,
-            static fn (BuildingQueue $item): int => $item->building_id
-        );
+        DB::transaction(function () use ($planet, $position): void {
+            $this->lock($planet);
+            $this->queueSequenceService->removeTailOccurrenceAtPosition(
+                $planet->buildingQueue()->orderBy('position')->get(),
+                $position,
+                static fn (BuildingQueue $item): int => $item->building_id
+            );
+        });
     }
 
     /**

@@ -35,7 +35,6 @@ class Sidebar extends Component
                 'icon' => 'fa-cogs',
                 'items' => [
                     'server' => [],
-                    'mailing' => [],
                     'modules' => [],
                     'planets' => [],
                     'expeditions' => [],
@@ -72,7 +71,6 @@ class Sidebar extends Component
                     'announcement' => [],
                     'ban' => [],
                     'rebuildhighscores' => [],
-                    'update' => [],
                 ],
             ],
             'maintenance' => [

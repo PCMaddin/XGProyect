@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Http\Controllers\Account;
 
+use RuntimeException;
+use App\Services\Instances\SeasonPayouts;
 use App\Http\Controllers\Account\PrivacyController;
 use App\Libraries\Users;
 use App\Models\User;
@@ -209,6 +211,55 @@ class PrivacyMysqlTest extends MysqlTestCase
     /**
      * What a few days of play leave behind, for both players.
      */
+    /**
+     * Orders nothing was paid for are no books, and the WAX account goes as
+     * soon as the prize it was kept for is paid.
+     */
+    public function testNothingStaysThatNobodyNeeds(): void
+    {
+        $order = ['user_id' => $this->player->id, 'package' => 'dm_120k', 'dark_matter' => 1, 'amount' => 1, 'currency' => 'eur', 'created_at' => time()];
+        DB::table('dark_matter_orders')->insert([$order + ['status' => 'expired'], $order + ['status' => 'failed']]);
+        $prizes = DB::connection('central')->table('season_results');
+        $prizes->clone()->where('name', 'Leaver')->update(['reward' => 5, 'wax_account' => 'leaverwax123', 'claimed_at' => time(), 'claimed_universe' => SeasonPayouts::RESERVED]);
+
+        app(AccountEraser::class)->erase($this->player->id);
+
+        $this->assertSame(['paid'], DB::table('dark_matter_orders')->pluck('status')->all());
+        $prize = $prizes->clone()->sole();
+        $this->assertSame('leaverwax123', $prize->wax_account);
+
+        $id = is_numeric($prize->id) ? (int) $prize->id : 0;
+        $this->assertTrue(app(SeasonPayouts::class)->paid(SeasonPayouts::MEMO_PREFIX . $id, 'leaverwax123', time()));
+        $this->assertNull($prizes->clone()->value('wax_account'));
+    }
+
+    /**
+     * Regression: the account was gone, its WAX link stayed, and nothing
+     * ever tried again.
+     */
+    public function testIfTheBaseDatabaseFailsTheAccountCanBeDeletedAgain(): void
+    {
+        $failed = false;
+        DB::connection('central')->beforeExecuting(static function (string $query) use (&$failed): void {
+            if (!$failed && str_contains($query, 'wax_links') && str_starts_with($query, 'delete')) {
+                $failed = true;
+                throw new RuntimeException('gone away');
+            }
+        });
+
+        try {
+            app(AccountEraser::class)->erase($this->player->id);
+            $this->fail('The base database failed.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('gone away', $e->getMessage());
+        }
+
+        $this->assertNotNull(DB::table('users')->find($this->player->id));
+        app(AccountEraser::class)->erase($this->player->id);
+        $this->assertNull(DB::table('users')->find($this->player->id));
+        $this->assertSame(0, DB::connection('central')->table('wax_links')->where('user_id', $this->player->id)->count());
+    }
+
     private function traces(): void
     {
         $now = time();

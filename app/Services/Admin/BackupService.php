@@ -59,7 +59,36 @@ class BackupService
      */
     public function createBackup(): bool
     {
-        return $this->artisan->call('backup:run', ['--only-db' => true]) === 0;
+        return $this->artisan->call('backup:run', [
+            '--only-db' => true,
+            // the package read its settings once, for the first universe of
+            // the tick: without the name all backups lay in one folder
+            '--destination-path' => $this->resolvedBackupName(),
+            // its mails went to an example address, and a mail server that
+            // was down made a good backup a failed one
+            '--disable-notifications' => true,
+        ]) === 0;
+    }
+
+    /**
+     * Deletes this universe's backups older than so many days (0: none),
+     * never the newest one: they hold every player's data.
+     *
+     * @return int how many
+     */
+    public function prune(int $days, int $now): int
+    {
+        if ($days < 1) {
+            return 0;
+        }
+
+        $old = collect($this->destination()->backups())
+            ->sortByDesc(fn (Backup $backup) => $backup->date()->timestamp)
+            ->skip(1)
+            ->filter(fn (Backup $backup) => $backup->date()->timestamp < $now - $days * ONE_DAY);
+        $old->each(fn (Backup $backup) => $this->deleteBackup(basename($backup->path())));
+
+        return $old->count();
     }
 
     public function deleteBackup(string $fileName): void

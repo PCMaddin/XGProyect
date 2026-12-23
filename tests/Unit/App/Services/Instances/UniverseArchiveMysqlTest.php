@@ -111,6 +111,8 @@ class UniverseArchiveMysqlTest extends MysqlTestCase
         app(OffsiteBackup::class)->run(time());
         $this->assertNotContains(self::UNIVERSE, array_column(app(OffsiteBackup::class)->snapshots(), 'database'));
 
+        // another database would leave its archive and its status at odds
+        $this->assertSame(1, Artisan::call('xgp:instance:update', ['slug' => 'old', '--database' => 'xgp_test']));
         $this->assertSame(0, Artisan::call('xgp:instance:unarchive', ['slug' => 'old']));
 
         $this->assertSame($before, $this->checksums());

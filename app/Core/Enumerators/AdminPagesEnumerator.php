@@ -16,7 +16,6 @@ abstract class AdminPagesEnumerator
 
     public const CONFIGURATION = [
         'server',
-        'mailing',
         'modules',
         'planets',
         'expeditions',
@@ -51,7 +50,6 @@ abstract class AdminPagesEnumerator
         'announcement',
         'ban',
         'rebuildhighscores',
-        'update',
     ];
 
     public const MAINTENANCE = [

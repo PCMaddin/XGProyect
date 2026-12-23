@@ -42,7 +42,11 @@ return [
             'transport' => 'smtp',
             'host' => env('MAIL_HOST', 'smtp.mailgun.org'),
             'port' => env('MAIL_PORT', 587),
-            'encryption' => env('MAIL_ENCRYPTION', 'tls'),
+            // MAIL_ENCRYPTION, which Laravel itself no longer reads: "ssl" is
+            // encrypted from the start, "tls" insists on STARTTLS, without
+            // either STARTTLS is used if the server offers it
+            'scheme' => env('MAIL_ENCRYPTION') === 'ssl' ? 'smtps' : null,
+            'require_tls' => env('MAIL_ENCRYPTION') === 'tls',
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
             'timeout' => null,

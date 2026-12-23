@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Http\Controllers\Home;
 
+use App\Services\Security\PlayerTrail;
 use App\Http\Controllers\Home\RegisterController;
 use App\Services\Account\Invitations;
 use App\Services\Account\RegistrationGate;
@@ -56,6 +57,17 @@ class RegistrationGateMysqlTest extends MysqlTestCase
         $this->app['auth']->forgetGuards();
         $this->register('Second', ['invite' => $code])->assertSessionHasErrors('invite', null, 'register');
         $this->assertSame(1, DB::table('users')->count());
+    }
+
+    /**
+     * Regression: the first sign-in left no trace, so a second account made
+     * and used at once was not seen by the cheat detection.
+     */
+    public function testRegisteringIsASignInToo(): void
+    {
+        $this->register('First', [])->assertRedirect('game.php?page=overview')->assertCookie(PlayerTrail::DEVICE_COOKIE);
+
+        $this->assertSame([DB::table('users')->value('id')], DB::table('login_events')->pluck('user_id')->all());
     }
 
     public function testAnExpiredCodeRegistersNobody(): void

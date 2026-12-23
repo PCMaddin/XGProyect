@@ -83,6 +83,7 @@ return [
     'fl_no_enought_deuterium' => 'デューテリウムが足りません。デューテリウム消費量: ',
     'fl_no_enought_cargo_capacity' => '積載量が足りません！利用可能:',
     'fl_admins_cannot_be_attacked' => 'このゲームの管理者とモデレーターは攻撃できません。',
+    'fl_acs_too_slow' => '艦隊が遅すぎます。連合艦隊の残り飛行時間の30%を超えて遅らせることになります。',
     'fl_fleet_sended' => '艦隊を送りました',
     'fl_from' => '出発元',
     'fl_arrival_time' => '到着時刻',

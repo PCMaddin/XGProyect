@@ -123,7 +123,7 @@ class BotFleetMysqlTest extends MysqlTestCase
 
         // the probe arrives and reports
         DB::table('fleets')->where('fleet_id', $spy['fleet_id'])->update(['fleet_start_time' => time() - 1]);
-        (new MissionControlLib())->arrivingFleets();
+        (new MissionControlLib())->dueFleets();
 
         app(BotPlayerService::class)->play($this->bot, time());
 

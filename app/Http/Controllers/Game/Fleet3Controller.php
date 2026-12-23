@@ -241,6 +241,12 @@ class Fleet3Controller extends BaseController
         }
 
         $set = $missions === [] ? [] : array_values(array_unique(array_merge(...$missions)));
+
+        // only probes spy: other ships with them were lost without a battle
+        if (array_keys(array_filter($ships)) !== [Ships::SHIP_ESPIONAGE_PROBE]) {
+            $set = array_values(array_diff($set, [Missions::SPY]));
+        }
+
         sort($set);
 
         if ($set === []) {

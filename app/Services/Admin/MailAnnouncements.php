@@ -7,6 +7,7 @@ namespace App\Services\Admin;
 use App\Mail\Announcement;
 use App\Models\MailAnnouncement;
 use App\Models\User;
+use App\Services\Account\EmailVerification;
 use App\Services\FormatService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -36,20 +37,20 @@ class MailAnnouncements
 
     private const KEEP_DAYS = 90;
 
-    public function __construct(private FormatService $formatService)
+    public function __construct(private FormatService $formatService, private EmailVerification $verification)
     {
     }
 
     public function add(string $subject, string $text, int $now): MailAnnouncement
     {
-        $last = self::players()->max('id');
+        $last = $this->players()->max('id');
         $last = is_numeric($last) ? (int) $last : 0;
 
         return MailAnnouncement::create([
             'subject' => $subject,
             'text' => $text,
             'to_user_id' => $last,
-            'total' => self::players()->where('id', '<=', $last)->count(),
+            'total' => $this->players()->where('id', '<=', $last)->count(),
             'status' => MailAnnouncement::RUNNING,
             'created_at' => $now,
         ])->refresh();
@@ -115,7 +116,7 @@ class MailAnnouncements
         $sent = $failures = $last = 0;
         // after an hour without the mail server its failures count
         $outage = $announcement->tries < self::MAX_TRIES ? self::OUTAGE : PHP_INT_MAX;
-        $players = self::players()->where('id', '>', $announcement->last_user_id)->where('id', '<=', $announcement->to_user_id)
+        $players = $this->players()->where('id', '>', $announcement->last_user_id)->where('id', '<=', $announcement->to_user_id)
             ->orderBy('id')->limit($mails)->get(['id', 'name', 'email']);
 
         foreach ($players as $player) {
@@ -167,7 +168,7 @@ class MailAnnouncements
         try {
             Mail::to($player->email, $player->name)->send(new Announcement(
                 $announcement->subject,
-                strtr($announcement->text, ['%player%' => $this->formatService->strongText($player->name)])
+                $this->content($announcement->text, $player->name)
             ));
 
             return true;
@@ -192,7 +193,7 @@ class MailAnnouncements
 
     private function finish(MailAnnouncement $announcement): void
     {
-        if (self::players()->where('id', '>', $announcement->last_user_id)->where('id', '<=', $announcement->to_user_id)->exists()) {
+        if ($this->players()->where('id', '>', $announcement->last_user_id)->where('id', '<=', $announcement->to_user_id)->exists()) {
             return;
         }
 
@@ -207,12 +208,31 @@ class MailAnnouncements
     }
 
     /**
-     * Bots read nothing, and their addresses do not exist.
+     * Bots read nothing, and their addresses do not exist. An address still
+     * to be confirmed may be somebody else's, who never signed up.
      *
      * @return Builder<User>
      */
-    private static function players(): Builder
+    private function players(): Builder
     {
-        return User::query()->where('user_is_bot', false);
+        $players = User::query()->where('user_is_bot', false);
+
+        if ($this->verification->required()) {
+            $players->where(static fn (Builder $query): Builder => $query->whereNotNull('email_verified_at')->orWhere('authlevel', '>', 0));
+        }
+
+        return $players;
+    }
+
+    /**
+     * The text as written, as the message in the game has it. On one line:
+     * a blank line would end the HTML in the mail's Markdown, and the rest
+     * with the button came out as code.
+     */
+    private function content(string $text, string $name): string
+    {
+        $html = str_replace(["\r\n", "\n", "\r"], '<br>', e($text));
+
+        return strtr($html, ['%player%' => $this->formatService->strongText(e($name))]);
     }
 }

@@ -183,6 +183,7 @@ class InstancesMysqlTest extends MysqlTestCase
         $this->assertStringEndsWith('_u1:', $cachePrefix);
         $this->assertStringEndsWith('_u1', self::str(config('cache.stores.file.path')));
         $this->assertSame($backupName . '_u1', config('backup.backup.name'));
+        $this->assertStringEndsWith('_u1', self::str(config('backup.backup.temporary_directory')));
         $this->assertSame(storage_path('logs/xgproyect-u1.log'), config('logging.channels.single.path'));
 
         // an unknown or closed universe is not played

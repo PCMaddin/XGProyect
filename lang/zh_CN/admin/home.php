@@ -27,7 +27,6 @@ return [
     'hm_errors' => '你的服务器存在错误。点击<a href="/admin/errors">这里</a>查看',
     'hm_old_version' => '有新版本可用。点击<a href="https://github.com/XGProyect/XGProyect/releases" target="_blank">这里</a>下载。',
     'hm_all_ok' => '没有更新或警报',
-    'hm_update_required' => '你的系统版本与数据库版本不同，为避免问题请<a href="/admin/update"><strong>立即更新！</strong></a>',
     'hm_credits' => '鸣谢',
     'hm_proyect_leader' => '项目负责人',
     'hm_principal_contributors' => '主要贡献者',

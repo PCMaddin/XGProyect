@@ -72,16 +72,17 @@ class Fleet4FriendsMysqlTest extends MysqlTestCase
      */
     public function testAFleetThatJoinsLastFliesHomeAsLongAsItCame(): void
     {
+        $arrival = time() + 2000;
         DB::table('fleets')->insert([
-            'fleet_owner' => 2, 'fleet_mission' => 1, 'fleet_amount' => 1, 'fleet_array' => '', 'fleet_start_time' => 1000, 'fleet_start_galaxy' => 1, 'fleet_start_system' => 1, 'fleet_start_planet' => 1, 'fleet_start_type' => 1,
-            'fleet_end_time' => 2000, 'fleet_end_stay' => 0, 'fleet_end_galaxy' => 1, 'fleet_end_system' => 2, 'fleet_end_planet' => 3, 'fleet_end_type' => 1, 'fleet_group' => 7, 'fleet_mess' => 0, 'fleet_creation' => 0,
+            'fleet_owner' => 2, 'fleet_mission' => 1, 'fleet_amount' => 1, 'fleet_array' => '', 'fleet_start_time' => $arrival, 'fleet_start_galaxy' => 1, 'fleet_start_system' => 1, 'fleet_start_planet' => 1, 'fleet_start_type' => 1,
+            'fleet_end_time' => $arrival + 1000, 'fleet_end_stay' => 0, 'fleet_end_galaxy' => 1, 'fleet_end_system' => 2, 'fleet_end_planet' => 3, 'fleet_end_type' => 1, 'fleet_group' => 7, 'fleet_mess' => 0, 'fleet_creation' => 0,
         ]);
         $controller = app(Fleet4Controller::class);
         $sync = new ReflectionMethod($controller, 'syncAcsGroupTimes');
 
-        $this->assertSame([1500, 3000], $sync->invoke($controller, 7, 1500, 3000));
+        $this->assertSame([$arrival + 500, $arrival + 3000], $sync->invoke($controller, 7, $arrival + 500, $arrival + 3000));
         // a faster one waits for the group
-        $this->assertSame([1000, 1400], $sync->invoke($controller, 7, 600, 1000));
+        $this->assertSame([$arrival, $arrival + 400], $sync->invoke($controller, 7, $arrival - 400, $arrival));
     }
 
     /**

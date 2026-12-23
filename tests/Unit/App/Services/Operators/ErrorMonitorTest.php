@@ -163,15 +163,17 @@ class ErrorMonitorTest extends DatabaseTestCase
         $this->assertStringContainsString('wax-link-s3cret', $stored);
     }
 
-    public function testResolvedErrorsGoneForThreeMonthsAreDeleted(): void
+    public function testErrorsGoneForThreeMonthsAreDeleted(): void
     {
         $monitor = app(ErrorMonitor::class);
         $monitor->record(self::error('Old'), time() - 100 * 86400);
         $monitor->record(self::error('Old but open'), time() - 100 * 86400);
         $monitor->setStatus((int) DB::connection('central')->table('error_groups')->where('message', 'Old')->sole()->id, ErrorMonitor::RESOLVED);
 
-        $this->assertSame(1, $monitor->prune(time()));
-        $this->assertSame(['Old but open'], DB::connection('central')->table('error_groups')->pluck('message')->all());
+        $monitor->record(self::error('New'), time() - 80 * 86400);
+
+        $this->assertSame(2, $monitor->prune(time()));
+        $this->assertSame(['New'], DB::connection('central')->table('error_groups')->pluck('message')->all());
     }
 
     private function notify(): void

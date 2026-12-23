@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Models\Preferences;
 use App\Models\User;
+use App\Services\Account\PasswordCheck;
 use App\Services\Game\PreferencesService;
 use App\Services\SettingsService;
 use App\Services\TimingService;
@@ -14,7 +15,6 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 class ChangenickController extends BaseController
 {
@@ -22,6 +22,7 @@ class ChangenickController extends BaseController
         private SettingsService $settings,
         private TimingService $timingService,
         private PreferencesService $preferencesService,
+        private PasswordCheck $passwords,
     ) {
     }
 
@@ -75,8 +76,10 @@ class ChangenickController extends BaseController
             return ['success' => false, 'message' => $this->translation('game/changenick.cn_error_required')];
         }
 
-        if (!Hash::check($password, $user->password)) {
-            return ['success' => false, 'message' => $this->translation('game/preferences.pr_error_wrong_password')];
+        $refusal = $this->passwords->refusal($user->id, $user->password, $password, 'game/preferences.pr_error_wrong_password');
+
+        if ($refusal !== null) {
+            return ['success' => false, 'message' => $refusal];
         }
 
         if (!$this->preferencesService->isValidNickname($newUserName)) {

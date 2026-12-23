@@ -7,6 +7,7 @@ namespace Tests\Unit\App\Services\Game;
 use App\Models\Preferences;
 use App\Models\User;
 use App\Services\Account\EmailChange;
+use App\Services\Account\PasswordCheck;
 use App\Services\Game\AccountUpdateService;
 use App\Services\Game\PreferencesService;
 use Illuminate\Http\Request;
@@ -40,6 +41,7 @@ class AccountUpdateServiceTest extends TestCase
     public function testAWrongPasswordIsRejected(): void
     {
         $user = new User();
+        $user->id = 2;
         $user->password = 'secret';
         $request = Request::create('/', 'POST', [
             'new_user_password' => 'new-secret',
@@ -53,7 +55,7 @@ class AccountUpdateServiceTest extends TestCase
 
     private function service(): AccountUpdateService
     {
-        return new AccountUpdateService(new PreferencesService(new Preferences()), app(EmailChange::class));
+        return new AccountUpdateService(new PreferencesService(new Preferences()), app(EmailChange::class), app(PasswordCheck::class));
     }
 
     private function translation(string $key): string
