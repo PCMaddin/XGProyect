@@ -104,7 +104,7 @@ class UpdatesLibrary
 
     /**
      * Every six hours: players who asked to be deleted or stayed away for a
-     * month, old messages and reports, destroyed planets, empty fleet
+     * month (not on vacation), old messages and reports, destroyed planets, empty fleet
      * unions. One page view claims it and does it after its answer.
      */
     private function cleanUp(): void
@@ -138,7 +138,8 @@ class UpdatesLibrary
                     INNER JOIN `' . PREFERENCES . "` AS p ON p.preference_user_id = u.id
                     WHERE u.`authlevel` <> 3
                         AND ((p.`preference_delete_mode` < '" . $delDeleted . "' AND p.`preference_delete_mode` <> 0)
-                            OR (u.`onlinetime` < '" . $delInactive . "' AND u.`onlinetime` <> 0 AND u.`user_is_bot` = 0))"
+                            OR (u.`onlinetime` < '" . $delInactive . "' AND u.`onlinetime` <> 0 AND u.`user_is_bot` = 0
+                                AND COALESCE(p.`preference_vacation_mode`, 0) = 0))"
                 )
             )
         );

@@ -363,6 +363,27 @@ class ForgedRequestsMysqlTest extends MysqlTestCase
     }
 
     /**
+     * Regression: the vacation mode promises protection during a long
+     * absence, but after a month the account was deleted.
+     */
+    public function testAPlayerOnVacationIsNotDeletedForStayingAway(): void
+    {
+        DB::table('users')->update(['onlinetime' => time() - 60 * 86400]);
+        DB::table('preferences')->where('preference_user_id', $this->attacker->id)->update(['preference_vacation_mode' => time() - 60 * 86400]);
+        $cleanUp = function (): array {
+            (new ReflectionMethod(UpdatesLibrary::class, 'runCleanUp'))->invoke((new ReflectionClass(UpdatesLibrary::class))->newInstanceWithoutConstructor());
+
+            return DB::table('users')->pluck('id')->all();
+        };
+
+        $this->assertSame([$this->attacker->id], $cleanUp());
+
+        // who asked for the deletion gets it on vacation too
+        DB::table('preferences')->update(['preference_delete_mode' => time() - 8 * 86400]);
+        $this->assertSame([], $cleanUp());
+    }
+
+    /**
      * @return array{galaxy: int, system: int, planet: int}
      */
     private function target(): array

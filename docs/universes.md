@@ -937,7 +937,8 @@ Rohstoffübergaben bis zur regulären Löschung.
 | Anmeldungen mit IP und Browser, Rohstoffübergaben, Aktivität | 60 Tagen (`XGP_CHEATS_KEEP_DAYS`) |
 | Nachrichten und Kampfberichte | 7 Tagen |
 | Konto, das 7 Tage im Löschmodus war (außer Admins) | sofort danach |
-| Konto ohne Anmeldung (außer Admins und Bots) | 1 Monat |
+| Konto ohne Anmeldung (außer Admins, Bots und Spieler im Urlaubsmodus) | 1 Monat |
+| Konto im Urlaubsmodus | nie automatisch, nur auf Wunsch des Spielers oder durch einen Admin |
 | Konto mit unbestätigter E-Mail-Adresse | 7 Tagen nach der Registrierung |
 | Verdachtsfälle der Betrugserkennung (offen oder ausgeräumt, mit IP-Adressen) | 60 Tagen nach dem letzten Fund (`XGP_CHEATS_KEEP_DAYS`); ein Ausschluss bleibt, aber ohne die Belege |
 | Fehlermeldungen der Spieler (Name, Browser), erledigte | 90 Tagen |
