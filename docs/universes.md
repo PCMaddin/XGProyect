@@ -34,6 +34,9 @@ Spiel. Alles hier ist also optional.
   Versionen auf dem Server laufen im selben PHP. Spielt noch ein Universum
   auf einem Stand mit Laravel 12, bleib bei 8.4 oder 8.5, denn Laravel 12
   antwortet unter 8.6 auf jeder Seite mit einem Fehler.
+- Die PHP-Erweiterung `mbstring` ist empfohlen: Ohne sie springt ein
+  langsamerer Ersatz in PHP ein. Bei PHP 8.6 fehlt sie je nach Paket, prüfe
+  sie mit `php -m`.
 - MySQL oder MariaDB. Mit SQLite gibt es keine Universen.
 - Der Datenbank-Benutzer des Spiels darf Datenbanken anlegen, mindestens
   nach dem Muster der Universen, zum Beispiel:
@@ -1136,7 +1139,8 @@ dann ein weiteres Universum. Mit 1 Mio. Spielern in einem (absichtlich
 - **PHP 8.5 und 8.6:** laufen ohne Änderungen. 8.5 ist nicht messbar
   schneller als 8.4: im Lasttest mit Laravel 13 je knapp 68 Seiten pro
   Sekunde (siehe `MIGRATION.md`). Der Docker-Stack nutzt 8.5, weil es länger
-  gepflegt wird.
+  gepflegt wird; auf 8.6 stellt ihn `XGP_PHP_VERSION=8.6` in `deploy/.env`
+  um. Auch 8.6 ist nicht messbar schneller.
 
 ## Häufige Fehler
 

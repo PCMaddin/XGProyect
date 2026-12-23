@@ -3219,6 +3219,19 @@ Baseline-Einträge.
 - ✅ **Urlaubsmodus schützt vor dem Löschen**: Nach einem Monat ohne
   Anmeldung verschwand auch ein Konto im Urlaubsmodus. Es bleibt jetzt, bis
   der Spieler die Löschung selbst verlangt.
+- ✅ **Docker-Stack auch mit PHP 8.6**: Das Spiel selbst lief schon, das
+  Image nicht. `XGP_PHP_VERSION=8.6` in `deploy/.env` stellt um, Standard
+  bleibt 8.5.
+  - *Image:* Unter 8.6 fehlen `pecl` und `mbstring`, und phpredis 6.3.0
+    lässt sich nicht übersetzen. Jetzt phpredis 6.4.0, direkt gebaut, und
+    `mbstring` wird ergänzt; beide Images haben dieselben Erweiterungen.
+  - *Geprüft mit 8.6.1:* volle Suite mit MariaDB und Redis-Test ohne
+    Deprecation, 246 Seiten im Browser, `deploy.sh` von 8.5 auf 8.6 unter
+    Last (860 Anfragen, alle 200).
+  - *Tempo:* gleich, im Mittel 86,5 (8.6) gegen 85,7 (8.5) Seiten je Sekunde
+    in je drei Läufen im Wechsel.
+    Das offizielle 8.6-Image ist threadsicher gebaut (ZTS), 8.5 nicht.
+  - *CI:* Tests und Deployment laufen auch mit 8.6.
 
 ## Smoke-Test gegen eine echte Datenbank
 

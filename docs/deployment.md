@@ -13,7 +13,7 @@ Sail). Alles für den Server liegt in `deploy/`.
 | Dienst | Aufgabe |
 |---|---|
 | `web` | Caddy: HTTPS (Let's Encrypt, erneuert sich selbst), HTTP/3, statische Dateien, verteilt PHP-Anfragen auf die App-Container |
-| `app` | php-fpm 8.5 mit OPcache und JIT, mehrere nebeneinander (`APP_REPLICAS`) |
+| `app` | php-fpm 8.5 (oder 8.6, siehe unten) mit OPcache und JIT, mehrere nebeneinander (`APP_REPLICAS`) |
 | `scheduler` | `php artisan schedule:work`: Spielzeit aller Universen (`xgp:tick`), Monatsstart, WAX, Betrugssuche |
 | `db` | MariaDB 11.4 |
 | `redis-cache` | Cache, darf bei vollem Speicher vergessen (`allkeys-lru`, ohne Festplatte) |
@@ -141,6 +141,7 @@ Die CA gilt nur während des Builds und landet nicht im Image.
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|
+| `XGP_PHP_VERSION` | 8.5 | PHP des Images, 8.5 oder 8.6; gilt ab dem nächsten `deploy.sh`, ohne Ausfall. Nicht 8.6, solange ein Universum auf einem Stand mit Laravel 12 spielt ([universes.md](universes.md)) |
 | `APP_REPLICAS` | 2 | App-Container nebeneinander |
 | `PHP_FPM_CHILDREN` | 16 | PHP-Prozesse je Container (etwa 4 je vCPU, je bis zu 256 MB) |
 | `DB_BUFFER_POOL` | 2G | Cache der Datenbank, etwa so groß wie die Daten |

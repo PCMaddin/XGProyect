@@ -50,7 +50,11 @@ build_image() {
     release="$(git rev-parse --short=12 HEAD 2>/dev/null || echo build)-$(date +%Y%m%d%H%M%S)"
 
     say "Building release $release"
-    local build=(docker build -f Dockerfile -t "xgproyect-app:$release")
+    local php build=(docker build -f Dockerfile -t "xgproyect-app:$release")
+    php="$(setting XGP_PHP_VERSION)"
+    if [ -n "$php" ]; then
+        build+=(--build-arg "PHP_VERSION=$php")
+    fi
     if [ -n "${EXTRA_CA:-}" ]; then
         build+=(--secret "id=extra_ca,src=$EXTRA_CA")
     fi

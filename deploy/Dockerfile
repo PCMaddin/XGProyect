@@ -1,27 +1,34 @@
 # syntax=docker/dockerfile:1.7
 #
-# The game: php-fpm 8.5 with OPcache (part of PHP itself since 8.5) and the code, run as www-data.
+# The game: php-fpm with OPcache and the code, run as www-data. PHP 8.5, or
+# 8.6 with XGP_PHP_VERSION=8.6 in deploy/.env (both bring OPcache along).
 # Built by deploy.sh; behind a proxy that re-signs TLS, hand its CA in as the
 # build secret "extra_ca" (deploy.sh does it when EXTRA_CA is set).
 
-FROM php:8.5-fpm-bookworm AS php
+ARG PHP_VERSION=8.5
+FROM php:${PHP_VERSION}-fpm-bookworm AS php
 
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev libicu-dev \
+        libfreetype6-dev libjpeg62-turbo-dev libpng-dev libwebp-dev libzip-dev libicu-dev libonig-dev \
         libfcgi-bin mariadb-client openssh-client restic unzip; \
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
     docker-php-ext-install -j"$(nproc)" bcmath gd intl mysqli pcntl pdo_mysql zip; \
+    `# PHP 8.6's image leaves mbstring out` \
+    php -m | grep -qx mbstring || docker-php-ext-install -j"$(nproc)" mbstring; \
     rm -rf /var/lib/apt/lists/*
 
+# built by hand: the images of PHP 8.6 have no pecl any more
 RUN --mount=type=secret,id=extra_ca,required=false \
     set -eux; \
     if [ -f /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra.crt; update-ca-certificates; fi; \
-    curl -fsSL -o /tmp/redis.tgz https://pecl.php.net/get/redis-6.3.0.tgz; \
-    pecl install /tmp/redis.tgz; \
+    curl -fsSL -o /tmp/redis.tgz https://pecl.php.net/get/redis-6.4.0.tgz; \
+    mkdir /tmp/redis; \
+    tar -xzf /tmp/redis.tgz -C /tmp/redis --strip-components=1; \
+    (cd /tmp/redis; phpize; ./configure; make -j"$(nproc)"; make install); \
     docker-php-ext-enable redis; \
-    rm -rf /tmp/redis.tgz /tmp/pear /usr/local/share/ca-certificates/extra.crt; \
+    rm -rf /tmp/redis.tgz /tmp/redis /usr/local/share/ca-certificates/extra.crt; \
     update-ca-certificates --fresh >/dev/null
 
 FROM php AS build

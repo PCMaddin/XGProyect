@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # the oldest composer.lock allows, and the one deploy/Dockerfile ships
-        php: ['8.4.1', '8.5']
+        # the oldest composer.lock allows, and the two deploy/Dockerfile builds
+        php: ['8.4.1', '8.5', '8.6']
     steps:
       - uses: actions/checkout@v4
 
@@ -21,7 +21,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: gd, mysqli, opcache, zip
+          extensions: gd, mbstring, mysqli, opcache, zip
           coverage: none
 
       - name: Ensure lockfile exists
@@ -42,8 +42,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # the oldest composer.lock allows, and the one deploy/Dockerfile ships
-        php: ['8.4.1', '8.5']
+        # the oldest composer.lock allows, and the two deploy/Dockerfile builds
+        php: ['8.4.1', '8.5', '8.6']
     services:
       mariadb:
         image: mariadb:10.11
@@ -74,7 +74,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: gd, mysqli, pdo_mysql, opcache, zip, redis
+          extensions: gd, mbstring, mysqli, pdo_mysql, opcache, zip, redis
           coverage: none
 
       - name: Install dependencies
@@ -154,15 +154,19 @@ jobs:
   # the production stack of deploy/, as on a server: build, install, HTTPS,
   # then a second rollout under load that must not drop a request
   deploy:
-    name: Deployment (Docker)
+    name: Deployment (Docker), PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5', '8.6']
     steps:
       - uses: actions/checkout@v4
 
       - name: Settings for localhost
         run: |
           cp deploy/.env.example deploy/.env
-          sed -i 's/^XGP_DOMAIN=.*/XGP_DOMAIN=localhost/; s#^APP_URL=.*#APP_URL=https://localhost#; s/^DB_BUFFER_POOL=.*/DB_BUFFER_POOL=256M/; s/^MAIL_MAILER=.*/MAIL_MAILER=log/' deploy/.env
+          sed -i 's/^XGP_DOMAIN=.*/XGP_DOMAIN=localhost/; s#^APP_URL=.*#APP_URL=https://localhost#; s/^DB_BUFFER_POOL=.*/DB_BUFFER_POOL=256M/; s/^MAIL_MAILER=.*/MAIL_MAILER=log/; s/^#XGP_PHP_VERSION=.*/XGP_PHP_VERSION=${{ matrix.php }}/' deploy/.env
 
       - name: First deployment
         run: deploy/deploy.sh --admin-name=Admin --admin-email=admin@example.com --admin-password=ci-secret-password < /dev/null
@@ -192,7 +196,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4.1'
-          extensions: gd, mysqli, opcache, zip
+          extensions: gd, mbstring, mysqli, opcache, zip
           coverage: none
 
       - name: Ensure lockfile exists
@@ -214,7 +218,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4.1'
-          extensions: gd, mysqli, opcache, zip
+          extensions: gd, mbstring, mysqli, opcache, zip
           coverage: none
 
       - name: Ensure lockfile exists
@@ -243,7 +247,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4.1'
-          extensions: gd, mysqli, opcache, zip
+          extensions: gd, mbstring, mysqli, opcache, zip
           coverage: none
 
       - name: Install dependencies
@@ -262,7 +266,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4.1'
-          extensions: gd, mysqli, opcache, zip
+          extensions: gd, mbstring, mysqli, opcache, zip
           coverage: none
 
       - name: Ensure lockfile exists
