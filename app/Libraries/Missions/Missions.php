@@ -848,7 +848,7 @@ class Missions
     protected function getMissileTargetDataByCoords(array $data): array
     {
         return $this->selectRow(
-            'SELECT p.`planet_id`, p.`planet_name`, p.`planet_user_id`, d.*, r.`research_shielding_technology`
+            'SELECT p.`planet_id`, p.`planet_name`, p.`planet_user_id`, d.*, r.`research_armour_technology`
                     FROM ' . PLANETS . ' AS p
                     INNER JOIN ' . DEFENSES . ' AS d ON d.defense_planet_id = p.`planet_id`
                     INNER JOIN ' . RESEARCH . ' AS r ON r.research_user_id = p.planet_user_id

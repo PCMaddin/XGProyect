@@ -38,7 +38,7 @@ class MissileTest extends TestCase
                 [401 => 5],
                 '`defense_rocket_launcher` = `defense_rocket_launcher` - 5,',
             ],
-            'shielding reduces damage' => [
+            'armour reduces damage' => [
                 1000.0, self::ORDER_DEFAULT, [401 => 10], 5,
                 [401 => 3],
                 '`defense_rocket_launcher` = `defense_rocket_launcher` - 3,',
@@ -66,13 +66,13 @@ class MissileTest extends TestCase
         float $attack,
         array $order,
         array $counts,
-        int $shielding,
+        int $armour,
         array $expectedDestroyed,
         string $expectedQuery
     ): void {
         $resource = MissionObjects::names();
 
-        $targetData = ['research_shielding_technology' => $shielding];
+        $targetData = ['research_armour_technology' => $armour];
         foreach ([401, 402, 403, 404, 405, 406, 407, 408, 502, 503] as $id) {
             $targetData[$resource[$id]] = $counts[$id] ?? 0;
         }

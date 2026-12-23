@@ -174,7 +174,7 @@ class BotMissiles
             $this->planner->targetQuery($user)
                 ->join('defenses AS d', 'd.defense_planet_id', '=', 'p.planet_id')
                 ->join('research AS r', 'r.research_user_id', '=', 'p.planet_user_id')
-                ->addSelect('d.*', 'r.research_shielding_technology')
+                ->addSelect('d.*', 'r.research_armour_technology')
                 ->where('p.planet_galaxy', self::asInt($planet['planet_galaxy'] ?? 0))
                 ->whereBetween('p.planet_system', [$system - $range, $system + $range])
                 ->whereExists(fn ($spied) => $spied->from('espionage_log AS e')
@@ -197,7 +197,7 @@ class BotMissiles
 
     /**
      * What the missiles must break through (the hull the missile mission
-     * counts, with the target's shielding) and what the defences cost.
+     * counts, with the target's armour) and what the defences cost.
      *
      * @param array<string, mixed> $target
      *
@@ -205,7 +205,7 @@ class BotMissiles
      */
     private function defences(array $target): array
     {
-        $shielding = 1 + self::asInt($target['research_shielding_technology'] ?? 0) / 10;
+        $armour = 1 + self::asInt($target['research_armour_technology'] ?? 0) / 10;
         $hull = 0.0;
         $price = 0.0;
 
@@ -216,7 +216,7 @@ class BotMissiles
 
             $amount = self::asInt($target[$this->registry->names()[$defenceId] ?? ''] ?? 0);
             $cost = $this->developments->developmentPrice($defenceId, 0, false);
-            $hull += $amount * (($cost['metal'] ?? 0) + ($cost['crystal'] ?? 0)) / 10 * $shielding;
+            $hull += $amount * (($cost['metal'] ?? 0) + ($cost['crystal'] ?? 0)) / 10 * $armour;
             $price += $amount * $this->price($defenceId);
         }
 

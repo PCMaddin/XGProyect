@@ -156,7 +156,7 @@ class Missile extends Missions
     {
         $destroyedUnits = [];
         $query = '';
-        $shielding = 1 + (self::num($targetData['research_shielding_technology']) / 10);
+        $armour = 1 + (self::num($targetData['research_armour_technology']) / 10);
 
         foreach ($attackOrder as $defenseId) {
             $column = $this->resource[$defenseId];
@@ -166,7 +166,7 @@ class Missile extends Missions
                 continue;
             }
 
-            $defense = ((self::num($this->pricelist[$defenseId]['metal']) + self::num($this->pricelist[$defenseId]['crystal'])) / 10) * $shielding;
+            $defense = ((self::num($this->pricelist[$defenseId]['metal']) + self::num($this->pricelist[$defenseId]['crystal'])) / 10) * $armour;
             $destroyed = $attack >= ($defense * self::num($available)) ? $available : floor($attack / $defense);
             $attack -= self::num($destroyed) * $defense;
 

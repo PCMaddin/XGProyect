@@ -151,6 +151,26 @@ class ResourceDuplicationMysqlTest extends MysqlTestCase
         $this->assertSame(0, self::int(DB::table('defenses')->where('defense_planet_id', $this->home['planet_id'])->value('defense_anti-ballistic_missile')));
     }
 
+    /**
+     * As in the original: armour protects from missiles, shields do not.
+     */
+    public function testArmourProtectsFromMissilesShieldsDoNot(): void
+    {
+        $destroyed = function (string $technology, int $level): int {
+            DB::table('research')->update(['research_armour_technology' => 0, 'research_shielding_technology' => 0]);
+            DB::table('research')->update([$technology => $level]);
+            DB::table('defenses')->where('defense_planet_id', $this->home['planet_id'])->update(['defense_rocket_launcher' => 1000]);
+            $this->fleet(['fleet_mission' => 10, 'fleet_array' => FleetShips::encode([503 => 1]), 'fleet_amount' => 1, 'fleet_start_time' => time() - 1]);
+            $this->process($this->due('getArrivingFleets'));
+
+            return 1000 - self::int(DB::table('defenses')->where('defense_planet_id', $this->home['planet_id'])->value('defense_rocket_launcher'));
+        };
+
+        $this->assertSame(60, $destroyed('research_armour_technology', 0));
+        $this->assertSame(30, $destroyed('research_armour_technology', 10));
+        $this->assertSame(60, $destroyed('research_shielding_technology', 10));
+    }
+
     public function testADebrisFieldIsLoadedOnce(): void
     {
         DB::table('planets')->where('planet_id', $this->home['planet_id'])->update(['planet_debris_metal' => 3000, 'planet_debris_crystal' => 0]);
