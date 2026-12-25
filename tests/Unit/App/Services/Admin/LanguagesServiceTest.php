@@ -59,7 +59,6 @@ class LanguagesServiceTest extends TestCase
         $result = $service->loadTranslations($path);
 
         $this->assertNotEmpty($result);
-        $this->assertIsArray($result);
 
         foreach ($result as $pair) {
             $this->assertNotEmpty($pair['key']);

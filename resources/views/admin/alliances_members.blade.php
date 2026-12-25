@@ -17,8 +17,6 @@
                     badge="{{ count($members) }}"
                 >
 
-                    @php $isLastMember = count($members) === 1; @endphp
-
                     @if (empty($members))
                         <x-admin.empty-state icon="fas fa-users" message="{{ __('admin/alliances.al_no_members') }}" size="sm" />
                     @else
@@ -43,28 +41,33 @@
                                                         id="mem_{{ $member['id'] }}"
                                                         form="removeForm"
                                                         name="delete_message[{{ $member['id'] }}]" value="on"
-                                                        {{ $isLastMember ? 'disabled' : '' }}>
+                                                        @disabled($member['id'] === (int) $alliance->alliance_owner)>
                                                     <label class="custom-control-label" for="mem_{{ $member['id'] }}"></label>
                                                 </div>
                                             </td>
                                             <td class="align-middle font-weight-bold text-gray-700">
                                                 <i class="fas fa-user fa-xs mr-1 text-gray-400"></i>
                                                 {{ $member['name'] }}
-                                                @if ($isLastMember)
+                                                @if ($member['id'] === (int) $alliance->alliance_owner)
                                                     <small class="text-muted font-weight-normal d-block">
-                                                        <i class="fas fa-lock fa-xs mr-1"></i>{{ __('admin/alliances.al_cant_delete_last_one') }}
+                                                        <i class="fas fa-lock fa-xs mr-1"></i>{{ __('admin/alliances.al_cant_remove_founder') }}
                                                     </small>
                                                 @endif
                                             </td>
                                             <td class="align-middle">
+                                                @if ($member['id'] === (int) $alliance->alliance_owner)
+                                                {{ $member['rank'] }}
+                                                @else
                                                 <select name="member_rank[{{ $member['id'] }}]" form="rankForm"
                                                     class="form-control form-control-sm bg-light border-0">
                                                     @foreach ($rank_options as $option)
+                                                        @continue($option['id'] === 0)
                                                         <option value="{{ $option['id'] }}" {{ $member['rank_id'] === $option['id'] ? 'selected' : '' }}>
                                                             {{ $option['name'] }}
                                                         </option>
                                                     @endforeach
                                                 </select>
+                                                @endif
                                             </td>
                                             <td class="align-middle text-center">
                                                 @if ($member['pending_request'])

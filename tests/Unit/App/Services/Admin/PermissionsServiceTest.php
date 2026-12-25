@@ -8,7 +8,7 @@ use App\Services\Admin\PermissionsService;
 use App\Services\SettingsService;
 use RuntimeException;
 use Tests\TestCase;
-use Xgp\App\Core\Enumerators\UserRanksEnumerator as UserRanks;
+use App\Core\Enumerators\UserRanksEnumerator as UserRanks;
 
 /**
  * @SuppressWarnings("PHPMD.UnusedFormalParameter")
@@ -33,7 +33,7 @@ class PermissionsServiceTest extends TestCase
 
     public function testUpdatePermissionsGrantsAccessForCheckedModule(): void
     {
-        $settings = $this->createMock(SettingsService::class);
+        $settings = $this->createStub(SettingsService::class);
         $settings->method('getString')->willReturn('{}');
 
         // Capture what gets written back
@@ -60,7 +60,7 @@ class PermissionsServiceTest extends TestCase
     {
         $initialPermissions = json_encode(['backup' => [UserRanks::GO => 1]]);
 
-        $settings = $this->createMock(SettingsService::class);
+        $settings = $this->createStub(SettingsService::class);
         $settings->method('getString')->willReturn($initialPermissions);
 
         $written = null;
@@ -84,7 +84,7 @@ class PermissionsServiceTest extends TestCase
 
     public function testUpdatePermissionsCannotModifyAdminRole(): void
     {
-        $settings = $this->createMock(SettingsService::class);
+        $settings = $this->createStub(SettingsService::class);
         $settings->method('getString')->willReturn('{}');
 
         $written = null;
@@ -110,7 +110,7 @@ class PermissionsServiceTest extends TestCase
 
     private function buildService(string $permissionsJson): PermissionsService
     {
-        $settings = $this->createMock(SettingsService::class);
+        $settings = $this->createStub(SettingsService::class);
         $settings->method('getString')->willReturn($permissionsJson);
 
         return new PermissionsService($settings);

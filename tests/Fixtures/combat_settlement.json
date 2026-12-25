@@ -1,0 +1,556 @@
+{
+    "attacker wins": {
+        "forces": {
+            "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Cruiser</th>\n                                                    <th>Large Cargo</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>50</th>\n                                                    <th>20</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
+            "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                                    <th>Light Fighter</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>10</th>\n                                                    <th>2</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
+        },
+        "report": "7e566b2785719702b9c6ac5defb93d92",
+        "steal": {
+            "metal": 50000.25,
+            "crystal": 25000.0,
+            "deuterium": 10000.0
+        },
+        "calls": [
+            [
+                "updateReturningFleetData",
+                {
+                    "ships": "a:2:{i:206;i:50;i:203;i:20;}",
+                    "amount": 70,
+                    "stolen": {
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
+                    },
+                    "fleet_id": 10
+                }
+            ],
+            [
+                "updatePlanetLossesById",
+                {
+                    "ships": "`defense_rocket_launcher` = 7, `ship_light_fighter` = 0, ",
+                    "stolen": {
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
+                    },
+                    "planet_id": 99
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                2,
+                {
+                    "401": 3,
+                    "204": 2
+                }
+            ],
+            [
+                "updatePlanetDebrisByCoords",
+                {
+                    "time": "T",
+                    "debris": {
+                        "metal": 7800.0,
+                        "crystal": 600.0
+                    },
+                    "coords": {
+                        "galaxy": 1,
+                        "system": 5,
+                        "planet": 7
+                    }
+                }
+            ]
+        ],
+        "attackerWins": true,
+        "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Combat Report Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
+    },
+    "defender wins": {
+        "forces": {
+            "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Light Fighter</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>5</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
+            "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                                    <th>Heavy Laser</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>100</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
+        },
+        "report": "b6d5c35eac4fb5cf0ee727694f232253",
+        "steal": {
+            "metal": 0,
+            "crystal": 0,
+            "deuterium": 0
+        },
+        "calls": [
+            [
+                "deleteMultipleFleetsByIds",
+                "10"
+            ],
+            [
+                "updatePlanetLossesById",
+                {
+                    "ships": "`defense_rocket_launcher` = 100, `defense_heavy_laser` = 10, ",
+                    "stolen": {
+                        "metal": 0,
+                        "crystal": 0,
+                        "deuterium": 0
+                    },
+                    "planet_id": 99
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                1,
+                {
+                    "204": 5
+                }
+            ],
+            [
+                "updatePlanetDebrisByCoords",
+                {
+                    "time": "T",
+                    "debris": {
+                        "metal": 4500.0,
+                        "crystal": 1500.0
+                    },
+                    "coords": {
+                        "galaxy": 1,
+                        "system": 5,
+                        "planet": 7
+                    }
+                }
+            ]
+        ],
+        "attackerWins": false,
+        "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Combat Report Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
+    },
+    "acs with stationed defender": {
+        "forces": {
+            "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Cruiser</th>\n                                                    <th>Small Cargo</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>30</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table><table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>5</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player4 [1:2:4]<br>\n            Weapons: 0% Shields: 10% Armour: 20%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Large Cargo</th>\n                                                    <th>Heavy Fighter</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>15</th>\n                                                    <th>20</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
+            "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player3 [1:2:3]<br>\n            Weapons: 30% Shields: 0% Armour: 10%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Heavy Fighter</th>\n                                                    <th>Light Fighter</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>5</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:2:2]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Small Cargo</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>3</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table><table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:2:2]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                                    <th>Cruiser</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>20</th>\n                                                    <th>4</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
+        },
+        "report": "e858955e04a1f7805c720761084e9c0b",
+        "steal": {
+            "metal": 50000.25,
+            "crystal": 25000.0,
+            "deuterium": 10000.0
+        },
+        "calls": [
+            [
+                "updateReturningFleetData",
+                {
+                    "ships": "a:2:{i:206;i:30;i:202;i:9;}",
+                    "amount": 39,
+                    "stolen": {
+                        "metal": 7609.213167181297,
+                        "crystal": 3804.5875606528452,
+                        "deuterium": 1521.835024261138
+                    },
+                    "fleet_id": 11
+                }
+            ],
+            [
+                "updateReturningFleetData",
+                {
+                    "ships": "a:1:{i:207;i:5;}",
+                    "amount": 5,
+                    "stolen": {
+                        "metal": 827.0883877370975,
+                        "crystal": 413.54212615791795,
+                        "deuterium": 165.41685046316718
+                    },
+                    "fleet_id": 12
+                }
+            ],
+            [
+                "updateReturningFleetData",
+                {
+                    "ships": "a:2:{i:203;i:15;i:205;i:19;}",
+                    "amount": 34,
+                    "stolen": {
+                        "metal": 41563.94844508161,
+                        "crystal": 20781.870313189236,
+                        "deuterium": 8312.748125275695
+                    },
+                    "fleet_id": 13
+                }
+            ],
+            [
+                "updatePlanetLossesById",
+                {
+                    "ships": "`defense_rocket_launcher` = 14, `ship_cruiser` = 0, ",
+                    "stolen": {
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
+                    },
+                    "planet_id": 99
+                }
+            ],
+            [
+                "deleteMultipleFleetsByIds",
+                "20,21"
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                1,
+                {
+                    "202": 1
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                4,
+                {
+                    "205": 1
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                3,
+                {
+                    "205": 5,
+                    "204": 10
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                2,
+                {
+                    "202": 3
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                2,
+                {
+                    "401": 6,
+                    "206": 4
+                }
+            ],
+            [
+                "updatePlanetDebrisByCoords",
+                {
+                    "time": "T",
+                    "debris": {
+                        "metal": 58200.0,
+                        "crystal": 21000.0
+                    },
+                    "coords": {
+                        "galaxy": 1,
+                        "system": 5,
+                        "planet": 7
+                    }
+                }
+            ]
+        ],
+        "attackerWins": true,
+        "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Combat Report Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
+    },
+    "empty planet": {
+        "forces": {
+            "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Small Cargo</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>3</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
+            "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
+        },
+        "report": "c44badd9fc33eb7aa95c0449b12bed92",
+        "steal": {
+            "metal": 5250,
+            "crystal": 5250,
+            "deuterium": 5250
+        },
+        "calls": [
+            [
+                "updateReturningFleetData",
+                {
+                    "ships": "a:1:{i:202;i:3;}",
+                    "amount": 3,
+                    "stolen": {
+                        "metal": 5250,
+                        "crystal": 5250,
+                        "deuterium": 5250
+                    },
+                    "fleet_id": 10
+                }
+            ],
+            [
+                "updatePlanetLossesById",
+                {
+                    "ships": "",
+                    "stolen": {
+                        "metal": 5250,
+                        "crystal": 5250,
+                        "deuterium": 5250
+                    },
+                    "planet_id": 99
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                2,
+                []
+            ]
+        ],
+        "attackerWins": true,
+        "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Combat Report Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
+    },
+    "destroy wins": {
+        "forces": {
+            "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Deathstar</th>\n                                                    <th>Cruiser</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>3</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
+            "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
+        },
+        "report": "5f27fb0c376e9164898dc6cc1e5b91c6",
+        "steal": {
+            "metal": 132.97938829787233,
+            "crystal": 66.48936170212765,
+            "deuterium": 26.595744680851062
+        },
+        "calls": [
+            [
+                "updateLostShipsAndDefensePoints",
+                1,
+                {
+                    "214": 3
+                }
+            ],
+            [
+                "updateReturningFleetData",
+                {
+                    "ships": "a:1:{i:206;i:10;}",
+                    "amount": 10,
+                    "stolen": {
+                        "metal": 132.97938829787233,
+                        "crystal": 66.48936170212765,
+                        "deuterium": 26.595744680851062
+                    },
+                    "fleet_id": 10
+                }
+            ],
+            [
+                "updatePlanetLossesById",
+                {
+                    "ships": "`defense_rocket_launcher` = 7, ",
+                    "stolen": {
+                        "metal": 132.97938829787233,
+                        "crystal": 66.48936170212765,
+                        "deuterium": 26.595744680851062
+                    },
+                    "planet_id": 99
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                2,
+                {
+                    "401": 3
+                }
+            ],
+            [
+                "updatePlanetDebrisByCoords",
+                {
+                    "time": "T",
+                    "debris": {
+                        "metal": 6000.0,
+                        "crystal": 0.0
+                    },
+                    "coords": {
+                        "galaxy": 1,
+                        "system": 5,
+                        "planet": 7
+                    }
+                }
+            ]
+        ],
+        "attackerWins": true,
+        "destruction": {
+            "attempted": true,
+            "destroyed": "ds",
+            "moonChance": 18,
+            "dsChance": 45
+        },
+        "appendix": "Your fleet from Home <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=2\">[1:2:1]</a> has arrived on the moon of the planet Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a>.<br>The tremors began to shake the surface of the moon, but something goes wrong, the Death Stars graviton also causes tremors making the Death Stars blow into thousand of pieces.<br>Moon destruction chance: 18 %, DS destruction chance:45 %",
+        "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Moon attack <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
+    },
+    "destroy wins 2": {
+        "forces": {
+            "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Deathstar</th>\n                                                    <th>Cruiser</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>1</th>\n                                                    <th>10</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
+            "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>5</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
+        },
+        "report": "1731006708066a33f20a459343f80139",
+        "steal": {
+            "metal": 50000.25,
+            "crystal": 25000.0,
+            "deuterium": 10000.0
+        },
+        "calls": [
+            [
+                "updateReturningFleetData",
+                {
+                    "ships": "a:2:{i:214;i:1;i:206;i:10;}",
+                    "amount": 11,
+                    "stolen": {
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
+                    },
+                    "fleet_id": 10
+                }
+            ],
+            [
+                "updatePlanetLossesById",
+                {
+                    "ships": "`defense_rocket_launcher` = 3, ",
+                    "stolen": {
+                        "metal": 50000.25,
+                        "crystal": 25000.0,
+                        "deuterium": 10000.0
+                    },
+                    "planet_id": 99
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                2,
+                {
+                    "401": 2
+                }
+            ],
+            [
+                "updatePlanetDebrisByCoords",
+                {
+                    "time": "T",
+                    "debris": {
+                        "metal": 3000.0,
+                        "crystal": 0.0
+                    },
+                    "coords": {
+                        "galaxy": 1,
+                        "system": 5,
+                        "planet": 7
+                    }
+                }
+            ]
+        ],
+        "attackerWins": true,
+        "destruction": {
+            "attempted": true,
+            "destroyed": "moon",
+            "moonChance": 11,
+            "dsChance": 0
+        },
+        "appendix": "Your fleet from Home <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=2\">[1:2:1]</a> has arrived on the moon of the planet Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a>.<br>The weapons of the deathstar fire an alternating graviton pshock at the moon, building up to a massive quake and finally tearing the satellite apart. All buildings on the moon were destroyed. A complete success!<br><br>The fleet is returning to its home planet.<br><br>Moon destruction chance: 11 %, DS destruction chance:0 %",
+        "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Moon attack <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
+    },
+    "destroy wins 3": {
+        "forces": {
+            "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Deathstar</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>2</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
+            "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
+        },
+        "report": "b7564bf646220374dbefdb101218dfb9",
+        "steal": {
+            "metal": 0,
+            "crystal": 0,
+            "deuterium": 0
+        },
+        "calls": [
+            [
+                "updateLostShipsAndDefensePoints",
+                1,
+                {
+                    "214": 2
+                }
+            ],
+            [
+                "deleteMultipleFleetsByIds",
+                "10"
+            ],
+            [
+                "updatePlanetLossesById",
+                {
+                    "ships": "",
+                    "stolen": {
+                        "metal": 0,
+                        "crystal": 0,
+                        "deuterium": 0
+                    },
+                    "planet_id": 99
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                2,
+                []
+            ]
+        ],
+        "attackerWins": true,
+        "destruction": {
+            "attempted": true,
+            "destroyed": "ds",
+            "moonChance": 15,
+            "dsChance": 45
+        },
+        "appendix": "Your fleet from Home <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=2\">[1:2:1]</a> has arrived on the moon of the planet Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a>.<br>The tremors began to shake the surface of the moon, but something goes wrong, the Death Stars graviton also causes tremors making the Death Stars blow into thousand of pieces.<br>Moon destruction chance: 15 %, DS destruction chance:45 %",
+        "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Moon attack <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
+    },
+    "destroy loses": {
+        "forces": {
+            "attackers": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 10% Shields: 20% Armour: 30%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Deathstar</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>1</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>",
+            "defenders": "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             defender [1:5:7]<br>\n            Weapons: 30% Shields: 20% Armour: 40%        </td>\n    </tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Gauss Cannon</th>\n                                                    <th>Plasma Turret</th>\n                                            </tr>\n                </thead>\n                <tbody>\n                    <tr>\n                                                    <th>50</th>\n                                                    <th>50</th>\n                                            </tr>\n                </tbody>\n            </table>\n        </td>\n    </tr>\n</table>"
+        },
+        "report": "e11875f5a2071f02aea4d94db74e4982",
+        "steal": {
+            "metal": 0,
+            "crystal": 0,
+            "deuterium": 0
+        },
+        "calls": [
+            [
+                "deleteMultipleFleetsByIds",
+                "10"
+            ],
+            [
+                "updatePlanetLossesById",
+                {
+                    "ships": "`defense_gauss_cannon` = 49, `defense_plasma_turret` = 49, ",
+                    "stolen": {
+                        "metal": 0,
+                        "crystal": 0,
+                        "deuterium": 0
+                    },
+                    "planet_id": 99
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                1,
+                {
+                    "214": 1
+                }
+            ],
+            [
+                "updateLostShipsAndDefensePoints",
+                2,
+                {
+                    "404": 1,
+                    "406": 1
+                }
+            ],
+            [
+                "updatePlanetDebrisByCoords",
+                {
+                    "time": "T",
+                    "debris": {
+                        "metal": 1548000.0,
+                        "crystal": 1243500.0
+                    },
+                    "coords": {
+                        "galaxy": 1,
+                        "system": 5,
+                        "planet": 7
+                    }
+                }
+            ]
+        ],
+        "attackerWins": false,
+        "destruction": {
+            "attempted": false,
+            "destroyed": "none",
+            "moonChance": 0,
+            "dsChance": 0
+        },
+        "appendix": "Your fleet from Home <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=2\">[1:2:1]</a> has arrived on the moon of the planet Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a>.<br>The defender has stopped the destruction of the moon.<br>Moon destruction chance: 0 %, DS destruction chance:0 %",
+        "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Moon attack <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
+    }
+}

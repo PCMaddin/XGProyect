@@ -16,7 +16,7 @@ use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use PDO;
-use Xgp\App\Helpers\StringsHelper;
+use App\Helpers\StringsHelper;
 
 class DatabaseController extends BaseController
 {
@@ -34,6 +34,9 @@ class DatabaseController extends BaseController
         );
     }
 
+    /**
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
     public function doCheck(DatabaseRequest $request): RedirectResponse
     {
         /** @var array<string, scalar|null> $config */
@@ -54,7 +57,7 @@ class DatabaseController extends BaseController
 
             if (!InstallRequirements::isSupportedDatabaseVersion($serverVersion)) {
                 return back()
-                    ->withInput()
+                    ->withInput($request->except('password'))
                     ->with('danger', __('install/install.db_version_fail', [
                         'version' => InstallRequirements::MINIMUM_DATABASE_VERSION,
                         'current' => InstallRequirements::extractDatabaseVersion($serverVersion) ?? $serverVersion,
@@ -66,18 +69,23 @@ class DatabaseController extends BaseController
             }
         } catch (Exception $e) {
             return back()
-                ->withInput()
+                ->withInput($request->except('password'))
                 ->with('danger', __('install/install.db_connect_fail'));
         }
 
         session()->put('connect_success', true);
-        session()->put('db_config', $config);
+        // of another database
+        session()->forget(['tables_started', 'db_installed', 'admin_create_success']);
 
         return back()
             ->with('success', __('install/install.db_connect_success'));
     }
 
-    /** @param array<string, scalar|null> $config */
+    /**
+     * @param array<string, scalar|null> $config
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
     private function writeConfigFile(array $config): bool
     {
         $file = 'xgp-db-config.php';

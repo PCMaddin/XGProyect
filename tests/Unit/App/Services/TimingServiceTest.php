@@ -14,7 +14,7 @@ class TimingServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $settings = $this->createMock(SettingsService::class);
+        $settings = $this->createStub(SettingsService::class);
         $settings->method('getString')->willReturnMap([
             ['date_format_extended', 'Y-m-d H:i:s'],
             ['date_format', 'Y-m-d'],

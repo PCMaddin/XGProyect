@@ -18,7 +18,7 @@ Live Server: https://www.xgproyect.net/
 
 ## Requirements
 
-PHP 8.2 or greater  
+PHP 8.4.1 or greater (tested with 8.4, 8.5 and 8.6)  
 MySQL 5.7 / MariaDB equivalent or greater  
 
 ## How to get XG Proyect?
@@ -38,12 +38,15 @@ composer create-project xgproyect/xgproyect
 
 ### Quick start
 
-The easiest way to run XG Proyect locally is with Docker through Laravel Sail. See this <a href="https://laravel.com/docs/12.x/sail">Laravel Sail guide</a> if you need to install or configure it first.
+The easiest way to run XG Proyect locally is with Docker through Laravel Sail. See this <a href="https://laravel.com/docs/13.x/sail">Laravel Sail guide</a> if you need to install or configure it first.
 
-1. Start the containers:
+1. Install the dependencies (Sail is one of them), create your settings and start the containers:
 
 ```bash
+composer install
+cp .env.example .env
 ./vendor/bin/sail up -d
+./vendor/bin/sail artisan key:generate
 ```
 
 If you already configured the Sail shell alias, you can use:
@@ -67,6 +70,22 @@ sail up -d
 - Password: `xgp`
 
 If you already created your own `.env`, those values may be different. Check that file because it overrides `.env.example`.
+
+`.env.example` is set up for a public server (`APP_ENV=production`, `APP_DEBUG=false`). For local development set `APP_ENV=local` and `APP_DEBUG=true` in your `.env` to get detailed error pages and the debug bar; never on a public server, since error pages then show source code, queries and request data to every visitor.
+
+## Production server
+
+`deploy/` runs the game on a server of your own with one command: HTTPS with automatic certificates (Caddy), several php-fpm containers (PHP 8.5, or 8.6 with `XGP_PHP_VERSION=8.6`) with OPcache, MariaDB, Redis for sessions and cache, and the scheduler for the game clock. Updates roll out without downtime, and a release that does not render its pages never goes live.
+
+```bash
+deploy/deploy.sh   # first run creates deploy/.env; set the domain and mail, then run it again
+```
+
+See [docs/deployment.md](docs/deployment.md) (German).
+
+## Several universes
+
+One server can run several universes, each in a database of its own, with a lobby, a new universe every month and dark matter sold by card (Stripe), WAX or an own token, managed on the command line or in the operators’ area `/operator` (always with two-factor sign-in). See [docs/universes.md](docs/universes.md) (German) for setup, commands and payments.
 
 ## Mailpit
 

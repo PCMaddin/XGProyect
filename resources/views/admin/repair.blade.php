@@ -86,7 +86,7 @@
                                             <tr>
                                                 <td class="align-middle font-weight-bold">{{ $result['table'] }}</td>
                                                 <td class="align-middle">
-                                                    <span class="badge badge-success p-2">{{ $result['result'] }}</span>
+                                                    <span class="badge badge-{{ $result['ok'] ? 'success' : 'warning' }} p-2 text-wrap">{{ $result['result'] }}</span>
                                                 </td>
                                             </tr>
                                         @endforeach

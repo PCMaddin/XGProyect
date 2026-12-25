@@ -32,7 +32,8 @@ class PlanetsController extends AdminSettingsController
     public function update(PlanetsRequest $request): RedirectResponse
     {
         foreach (self::INT_SETTINGS as $field) {
-            if ($request->has($field)) {
+            // an emptied field was saved as 0: planets without a field
+            if ($request->filled($field)) {
                 $this->settings->write($field, $request->integer($field));
             }
         }

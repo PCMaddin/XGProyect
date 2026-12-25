@@ -13,7 +13,6 @@ return [
 
     // pages
     'server' => 'Server settings',
-    'mailing' => 'Mail settings',
     'modules' => 'Server features',
     'planets' => 'New planets settings',
     'expeditions' => 'Expedition chances',
@@ -25,7 +24,11 @@ return [
     'fleets' => 'Fleet movements',
     'messages' => 'Messages',
     'users' => 'Users',
+    'userprogress' => 'Users: research and dark matter',
+    'userplanet' => 'Users: planets',
+    'usermoon' => 'Users: moons',
     'bots' => 'Bots',
+    'suspicions' => 'Suspicions',
     'alliances' => 'Alliances',
     'languages' => 'Languages',
     'changelog' => 'Changelog',
@@ -34,7 +37,6 @@ return [
     'announcement' => 'Announcement',
     'ban' => 'Banning',
     'rebuildhighscores' => 'Rebuild highscores',
-    'update' => 'Update',
     'repair' => 'Repair / Optimize tables',
     'reset' => 'Reset universe',
 

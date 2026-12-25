@@ -77,20 +77,26 @@ class LanguagesService
     /**
      * Reconstruct and overwrite a language file from an ordered list of key/value pairs.
      *
-     * @param list<array{key: string, value: string}> $pairs
+     * @param list<array{key: string, value: string|null}> $pairs an emptied text arrives as null
      */
     public function saveTranslations(string $relativePath, array $pairs): void
     {
         $path = $this->resolvePath($relativePath);
 
         $flat = collect($pairs)
-            ->mapWithKeys(fn (array $pair) => [$pair['key'] => $pair['value']])
+            ->mapWithKeys(fn (array $pair) => [$pair['key'] => $pair['value'] ?? ''])
             ->all();
 
         $data = $this->unflatten($flat);
         $content = "<?php\n\nreturn " . $this->exportArray($data) . ";\n";
 
         $this->files->put($path, $content);
+
+        // PHP went on with the old texts until it looked at the file again,
+        // and the editor showed them, as if nothing had been saved
+        if (function_exists('opcache_invalidate')) {
+            opcache_invalidate($path, true);
+        }
     }
 
     /**

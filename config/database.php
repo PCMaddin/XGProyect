@@ -37,6 +37,8 @@ return [
 
         'sqlite' => [
             'driver' => 'sqlite',
+            // no addresses or password hashes in the log and at the operators
+            'mask_bindings_in_exception_messages' => true,
             'url' => env('DATABASE_URL'),
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
@@ -45,6 +47,8 @@ return [
 
         'mysql' => [
             'driver' => 'mysql',
+            // no addresses or password hashes in the log and at the operators
+            'mask_bindings_in_exception_messages' => true,
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
@@ -59,12 +63,14 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                \Pdo\Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 
         'pgsql' => [
             'driver' => 'pgsql',
+            // no addresses or password hashes in the log and at the operators
+            'mask_bindings_in_exception_messages' => true,
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
@@ -80,6 +86,8 @@ return [
 
         'sqlsrv' => [
             'driver' => 'sqlsrv',
+            // no addresses or password hashes in the log and at the operators
+            'mask_bindings_in_exception_messages' => true,
             'url' => env('DATABASE_URL'),
             'host' => env('DB_HOST', 'localhost'),
             'port' => env('DB_PORT', '1433'),
@@ -144,6 +152,17 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_CACHE_DB', '1'),
+        ],
+
+        // sessions apart from the cache: clearing the cache (or evicting
+        // its keys when Redis is full) logs nobody out
+        'session' => [
+            'url' => env('REDIS_SESSION_URL'),
+            'host' => env('REDIS_SESSION_HOST', env('REDIS_HOST', '127.0.0.1')),
+            'username' => env('REDIS_SESSION_USERNAME', env('REDIS_USERNAME')),
+            'password' => env('REDIS_SESSION_PASSWORD', env('REDIS_PASSWORD')),
+            'port' => env('REDIS_SESSION_PORT', env('REDIS_PORT', '6379')),
+            'database' => env('REDIS_SESSION_DB', '2'),
         ],
 
     ],

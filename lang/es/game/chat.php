@@ -6,6 +6,7 @@ return [
     'pm_subject' => 'Asunto',
     'pm_no_text' => 'Falta el mensaje',
     'pm_msg_sended' => 'Mensaje enviado',
+    'pm_too_many' => 'Demasiados mensajes. Espera un minuto antes de enviar el siguiente.',
     'pm_no_subject' => 'Sin asunto',
     'pm_to' => 'Destinatario',
     'pm_send_message' => 'Enviar mensaje',

@@ -7,7 +7,10 @@ namespace App\Services;
 final class InstallRequirements
 {
     public const MINIMUM_DATABASE_VERSION = '5.7';
-    public const MINIMUM_PHP_VERSION = '8.2';
+    /** what composer.lock needs (Symfony 8 asks for 8.4.1); 8.5 and 8.6 run as well */
+    public const MINIMUM_PHP_VERSION = '8.4.1';
+    /** not from here on, as in composer.json: a new major version of PHP */
+    public const BELOW_PHP_VERSION = '9.0';
 
     /** @var list<non-empty-string> */
     public const REQUIRED_PHP_EXTENSIONS = [
@@ -32,7 +35,8 @@ final class InstallRequirements
 
     public static function isSupportedPhpVersion(string $version): bool
     {
-        return version_compare($version, self::MINIMUM_PHP_VERSION, '>=');
+        return version_compare($version, self::MINIMUM_PHP_VERSION, '>=') &&
+            version_compare($version, self::BELOW_PHP_VERSION . '.0-dev', '<');
     }
 
     /** @return list<non-empty-string> */

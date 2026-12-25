@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Exceptions;
 
+use App\Services\Operators\ErrorMonitor;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Throwable;
 
@@ -24,7 +25,9 @@ class Handler extends ExceptionHandler
      * @var array<int, class-string<\Throwable>>
      */
     protected $dontReport = [
-        //
+        // a message page, not an error; it filled the log and the admin's
+        // error list
+        HaltWithView::class,
     ];
 
     /**
@@ -36,6 +39,14 @@ class Handler extends ExceptionHandler
         'current_password',
         'password',
         'password_confirmation',
+        'password-confirm',
+        'inputPassword',
+        'admin_password',
+        'current_user_password',
+        'new_user_password',
+        'confirmation_user_password',
+        'confirmation_email_password',
+        'code',
     ];
 
     /**
@@ -43,12 +54,13 @@ class Handler extends ExceptionHandler
      */
     public function register(): void
     {
-        $this->renderable(function (LegacyView $e) {
+        $this->renderable(function (HaltWithView $e) {
             return response($e->getView());
         });
 
-        $this->reportable(function (Throwable $e) {
-            //
+        // every universe's errors, grouped, for the operators (/operator)
+        $this->reportable(function (Throwable $e): void {
+            app(ErrorMonitor::class)->record($e, time());
         });
     }
 }

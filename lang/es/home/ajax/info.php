@@ -14,7 +14,5 @@ return [
     'aj_info_description_line6' => '<em>Protege tus recursos</em> tras un muro de defensas planetarias impenetrable.',
     'aj_info_description_line7' => '<em>XG Proyect</em> te ofrece <em>posibilidades infinitas.</em>',
     'aj_info_description_line8' => '¿Sembrarás el terror allá por donde vayas? ¿O harás temblar de miedo a aquellos que osen atacar al indefenso?',
-    'aj_info_team' => 'Equipo',
-    'aj_info_credits' => 'Créditos',
     'aj_info_images' => 'Imágenes',
 ];

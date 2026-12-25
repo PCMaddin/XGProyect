@@ -27,7 +27,7 @@ use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use RuntimeException;
-use Xgp\App\Libraries\Functions;
+use App\Libraries\Functions;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
@@ -186,8 +186,8 @@ class EmpireController extends BaseController
     {
         return $planets->map(function (Planets $planet) use ($resource): array {
             $amount = $this->planetResourceAmount($planet, $resource);
-            $production = $this->planetResourceProduction($planet, $resource)
-                + $this->settingsService->getInt($resource . '_basic_income');
+            // with the basic income (planets only), see UpdatesLibrary
+            $production = $this->planetResourceProduction($planet, $resource);
 
             return [
                 'planetId' => $planet->planet_id,
@@ -337,7 +337,7 @@ class EmpireController extends BaseController
             $object instanceof Building => $this->developmentsService->setBuildingPage($object->getId()),
             $object instanceof ResearchObject => 'research',
             $object instanceof Ship => 'shipyard',
-            $object instanceof Defense => 'defense',
+            $object instanceof Defense => 'defenses',
             default => throw new RuntimeException('Unknown object type for: ' . $object->getName()),
         };
 

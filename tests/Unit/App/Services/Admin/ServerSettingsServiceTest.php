@@ -7,7 +7,7 @@ namespace Tests\Unit\App\Services\Admin;
 use App\Services\Admin\ServerSettingsService;
 use App\Services\SettingsService;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -16,12 +16,12 @@ use PHPUnit\Framework\TestCase;
 class ServerSettingsServiceTest extends TestCase
 {
     private ServerSettingsService $service;
-    private SettingsService & MockObject $settings;
+    private SettingsService & Stub $settings;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->settings = $this->createMock(SettingsService::class);
+        $this->settings = $this->createStub(SettingsService::class);
         $this->service = new ServerSettingsService($this->settings);
     }
 

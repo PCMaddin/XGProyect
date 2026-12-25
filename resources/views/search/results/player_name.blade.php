@@ -11,7 +11,7 @@
     <tr>
         <th scope="row">{{ $result['name'] }}</th>
         <th role="cell">
-            <a href="game.php?page=alliance&mode=ainfo&id={{ $result['alliance_id'] }}">
+            <a href="game.php?page=alliance&mode=ainfo&allyid={{ $result['alliance_id'] }}">
                 {{ $result['alliance_name'] }}
             </a>
         </th>

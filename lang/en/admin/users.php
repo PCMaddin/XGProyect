@@ -32,7 +32,8 @@ return [
     'us_create_existing_name' => 'Username already exists<br>',
     'us_create_existing_email' => 'Email already exists<br>',
     'us_create_existing_planet' => 'Planet already exists<br>',
-    'us_create_invalid_password' => 'Invalid password. It must contain more than 4 characters<br>',
+    'us_create_invalid_password' => 'Invalid password. It must have at least 8 characters<br>',
+    'us_create_invalid_name' => 'Invalid name. It must have 3 to 64 characters<br>',
     'us_create_added' => 'User added with the password: %s',
 
     // ── Navigation tabs ───────────────────────────────────────────────────────
@@ -76,6 +77,7 @@ return [
     'us_user_building_laboratory' => 'Research Lab',
     'us_user_building_terraformer' => 'Terraformer',
     'us_user_building_ally_deposit' => 'Alliance Depot',
+    'us_user_building_space_dock' => 'Space Dock',
     'us_user_building_missile_silo' => 'Missile Silo',
     'us_user_building_mondbasis' => 'Lunar Base',
     'us_user_building_phalanx' => 'Sensor Phalanx',
@@ -96,6 +98,9 @@ return [
     'us_user_ship_destroyer' => 'Destroyer',
     'us_user_ship_deathstar' => 'Deathstar',
     'us_user_ship_reaper' => 'Reaper',
+    'us_user_ship_battlecruiser' => 'Battlecruiser',
+    'us_user_ship_crawler' => 'Crawler',
+    'us_user_ship_pathfinder' => 'Pathfinder',
 
     // ── Defenses labels ───────────────────────────────────────────────────────
     'us_user_defense_rocket_launcher' => 'Rocket Launcher',
@@ -135,6 +140,7 @@ return [
     'us_user_shortcuts' => 'Fleet Shortcuts',
     'us_user_dark_matter' => 'Dark Matter',
     'us_error_authlevel' => 'The user level can not be empty and must be between 0 and 3',
+    'us_error_alliance_founder' => 'The player is the founder of their alliance and cannot leave it. Make another member the founder in the alliance first.',
 
     // ── Settings page ─────────────────────────────────────────────────────────
     'us_settings_title' => '":user" — Settings',

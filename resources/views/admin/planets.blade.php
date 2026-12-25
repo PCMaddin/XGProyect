@@ -25,7 +25,7 @@
                             <td>{{ __('admin/planets.np_initial_fields') }}</td>
                             <td>
                                 <input class="form-control" type="number" name="initial_fields"
-                                    value="{{ $initial_fields }}" min="0" max="9999">
+                                    value="{{ $initial_fields }}" min="1" max="10000">
                             </td>
                         </tr>
                     </x-admin.settings-table>

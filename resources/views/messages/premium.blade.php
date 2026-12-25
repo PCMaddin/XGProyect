@@ -12,9 +12,10 @@
         <tbody>
             <tr class="header">
                 <td>
-                    <table width="519">
+                    <table width="519" class="messages">
                         <tbody>
                             <form action="{{ $form_submit }}" method="POST" role="form">
+                                @csrf
                                 <tr>
                                     <td colspan="4" class="c">{{ __('game/messages.mg_title') }}</td>
                                 </tr>
@@ -73,6 +74,7 @@
                                 <input type="hidden" name="messages" value="1" />
                             </form>
                             <form action="game.php?page=messages" method="POST" role="form">
+                                @csrf
                                 <tr height="20"> </tr>
                                 <tr>
                                     <td colspan="4" class="c">{{ __('game/messages.mg_address_book') }}</td>
@@ -121,8 +123,8 @@
                                 <tr>
                                     <th role="cell" colspan="4">
                                         {{ $item['name'] }}
-                                        <a href="mailto:{{ $item['email'] }}">
-                                            <img src="{{ asset('assets/upload/skins/xgproyect/img/m.gif') }}" alt=""/>
+                                        <a href="game.php?page=chat&playerId={{ $item['id'] }}">
+                                            <img src="{{ asset('assets/upload/skins/xgproyect/img/m.gif') }}" alt="{{ __('game/messages.mg_send_message') }}"/>
                                         </a>
                                     </th>
                                 </tr>
@@ -135,6 +137,7 @@
                                 </tr>
                             </form>
                             <form action="game.php?page=messages" method="POST" role="form">
+                                @csrf
                                 <tr height="20">
                                 </tr>
                                 <tr>

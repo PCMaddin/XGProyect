@@ -13,7 +13,6 @@ return [
 
     // pages
     'server' => 'Ajustes del servidor',
-    'mailing' => 'Ajustes de e-mail',
     'modules' => 'Características del servidor',
     'planets' => 'Ajustes de nuevos planetas',
     'expeditions' => 'Probabilidades de expedición',
@@ -25,7 +24,11 @@ return [
     'fleets' => 'Flotas en vuelo',
     'messages' => 'Mensajes',
     'users' => 'Usuarios',
+    'userprogress' => 'Usuarios: investigación y materia oscura',
+    'userplanet' => 'Usuarios: planetas',
+    'usermoon' => 'Usuarios: lunas',
     'bots' => 'Bots',
+    'suspicions' => 'Sospechas',
     'alliances' => 'Alianzas',
     'languages' => 'Idiomas',
     'changelog' => 'Lista de cambios',
@@ -34,7 +37,6 @@ return [
     'announcement' => 'Anuncios',
     'ban' => 'Suspensiones',
     'rebuildhighscores' => 'Regenerar clasificación',
-    'update' => 'Actualizar',
     'repair' => 'Reparar / Optimizar tablas',
     'reset' => 'Reiniciar universo',
 

@@ -72,11 +72,7 @@
                                     <div class="col-md-4">
                                         <div class="form-group">
                                             <label for="planet_user_id">{{ __('admin/users.us_planet_field_owner') }}</label>
-                                            <select id="planet_user_id" name="planet_user_id" class="form-control">
-                                                @foreach ($all_users as $u)
-                                                    <option value="{{ $u->id }}" @selected(old('planet_user_id', $planet['planet_user_id']) == $u->id)>{{ $u->name }}</option>
-                                                @endforeach
-                                            </select>
+                                            <input type="text" id="planet_user_id" class="form-control" value="{{ $user->name }}" readonly>
                                         </div>
                                     </div>
                                     {{-- Image --}}

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Services\Admin;
 
 use App\Models\User;
+use App\Services\Game\PlanetService;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
-use Xgp\App\Libraries\PlanetLib;
+use Illuminate\Support\Facades\Schema;
+use App\Libraries\PlanetLib;
 
 /**
  * @SuppressWarnings("PHPMD.StaticAccess")
@@ -15,8 +17,10 @@ use Xgp\App\Libraries\PlanetLib;
  */
 class ResetService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
+    public function __construct(
+        private readonly SettingsService $settings,
+        private readonly PlanetService $places,
+    ) {
     }
 
     public function resetDefenses(): void
@@ -51,8 +55,14 @@ class ResetService
             'ship_solar_satellite' => 0,
             'ship_destroyer' => 0,
             'ship_deathstar' => 0,
+            'ship_battlecruiser' => 0,
+            'ship_crawler' => 0,
             'ship_reaper' => 0,
+            'ship_pathfinder' => 0,
         ]);
+
+        // the wrecks would bring ships back
+        DB::table('wreck_fields')->delete();
     }
 
     public function resetShipyardQueues(): void
@@ -73,8 +83,13 @@ class ResetService
         $this->resetBuildingsByType(3);
     }
 
+    /**
+     * Bugfix: the queues live in building_queues since the queue tables;
+     * clearing only the planets' cache columns left them running.
+     */
     public function resetBuildingsQueues(): void
     {
+        DB::table('building_queues')->delete();
         DB::table('planets')->update([
             'planet_b_building' => 0,
             'planet_b_building_id' => '',
@@ -103,8 +118,12 @@ class ResetService
         ]);
     }
 
+    /**
+     * Bugfix: the queue lives in research_queues (see resetBuildingsQueues).
+     */
     public function resetResearchQueues(): void
     {
+        DB::table('research_queues')->delete();
         DB::table('planets')->update([
             'planet_b_tech' => 0,
             'planet_b_tech_id' => 0,
@@ -201,36 +220,47 @@ class ResetService
 
     public function resetStatistics(): void
     {
-        DB::table('users_statistics')->update([
-            'user_statistic_buildings_old_rank' => 0,
-            'user_statistic_buildings_rank' => 0,
-            'user_statistic_defenses_old_rank' => 0,
-            'user_statistic_defenses_rank' => 0,
-            'user_statistic_ships_old_rank' => 0,
-            'user_statistic_ships_rank' => 0,
-            'user_statistic_military_old_rank' => 0,
-            'user_statistic_military_rank' => 0,
-            'user_statistic_technology_old_rank' => 0,
-            'user_statistic_technology_rank' => 0,
-            'user_statistic_total_old_rank' => 0,
-            'user_statistic_total_rank' => 0,
-            'user_statistic_update_time' => 0,
-            'user_statistic_buildings_points' => 0,
-            'user_statistic_defenses_points' => 0,
-            'user_statistic_ships_points' => 0,
-            'user_statistic_military_points' => 0,
-            'user_statistic_technology_points' => 0,
-            'user_statistic_total_points' => 0,
-        ]);
-
-        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('alliance_statistics')->truncate();
-        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+        // every number, whatever columns there are: the honour points and the
+        // built, destroyed and lost points stayed. Emptied, not deleted: the
+        // lists join the row of every player and alliance
+        foreach (['users_statistics', 'alliance_statistics'] as $table) {
+            $columns = array_filter(Schema::getColumnListing($table), static fn (string $column): bool => !str_ends_with($column, '_id'));
+            DB::table($table)->update(array_fill_keys($columns, 0));
+        }
     }
 
+    /**
+     * The players on a moon move to their home planet, fleets from a moon
+     * land on the planet, those on their way to one turn back.
+     */
     public function resetMoons(): void
     {
-        DB::table('planets')->where('planet_type', 3)->delete();
+        DB::transaction(static function (): void {
+            $moons = DB::table('planets')->where('planet_type', 3)->select('planet_id');
+            DB::table('users')->whereIn('current_planet', $moons)->update(['current_planet' => DB::raw('home_planet_id')]);
+            DB::table('fleets')->where('fleet_start_type', 3)->update(['fleet_start_type' => 1]);
+            DB::table('fleets')->where('fleet_end_type', 3)->where('fleet_mess', '<>', 1)->update(['fleet_mess' => 1, 'fleet_end_stay' => 0]);
+            DB::table('planets')->where('planet_type', 3)->delete();
+        });
+    }
+
+    /**
+     * Empty the tables a full reset starts over with. Use DELETE (DML)
+     * instead of TRUNCATE (DDL) so the whole reset can be rolled back; with
+     * the foreign key checks off nothing cascades, so the queues and items
+     * are listed too.
+     */
+    private function clearGameTables(): void
+    {
+        $tables = [
+            'alliance', 'alliance_statistics', 'acs', 'acs_members', 'fleets', 'buddys', 'messages', 'notes', 'reports',
+            'building_queues', 'research_queues', 'planet_boosters', 'wreck_fields', 'deep_space_debris', 'espionage_log', 'user_items', 'import_exports', 'auction_bids', 'auctions',
+            'planets', 'buildings', 'defenses', 'ships', 'preferences', 'premium', 'research', 'sessions',
+        ];
+
+        foreach ($tables as $table) {
+            DB::table($table)->delete();
+        }
     }
 
     public function resetAll(): void
@@ -241,48 +271,9 @@ class ResetService
 
         try {
             DB::transaction(function () {
-                // Use DELETE (DML) instead of TRUNCATE (DDL) so the whole
-                // operation can be rolled back if anything fails.
-                DB::table('alliance')->delete();
-                DB::table('alliance_statistics')->delete();
-                DB::table('acs')->delete();
-                DB::table('acs_members')->delete();
-                DB::table('fleets')->delete();
-                DB::table('buddys')->delete();
-                DB::table('messages')->delete();
-                DB::table('notes')->delete();
-                DB::table('reports')->delete();
+                $this->clearGameTables();
 
-                DB::table('users_statistics')->update([
-                    'user_statistic_buildings_old_rank' => 0,
-                    'user_statistic_buildings_rank' => 0,
-                    'user_statistic_defenses_old_rank' => 0,
-                    'user_statistic_defenses_rank' => 0,
-                    'user_statistic_ships_old_rank' => 0,
-                    'user_statistic_ships_rank' => 0,
-                    'user_statistic_military_old_rank' => 0,
-                    'user_statistic_military_rank' => 0,
-                    'user_statistic_technology_old_rank' => 0,
-                    'user_statistic_technology_rank' => 0,
-                    'user_statistic_total_old_rank' => 0,
-                    'user_statistic_total_rank' => 0,
-                    'user_statistic_update_time' => 0,
-                    'user_statistic_buildings_points' => 0,
-                    'user_statistic_defenses_points' => 0,
-                    'user_statistic_ships_points' => 0,
-                    'user_statistic_military_points' => 0,
-                    'user_statistic_technology_points' => 0,
-                    'user_statistic_total_points' => 0,
-                ]);
-
-                DB::table('planets')->delete();
-                DB::table('buildings')->delete();
-                DB::table('defenses')->delete();
-                DB::table('ships')->delete();
-                DB::table('preferences')->delete();
-                DB::table('premium')->delete();
-                DB::table('research')->delete();
-                DB::table('sessions')->delete();
+                $this->resetStatistics();
 
                 DB::table('users')->update([
                     'lastip' => '',
@@ -298,8 +289,6 @@ class ResetService
                     'onlinetime' => time(),
                 ]);
 
-                $creator = new PlanetLib();
-
                 foreach (User::all() as $user) {
                     DB::table('research')->insert(['research_user_id' => $user->id]);
 
@@ -310,21 +299,7 @@ class ResetService
 
                     DB::table('preferences')->insert(['preference_user_id' => $user->id]);
 
-                    $creator->setNewPlanet(
-                        (int) $user->galaxy,
-                        (int) $user->system,
-                        (int) $user->planet,
-                        $user->id,
-                        '',
-                        true
-                    );
-
-                    $lastPlanetId = DB::getPdo()->lastInsertId();
-
-                    DB::table('users')->where('id', $user->id)->update([
-                        'home_planet_id' => $lastPlanetId,
-                        'current_planet' => $lastPlanetId,
-                    ]);
+                    $this->newHome($user);
                 }
             });
         } finally {
@@ -332,8 +307,34 @@ class ResetService
         }
     }
 
+    /**
+     * A new home planet where the player's was, or at the next free place
+     * when another player got it (the coordinates of an account can be old).
+     */
+    private function newHome(User $user): void
+    {
+        $planets = new PlanetLib();
+        $place = ['galaxy' => (int) $user->galaxy, 'system' => (int) $user->system, 'planet' => (int) $user->planet];
+        $planetId = min($place) > 0
+            ? $planets->createPlanet($place['galaxy'], $place['system'], $place['planet'], $user->id, '', true)
+            : null;
+
+        if ($planetId === null) {
+            $place = $this->places->calculateNewPlanetPosition();
+            $planetId = $planets->createPlanet($place['galaxy'], $place['system'], $place['planet'], $user->id, '', true);
+        }
+
+        DB::table('users')->where('id', $user->id)->update(['home_planet_id' => $planetId, 'current_planet' => $planetId] + $place);
+    }
+
     private function resetBuildingsByType(int $planetType): void
     {
+        // the fields the moon bases added go with them; read before the
+        // levels are gone
+        if ($planetType === 3) {
+            app(MoonBaseFields::class)->take();
+        }
+
         DB::table('buildings')
             ->join('planets', 'buildings.building_planet_id', '=', 'planets.planet_id')
             ->where('planets.planet_type', $planetType)
@@ -352,10 +353,14 @@ class ResetService
                 'buildings.building_laboratory' => 0,
                 'buildings.building_terraformer' => 0,
                 'buildings.building_ally_deposit' => 0,
+                'buildings.building_space_dock' => 0,
                 'buildings.building_missile_silo' => 0,
                 'buildings.building_mondbasis' => 0,
                 'buildings.building_phalanx' => 0,
                 'buildings.building_jump_gate' => 0,
             ]);
+
+        // the fields they took are free again
+        DB::table('planets')->where('planet_type', $planetType)->update(['planet_field_current' => 0]);
     }
 }

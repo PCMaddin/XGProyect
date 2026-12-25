@@ -7,7 +7,7 @@ namespace Tests\Unit\App\Services\Admin;
 use App\Services\Admin\MessagesService;
 use App\Services\TimingService;
 use Tests\TestCase;
-use Xgp\App\Core\Enumerators\MessagesEnumerator;
+use App\Core\Enumerators\MessagesEnumerator;
 
 class MessagesServiceTest extends TestCase
 {
@@ -16,7 +16,7 @@ class MessagesServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $timingService = $this->createMock(TimingService::class);
+        $timingService = $this->createStub(TimingService::class);
         $this->service = new MessagesService($timingService);
     }
 

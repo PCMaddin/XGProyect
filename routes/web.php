@@ -2,7 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Account\PrivacyController;
 use App\Http\Controllers\Account\RecoverController;
+use App\Http\Controllers\Account\ReportController;
+use App\Http\Controllers\Account\SecurityController;
+use App\Http\Controllers\Account\TwoFactorChallengeController;
+use App\Http\Controllers\Account\VerifyEmailController;
+use App\Http\Controllers\Account\WaxController;
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\Admin\Ajax as AdminAjax;
 use App\Http\Controllers\Admin\Users as AdminUsers;
@@ -12,12 +18,19 @@ use App\Http\Controllers\Home\Ajax\MediaController;
 use App\Http\Controllers\Home\LoginController;
 use App\Http\Controllers\Home\RegisterController;
 use App\Http\Controllers\Home\WelcomeController;
+use App\Http\Controllers\Legal\LegalController;
+use App\Http\Controllers\Lobby\LobbyController;
+use App\Services\Legal\LegalPages;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/universes', [LobbyController::class, 'index'])->name('lobby.index');
+Route::get('/legal/{page}', LegalController::class)->whereIn('page', LegalPages::PAGES)->name('legal.show');
+Route::post('/universes/{slug}', [LobbyController::class, 'choose'])->name('lobby.choose');
 
 Route::prefix('/')->group(function () {
     Route::get('/', WelcomeController::class)->name('home.index');
-    Route::post('/login', LoginController::class)->name('home.login');
-    Route::post('/register', RegisterController::class)->name('home.register');
+    Route::post('/login', LoginController::class)->middleware('throttle:login')->name('home.login');
+    Route::post('/register', RegisterController::class)->middleware('throttle:register')->name('home.register');
 });
 
 Route::prefix('home/ajax')->group(function () {
@@ -28,18 +41,44 @@ Route::prefix('home/ajax')->group(function () {
 
 Route::prefix('account')->group(function () {
     Route::get('/recover', RecoverController::class)->name('account.recover');
-    Route::post('/recover', [RecoverController::class, 'recover']);
+    Route::post('/recover', [RecoverController::class, 'recover'])->middleware('throttle:recover');
+    Route::get('/reset/{token}', [RecoverController::class, 'showReset'])->name('account.reset');
+    Route::post('/reset', [RecoverController::class, 'reset'])->middleware('throttle:reset')->name('account.reset.update');
+    Route::get('/verify/{id}/{hash}', [VerifyEmailController::class, 'verify'])
+        ->whereNumber('id')->middleware(['signed:relative', 'throttle:verify-link'])->name('account.verify');
+    Route::get('/email/{token}', [VerifyEmailController::class, 'change'])
+        ->middleware(['signed:relative', 'throttle:verify-link'])->name('account.email');
+    Route::get('/two-factor', [TwoFactorChallengeController::class, 'show'])->name('account.two-factor');
+    Route::post('/two-factor', [TwoFactorChallengeController::class, 'verify'])->middleware('throttle:two-factor')->name('account.two-factor.verify');
+
+    Route::middleware('auth')->group(function () {
+        Route::get('/security', [SecurityController::class, 'show'])->name('account.security');
+        Route::post('/security/start', [SecurityController::class, 'start'])->name('account.security.start');
+        Route::post('/security/confirm', [SecurityController::class, 'confirm'])->name('account.security.confirm');
+        Route::post('/security/disable', [SecurityController::class, 'disable'])->name('account.security.disable');
+        Route::post('/security/codes', [SecurityController::class, 'codes'])->name('account.security.codes');
+        Route::post('/verify/resend', [VerifyEmailController::class, 'resend'])->middleware('throttle:verify-resend')->name('account.verify.resend');
+        Route::get('/report', [ReportController::class, 'show'])->name('account.report');
+        Route::post('/report', [ReportController::class, 'store'])->middleware('throttle:bug-report')->name('account.report.store');
+        Route::get('/privacy', [PrivacyController::class, 'show'])->name('account.privacy');
+        Route::post('/privacy/export', [PrivacyController::class, 'download'])->middleware('throttle:privacy-export')->name('account.privacy.export');
+        Route::post('/privacy/delete', [PrivacyController::class, 'destroy'])->name('account.privacy.delete');
+        Route::get('/wax', [WaxController::class, 'show'])->name('account.wax');
+        Route::post('/wax/renew', [WaxController::class, 'renew'])->name('account.wax.renew');
+        Route::post('/wax/claim', [WaxController::class, 'claim'])->name('account.wax.claim');
+    });
 });
 
 Route::prefix('admin')->group(function () {
     Route::get('/', Admin\IndexController::class)->name('admin.index');
-    Route::post('/login', Admin\LoginController::class)->name('admin.login');
+    Route::post('/login', Admin\LoginController::class)->middleware('throttle:login')->name('admin.login');
     Route::get('/logout', Admin\LogoutController::class)->name('admin.logout');
 
-    Route::middleware(['admin.auth', 'admin.authorize'])
+    Route::middleware(['admin.auth', 'admin.authorize', 'admin.two_factor'])
         ->group(function () {
             Route::get('/announcement', [Admin\AnnouncementController::class, 'index'])->name('admin.announcement');
             Route::post('/announcement', [Admin\AnnouncementController::class, 'send'])->name('admin.announcement.send');
+            Route::post('/announcement/{id}/cancel', [Admin\AnnouncementController::class, 'cancel'])->whereNumber('id')->name('admin.announcement.cancel');
             Route::get('/search', Admin\SearchController::class)->name('admin.search');
             Route::get('/alliances', [Admin\AlliancesController::class, 'index'])->name('admin.alliances');
             Route::get('/alliances/create', [Admin\AlliancesController::class, 'create'])->name('admin.alliances.create');
@@ -78,8 +117,6 @@ Route::prefix('admin')->group(function () {
             Route::get('/home', [Admin\HomeController::class, 'index'])->name('admin.home');
             Route::get('/languages', [Admin\LanguagesController::class, 'index'])->name('admin.languages');
             Route::post('/languages', [Admin\LanguagesController::class, 'update'])->name('admin.languages.update');
-            Route::get('/mailing', [Admin\MailingController::class, 'index'])->name('admin.mailing');
-            Route::post('/mailing', [Admin\MailingController::class, 'update'])->name('admin.mailing.update');
             Route::get('/messages', [Admin\MessagesController::class, 'index'])->name('admin.messages');
             Route::delete('/messages/{message}', [Admin\MessagesController::class, 'destroy'])->name('admin.messages.destroy');
             Route::post('/messages/delete-batch', [Admin\MessagesController::class, 'destroyBatch'])->name('admin.messages.destroy-batch');
@@ -91,14 +128,19 @@ Route::prefix('admin')->group(function () {
             Route::post('/planets', [Admin\PlanetsController::class, 'update'])->name('admin.planets.update');
             Route::get('/bots', [Admin\BotsController::class, 'index'])->name('admin.bots');
             Route::post('/bots', [Admin\BotsController::class, 'generate'])->name('admin.bots.generate');
+            Route::post('/bots/play', [Admin\BotsController::class, 'play'])->name('admin.bots.play');
             Route::get('/expeditions', [Admin\ExpeditionsController::class, 'index'])->name('admin.expeditions');
             Route::post('/expeditions', [Admin\ExpeditionsController::class, 'update'])->name('admin.expeditions.update');
             Route::get('/premium', [Admin\PremiumController::class, 'index'])->name('admin.premium');
             Route::post('/premium', [Admin\PremiumController::class, 'update'])->name('admin.premium.update');
+            Route::get('/premium/orders', [Admin\PremiumController::class, 'orders'])->name('admin.premium.orders');
+            Route::get('/premium/orders.csv', [Admin\PremiumController::class, 'ordersCsv'])->name('admin.premium.orders.csv');
             Route::get('/rebuildhighscores', [Admin\RebuildHighscoresController::class, 'index'])->name('admin.rebuildhighscores');
             Route::post('/rebuildhighscores', [Admin\RebuildHighscoresController::class, 'run'])->name('admin.rebuildhighscores.run');
             Route::get('/registration', [Admin\RegistrationController::class, 'index'])->name('admin.registration');
             Route::post('/registration', [Admin\RegistrationController::class, 'update'])->name('admin.registration.update');
+            Route::post('/registration/invitations', [Admin\RegistrationController::class, 'invite'])->name('admin.registration.invite');
+            Route::delete('/registration/invitations/{invitation}', [Admin\RegistrationController::class, 'revoke'])->whereNumber('invitation')->name('admin.registration.revoke');
             Route::get('/repair', [Admin\RepairController::class, 'index'])->name('admin.repair');
             Route::post('/repair', [Admin\RepairController::class, 'run'])->name('admin.repair.run');
             Route::get('/reset', [Admin\ResetController::class, 'index'])->name('admin.reset');
@@ -108,11 +150,11 @@ Route::prefix('admin')->group(function () {
             Route::get('/statistics', [Admin\StatisticsController::class, 'index'])->name('admin.statistics');
             Route::post('/statistics', [Admin\StatisticsController::class, 'update'])->name('admin.statistics.update');
             Route::any('/tasks', Admin\TasksController::class)->name('admin.tasks');
-            Route::get('/update', [Admin\UpdateController::class, 'index'])->name('admin.update');
-            Route::post('/update', [Admin\UpdateController::class, 'run'])->name('admin.update.run');
             // Ajax
             Route::get('/ajax/update/check', AdminAjax\UpdateCheckController::class)->name('admin.update.check');
             // Users — core (search, create, info, settings, delete)
+            Route::get('/suspicions', [Admin\SuspicionsController::class, 'index'])->name('admin.suspicions');
+            Route::post('/suspicions/{suspicion}', [Admin\SuspicionsController::class, 'decide'])->whereNumber('suspicion')->name('admin.suspicions.decide');
             Route::get('/users', [AdminUsers\UsersController::class, 'index'])->name('admin.users');
             Route::get('/users/create', [AdminUsers\UsersController::class, 'create'])->name('admin.users.create');
             Route::post('/users', [AdminUsers\UsersController::class, 'store'])->name('admin.users.store');
@@ -121,38 +163,41 @@ Route::prefix('admin')->group(function () {
             Route::get('/users/{user}/settings', [AdminUsers\UsersController::class, 'showSettings'])->name('admin.users.settings');
             Route::post('/users/{user}/settings', [AdminUsers\UsersController::class, 'updateSettings'])->name('admin.users.settings.update');
             Route::delete('/users/{user}', [AdminUsers\UsersController::class, 'destroy'])->name('admin.users.destroy');
-            // Users — research & premium
-            Route::get('/users/{user}/research', [AdminUsers\UserProgressController::class, 'showResearch'])->name('admin.users.research');
-            Route::post('/users/{user}/research', [AdminUsers\UserProgressController::class, 'updateResearch'])->name('admin.users.research.update');
-            Route::get('/users/{user}/premium', [AdminUsers\UserProgressController::class, 'showPremium'])->name('admin.users.premium');
-            Route::post('/users/{user}/premium', [AdminUsers\UserProgressController::class, 'updatePremium'])->name('admin.users.premium.update');
-            // Users — planets
-            Route::get('/users/{user}/planets', [AdminUsers\UserPlanetController::class, 'showPlanets'])->name('admin.users.planets');
-            Route::get('/users/{user}/planets/create', [AdminUsers\UserPlanetController::class, 'createPlanet'])->name('admin.users.planet.create');
-            Route::post('/users/{user}/planets', [AdminUsers\UserPlanetController::class, 'storePlanet'])->name('admin.users.planet.store');
-            Route::get('/users/{user}/planets/{planet}', [AdminUsers\UserPlanetController::class, 'showPlanet'])->name('admin.users.planet.edit');
-            Route::post('/users/{user}/planets/{planet}', [AdminUsers\UserPlanetController::class, 'updatePlanet'])->name('admin.users.planet.update');
-            Route::get('/users/{user}/planets/{planet}/buildings', [AdminUsers\UserPlanetController::class, 'showPlanetBuildings'])->name('admin.users.planet.buildings');
-            Route::post('/users/{user}/planets/{planet}/buildings', [AdminUsers\UserPlanetController::class, 'updatePlanetBuildings'])->name('admin.users.planet.buildings.update');
-            Route::get('/users/{user}/planets/{planet}/ships', [AdminUsers\UserPlanetController::class, 'showPlanetShips'])->name('admin.users.planet.ships');
-            Route::post('/users/{user}/planets/{planet}/ships', [AdminUsers\UserPlanetController::class, 'updatePlanetShips'])->name('admin.users.planet.ships.update');
-            Route::get('/users/{user}/planets/{planet}/defenses', [AdminUsers\UserPlanetController::class, 'showPlanetDefenses'])->name('admin.users.planet.defenses');
-            Route::post('/users/{user}/planets/{planet}/defenses', [AdminUsers\UserPlanetController::class, 'updatePlanetDefenses'])->name('admin.users.planet.defenses.update');
-            Route::post('/users/{user}/planets/{planet}/soft-delete', [AdminUsers\UserPlanetController::class, 'softDeletePlanet'])->name('admin.users.planet.soft-delete');
-            Route::delete('/users/{user}/planets/{planet}', [AdminUsers\UserPlanetController::class, 'hardDeletePlanet'])->name('admin.users.planet.destroy');
-            // Users — moons
-            Route::get('/users/{user}/moons', [AdminUsers\UserMoonController::class, 'showMoons'])->name('admin.users.moons');
-            Route::get('/users/{user}/moons/create', [AdminUsers\UserMoonController::class, 'createMoon'])->name('admin.users.moon.create');
-            Route::post('/users/{user}/moons', [AdminUsers\UserMoonController::class, 'storeMoon'])->name('admin.users.moon.store');
-            Route::get('/users/{user}/moons/{moon}', [AdminUsers\UserMoonController::class, 'showMoon'])->name('admin.users.moon.edit');
-            Route::post('/users/{user}/moons/{moon}', [AdminUsers\UserMoonController::class, 'updateMoon'])->name('admin.users.moon.update');
-            Route::get('/users/{user}/moons/{moon}/buildings', [AdminUsers\UserMoonController::class, 'showMoonBuildings'])->name('admin.users.moon.buildings');
-            Route::post('/users/{user}/moons/{moon}/buildings', [AdminUsers\UserMoonController::class, 'updateMoonBuildings'])->name('admin.users.moon.buildings.update');
-            Route::get('/users/{user}/moons/{moon}/ships', [AdminUsers\UserMoonController::class, 'showMoonShips'])->name('admin.users.moon.ships');
-            Route::post('/users/{user}/moons/{moon}/ships', [AdminUsers\UserMoonController::class, 'updateMoonShips'])->name('admin.users.moon.ships.update');
-            Route::get('/users/{user}/moons/{moon}/defenses', [AdminUsers\UserMoonController::class, 'showMoonDefenses'])->name('admin.users.moon.defenses');
-            Route::post('/users/{user}/moons/{moon}/defenses', [AdminUsers\UserMoonController::class, 'updateMoonDefenses'])->name('admin.users.moon.defenses.update');
-            Route::post('/users/{user}/moons/{moon}/soft-delete', [AdminUsers\UserMoonController::class, 'softDeleteMoon'])->name('admin.users.moon.soft-delete');
-            Route::delete('/users/{user}/moons/{moon}', [AdminUsers\UserMoonController::class, 'hardDeleteMoon'])->name('admin.users.moon.destroy');
+            // these change a player: only one below the own rank
+            Route::middleware('admin.rank')->group(function () {
+                // Users — research & premium
+                Route::get('/users/{user}/research', [AdminUsers\UserProgressController::class, 'showResearch'])->name('admin.users.research');
+                Route::post('/users/{user}/research', [AdminUsers\UserProgressController::class, 'updateResearch'])->name('admin.users.research.update');
+                Route::get('/users/{user}/premium', [AdminUsers\UserProgressController::class, 'showPremium'])->name('admin.users.premium');
+                Route::post('/users/{user}/premium', [AdminUsers\UserProgressController::class, 'updatePremium'])->name('admin.users.premium.update');
+                // Users — planets
+                Route::get('/users/{user}/planets', [AdminUsers\UserPlanetController::class, 'showPlanets'])->name('admin.users.planets');
+                Route::get('/users/{user}/planets/create', [AdminUsers\UserPlanetController::class, 'createPlanet'])->name('admin.users.planet.create');
+                Route::post('/users/{user}/planets', [AdminUsers\UserPlanetController::class, 'storePlanet'])->name('admin.users.planet.store');
+                Route::get('/users/{user}/planets/{planet}', [AdminUsers\UserPlanetController::class, 'showPlanet'])->name('admin.users.planet.edit');
+                Route::post('/users/{user}/planets/{planet}', [AdminUsers\UserPlanetController::class, 'updatePlanet'])->name('admin.users.planet.update');
+                Route::get('/users/{user}/planets/{planet}/buildings', [AdminUsers\UserPlanetController::class, 'showPlanetBuildings'])->name('admin.users.planet.buildings');
+                Route::post('/users/{user}/planets/{planet}/buildings', [AdminUsers\UserPlanetController::class, 'updatePlanetBuildings'])->name('admin.users.planet.buildings.update');
+                Route::get('/users/{user}/planets/{planet}/ships', [AdminUsers\UserPlanetController::class, 'showPlanetShips'])->name('admin.users.planet.ships');
+                Route::post('/users/{user}/planets/{planet}/ships', [AdminUsers\UserPlanetController::class, 'updatePlanetShips'])->name('admin.users.planet.ships.update');
+                Route::get('/users/{user}/planets/{planet}/defenses', [AdminUsers\UserPlanetController::class, 'showPlanetDefenses'])->name('admin.users.planet.defenses');
+                Route::post('/users/{user}/planets/{planet}/defenses', [AdminUsers\UserPlanetController::class, 'updatePlanetDefenses'])->name('admin.users.planet.defenses.update');
+                Route::post('/users/{user}/planets/{planet}/soft-delete', [AdminUsers\UserPlanetController::class, 'softDeletePlanet'])->name('admin.users.planet.soft-delete');
+                Route::delete('/users/{user}/planets/{planet}', [AdminUsers\UserPlanetController::class, 'hardDeletePlanet'])->name('admin.users.planet.destroy');
+                // Users — moons
+                Route::get('/users/{user}/moons', [AdminUsers\UserMoonController::class, 'showMoons'])->name('admin.users.moons');
+                Route::get('/users/{user}/moons/create', [AdminUsers\UserMoonController::class, 'createMoon'])->name('admin.users.moon.create');
+                Route::post('/users/{user}/moons', [AdminUsers\UserMoonController::class, 'storeMoon'])->name('admin.users.moon.store');
+                Route::get('/users/{user}/moons/{moon}', [AdminUsers\UserMoonController::class, 'showMoon'])->name('admin.users.moon.edit');
+                Route::post('/users/{user}/moons/{moon}', [AdminUsers\UserMoonController::class, 'updateMoon'])->name('admin.users.moon.update');
+                Route::get('/users/{user}/moons/{moon}/buildings', [AdminUsers\UserMoonController::class, 'showMoonBuildings'])->name('admin.users.moon.buildings');
+                Route::post('/users/{user}/moons/{moon}/buildings', [AdminUsers\UserMoonController::class, 'updateMoonBuildings'])->name('admin.users.moon.buildings.update');
+                Route::get('/users/{user}/moons/{moon}/ships', [AdminUsers\UserMoonController::class, 'showMoonShips'])->name('admin.users.moon.ships');
+                Route::post('/users/{user}/moons/{moon}/ships', [AdminUsers\UserMoonController::class, 'updateMoonShips'])->name('admin.users.moon.ships.update');
+                Route::get('/users/{user}/moons/{moon}/defenses', [AdminUsers\UserMoonController::class, 'showMoonDefenses'])->name('admin.users.moon.defenses');
+                Route::post('/users/{user}/moons/{moon}/defenses', [AdminUsers\UserMoonController::class, 'updateMoonDefenses'])->name('admin.users.moon.defenses.update');
+                Route::post('/users/{user}/moons/{moon}/soft-delete', [AdminUsers\UserMoonController::class, 'softDeleteMoon'])->name('admin.users.moon.soft-delete');
+                Route::delete('/users/{user}/moons/{moon}', [AdminUsers\UserMoonController::class, 'hardDeleteMoon'])->name('admin.users.moon.destroy');
+            });
         });
 });

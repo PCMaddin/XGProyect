@@ -12,8 +12,8 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\MockObject\MockObject;
-use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\MockObject\Stub;
+use Tests\TestCase;
 
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")
@@ -22,23 +22,28 @@ use PHPUnit\Framework\TestCase;
 class BackupServiceTest extends TestCase
 {
     private BackupService $service;
-    private ArtisanKernel & MockObject $artisan;
-    private FilesystemFactory & MockObject $storageFactory;
-    private SettingsService & MockObject $settings;
-    private Filesystem & MockObject $disk;
+    private ArtisanKernel & Stub $artisan;
+    private FilesystemFactory & Stub $storageFactory;
+    private SettingsService & Stub $settings;
+    private Filesystem & Stub $disk;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->artisan = $this->createMock(ArtisanKernel::class);
-        $this->disk = $this->createMock(Filesystem::class);
-        $this->storageFactory = $this->createMock(FilesystemFactory::class);
-        $this->settings = $this->createMock(SettingsService::class);
+        $this->artisan = $this->createStub(ArtisanKernel::class);
+        $this->disk = $this->createStub(Filesystem::class);
+        $this->storageFactory = $this->createStub(FilesystemFactory::class);
+        $this->settings = $this->createStub(SettingsService::class);
 
-        $this->storageFactory->method('disk')->willReturn($this->disk);
+        $this->storageFactory->method('disk')->willReturnCallback(fn (): Filesystem => $this->disk);
 
-        $this->service = new BackupService($this->artisan, $this->storageFactory, $this->settings, 'test-app', 'Y-m-d H:i:s');
+        $this->service = $this->service($this->artisan);
+    }
+
+    private function service(ArtisanKernel $artisan): BackupService
+    {
+        return new BackupService($artisan, $this->storageFactory, $this->settings, 'test-app', 'Y-m-d H:i:s');
     }
 
     // -------------------------------------------------------------------------
@@ -98,12 +103,12 @@ class BackupServiceTest extends TestCase
 
     public function testCreateBackupCallsArtisan(): void
     {
-        $this->artisan
-            ->expects($this->once())
+        $artisan = $this->createMock(ArtisanKernel::class);
+        $artisan->expects($this->once())
             ->method('call')
-            ->with('backup:run', ['--only-db' => true]);
+            ->with('backup:run', ['--only-db' => true, '--destination-path' => 'test-app', '--disable-notifications' => true]);
 
-        $this->service->createBackup();
+        $this->service($artisan)->createBackup();
     }
 
     // -------------------------------------------------------------------------
@@ -112,9 +117,11 @@ class BackupServiceTest extends TestCase
 
     public function testDeleteBackupDeletesViaTheDisk(): void
     {
-        $this->disk
-            ->expects($this->once())
-            ->method('delete');
+        $disk = $this->createMock(Filesystem::class);
+        $disk->expects($this->once())
+            ->method('delete')
+            ->with('test-app/2026-02-28-12-00-00.zip');
+        $this->disk = $disk;
 
         $this->service->deleteBackup('2026-02-28-12-00-00.zip');
     }
@@ -178,6 +185,35 @@ class BackupServiceTest extends TestCase
         $this->assertNotNull($first);
 
         $this->assertSame($expected, $first['file_size']);
+    }
+
+    // -------------------------------------------------------------------------
+    // prune
+    // -------------------------------------------------------------------------
+
+    #[DataProvider('keptDays')]
+    public function testOldBackupsAreDeletedButNeverTheNewest(int $days, string $now, int $deleted): void
+    {
+        $gone = [];
+        $this->disk->method('exists')->willReturn(true);
+        $this->disk->method('allFiles')->willReturn(['test-app/2026-01-01-00-00-00.zip', 'test-app/2026-02-28-12-00-00.zip', 'test-app/2026-02-01-00-00-00.zip']);
+        $this->disk->method('delete')->willReturnCallback(function (string $path) use (&$gone): bool {
+            $gone[] = $path;
+
+            return true;
+        });
+
+        $this->assertSame($deleted, $this->service->prune($days, (int) strtotime($now)));
+        $this->assertCount($deleted, $gone);
+        $this->assertNotContains('test-app/2026-02-28-12-00-00.zip', $gone);
+    }
+
+    /**
+     * @return array<string, array{0: int, 1: string, 2: int}>
+     */
+    public static function keptDays(): array
+    {
+        return ['30 days' => [30, '2026-02-28 13:00', 1], 'long ago' => [30, '2027-01-01', 2], 'kept for good' => [0, '2027-01-01', 0]];
     }
 
     // -------------------------------------------------------------------------

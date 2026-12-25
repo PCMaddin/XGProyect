@@ -12,7 +12,7 @@ class NoobProtectionServiceTest extends TestCase
 {
     private function createService(bool $protection = true, int $time = 5000, int $multi = 5, int $adminLevel = 3): NoobProtectionService
     {
-        $settings = $this->createMock(SettingsService::class);
+        $settings = $this->createStub(SettingsService::class);
 
         $settings->method('getBool')->willReturnMap([
             ['noobprotection', $protection],
