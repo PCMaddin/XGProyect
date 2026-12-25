@@ -3301,8 +3301,9 @@ Baseline-Einträge.
     `xgp:backup:run --missed`, stündlich geprüft).
   - *Docker-Stack* (von Hand geprüft, ohne Test): `deploy.sh` baut mit dem
     aktuellen PHP-Image; der Scheduler räumt beendete Prozesse ab; Skripte
-    und Stile werden nach einem Update sofort neu geladen; das
-    Zugriffsprotokoll enthält keine Tokens und keine Suchwörter mehr.
+    und Stile kommen nach einem Update spätestens nach fünf Minuten neu statt
+    nach einer Woche; das Zugriffsprotokoll enthält keine Tokens und keine
+    Suchwörter mehr.
   - *Geprüft:* volle Suite mit MariaDB unter 8.4, 8.5 und 8.6, 246 Seiten im
     Browser ohne Fehler, `deploy.sh` unter Last (673 Anfragen, alle 200).
   - *Offen gelassen:* Fällt der zweite WAX-Server aus, warten Überweisungen,
