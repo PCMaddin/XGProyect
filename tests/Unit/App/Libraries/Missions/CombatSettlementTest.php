@@ -96,8 +96,8 @@ class CombatSettlementTest extends TestCase
             ],
             'empty planet' => ['attack', 14, [self::fleetRow(10, 1, [202 => 3])], [], $planet],
             'destroy wins' => ['destroy', 15, [self::fleetRow(10, 1, [214 => 3, 206 => 10])], [], ['planet_type' => 3] + $planet + ['defense_rocket_launcher' => 10]],
-            'destroy wins 2' => ['destroy', 99, [self::fleetRow(10, 1, [214 => 1, 206 => 10])], [], ['planet_type' => 3] + $planet + ['defense_rocket_launcher' => 5]],
-            'destroy wins 3' => ['destroy', 7, [self::fleetRow(10, 1, [214 => 2])], [], ['planet_type' => 3] + $planet],
+            'destroy wins 2' => ['destroy', 4360, [self::fleetRow(10, 1, [214 => 1, 206 => 10])], [], ['planet_type' => 3] + $planet + ['defense_rocket_launcher' => 5]],
+            'destroy wins 3' => ['destroy', 10, [self::fleetRow(10, 1, [214 => 2])], [], ['planet_type' => 3] + $planet],
             'destroy loses' => ['destroy', 16, [self::fleetRow(10, 1, [214 => 1])], [], ['planet_type' => 3] + $planet + ['defense_plasma_turret' => 50, 'defense_gauss_cannon' => 50]],
         ];
     }

@@ -156,6 +156,8 @@ class Destroy extends CombatMission
 
     /**
      * One attempt per mission: first the moon, if it survives the death stars.
+     * A roll of 1 to 100: from 0 on every chance was higher than the report
+     * says (5 % came to 5.9 %).
      */
     private function tryToDestroyMoon(int $diameter, int $deathStars): void
     {
@@ -166,7 +168,7 @@ class Destroy extends CombatMission
         $this->destruction['attempted'] = true;
         $this->destruction['moonChance'] = app(FormulasService::class)->getMoonDestructionChance($diameter, $deathStars);
 
-        if (mt_rand(0, 100) <= $this->destruction['moonChance']) {
+        if (mt_rand(1, 100) <= $this->destruction['moonChance']) {
             $this->destruction['destroyed'] = 'moon';
 
             return;
@@ -174,7 +176,7 @@ class Destroy extends CombatMission
 
         $this->destruction['dsChance'] = app(FormulasService::class)->getDeathStarsDestructionChance($diameter);
 
-        if (mt_rand(0, 100) <= $this->destruction['dsChance']) {
+        if (mt_rand(1, 100) <= $this->destruction['dsChance']) {
             $this->destruction['destroyed'] = 'ds';
         }
     }

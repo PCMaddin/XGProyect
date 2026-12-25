@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'des_report_title' => 'Maanaanval',
     'des_report_start' => 'Je vloot van %s %s is aangekomen bij de maan van planeet %s %s.',
-    'des_report_defender' => 'De verdediger kon de vernietiging van de maan niet voorkomen.',
+    'des_report_defender' => 'De verdediger heeft de vernietiging van de maan voorkomen.',
     'des_result_none' => 'De structuur van de maan is niet genoeg verzwakt en de vloot keert terug naar de thuisplaneet.',
     'des_result_moon' => 'De wapens van de Ster des Doods vuren een wisselende gravitonschokgolf op de maan af, die aanzwelt tot een enorme beving en de satelliet ten slotte verscheurt. Alle gebouwen op de maan zijn vernietigd. Een volledig succes!<br><br>De vloot keert terug naar de thuisplaneet.<br>',
     'des_result_ds' => 'De bevingen doen het maanoppervlak schudden, maar er gaat iets mis: het graviton van de Sterren des Doods veroorzaakt ook bij hen bevingen, waardoor ze in duizend stukken uiteenspatten.',

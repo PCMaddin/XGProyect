@@ -439,6 +439,16 @@ class Missions
     }
 
     /**
+     * The key of a new combat report. It was made of the text and the second:
+     * two equal battles at once (two waves against an empty moon) got the
+     * same one, and the second mission failed until the next view.
+     */
+    protected static function newReportId(): string
+    {
+        return bin2hex(random_bytes(16)) . time();
+    }
+
+    /**
      * @param array{owners: mixed, rid: mixed, content: mixed, destroyed: mixed, time: mixed} $data
      */
     protected function insertReport(array $data): void
@@ -699,6 +709,10 @@ class Missions
     }
 
     /**
+     * The moon is gone: fleets flying to or from it use its planet instead.
+     * Only those: recyclers on their way to the debris field there were sent
+     * to the planet as well.
+     *
      * @param array{coords: Coords3, time: mixed, planet_id: mixed} $data
      */
     protected function updateFleetsStatusToMakeThemReturn(array $data): void
@@ -710,7 +724,8 @@ class Missions
                         f.`fleet_start_type` = '1'
                     WHERE f.`fleet_start_galaxy` = ?
                         AND f.`fleet_start_system` = ?
-                        AND f.`fleet_start_planet` = ?;",
+                        AND f.`fleet_start_planet` = ?
+                        AND f.`fleet_start_type` = '3';",
             $coords
         );
 
@@ -719,7 +734,8 @@ class Missions
                         f.`fleet_end_type` = '1'
                     WHERE f.`fleet_end_galaxy` = ?
                         AND f.`fleet_end_system` = ?
-                        AND f.`fleet_end_planet` = ?;",
+                        AND f.`fleet_end_planet` = ?
+                        AND f.`fleet_end_type` = '3';",
             $coords
         );
 

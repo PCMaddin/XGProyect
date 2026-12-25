@@ -187,7 +187,7 @@ class ExpeditionBattle extends Missions
     {
         $playerId = self::int($fleetRow['fleet_owner']);
         $content = (string) $report;
-        $rid = md5($content) . time();
+        $rid = self::newReportId();
 
         $this->insertReport([
             'owners' => (string) $playerId,

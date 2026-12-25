@@ -550,7 +550,7 @@
             "moonChance": 0,
             "dsChance": 0
         },
-        "appendix": "Your fleet from Home <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=2\">[1:2:1]</a> has arrived on the moon of the planet Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a>.<br>The defender has failed to stop the destruction of the moon.<br>Moon destruction chance: 0 %, DS destruction chance:0 %",
+        "appendix": "Your fleet from Home <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=2\">[1:2:1]</a> has arrived on the moon of the planet Target <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a>.<br>The defender has stopped the destruction of the moon.<br>Moon destruction chance: 0 %, DS destruction chance:0 %",
         "link": "<a href=\"\" style=\"color:green;\" OnClick=\\'f(\"game.php?page=combatreport&report=RID\", \"\");\\'>Moon attack <a href=\"game.php?page=galaxy&mode=3&galaxy=1&system=5\">[1:5:7]</a></a>"
     }
 }

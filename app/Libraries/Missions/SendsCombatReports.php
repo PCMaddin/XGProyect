@@ -25,7 +25,7 @@ trait SendsCombatReports
         $attackerIds = $report->getAttackersId();
         $defenderIds = $report->getDefendersId();
         $reportContent = (string) $report;
-        $rid = md5($reportContent) . time();
+        $rid = self::newReportId();
 
         $this->insertReport([
             'owners' => implode(',', array_merge($attackerIds, $defenderIds)),

@@ -104,8 +104,8 @@ class CombatMoonTest extends DatabaseTestCase
         $destroy = new RecordingDestroy(app(FormatService::class));
         $onVictory = new ReflectionMethod(Destroy::class, 'onAttackerVictory');
 
-        // seed 3: the moon survives, the death stars are destroyed
-        mt_srand(3);
+        // seed 10: the moon survives, the death stars are destroyed
+        mt_srand(10);
         $returning = $onVictory->invoke($destroy, 1, ['planet_diameter' => 8000, 'planet_type' => 3], [206 => 10, 214 => 2]);
 
         $this->assertSame(

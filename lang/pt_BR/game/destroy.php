@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'des_report_title' => 'Ataque à lua',
     'des_report_start' => 'Sua frota de %s %s chegou à lua do planeta %s %s.',
-    'des_report_defender' => 'O defensor não conseguiu impedir a destruição da lua.',
+    'des_report_defender' => 'O defensor conseguiu impedir a destruição da lua.',
     'des_result_none' => 'A estrutura da lua não foi enfraquecida o suficiente e a frota está voltando ao planeta de origem.',
     'des_result_moon' => 'As armas da estrela da morte disparam uma onda de choque alternada de grávitons contra a lua, provocando um terremoto gigantesco que finalmente despedaça o satélite. Todos os edifícios da lua foram destruídos. Sucesso total!<br><br>A frota está voltando ao planeta de origem.<br>',
     'des_result_ds' => 'Os tremores começam a sacudir a superfície da lua, mas algo dá errado: o gráviton das estrelas da morte também causa tremores nelas, que explodem em mil pedaços.',

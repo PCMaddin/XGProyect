@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.551 PHPUnit-Tests (323 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.555 PHPUnit-Tests (327 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -3308,6 +3308,43 @@ Baseline-Einträge.
     Browser ohne Fehler, `deploy.sh` unter Last (673 Anfragen, alle 200).
   - *Offen gelassen:* Fällt der zweite WAX-Server aus, warten Überweisungen,
     bis er wieder antwortet. Das ist Absicht: Ohne ihn zählt keine Zahlung.
+
+- 🔴→✅ **Raketen und Mondzerstörung in der Simulation.** Im Lauf nach dem
+  Vollaudit kam beides nicht vor: Die Todessterne waren für Stunde 300
+  bestellt, der Lauf endete bei 288, und die Bots wohnten weiter auseinander,
+  als Raketen reichen. Der Simulator zählte beides außerdem nur, ohne das
+  Ergebnis nachzurechnen.
+  - *Simulator:* `--systems=N` verkleinert die Galaxie, `--grant` vergibt auch
+    Verteidigung (502: Abfangraketen), `--barrage=STUNDE:N` schießt einen Tag
+    lang stündlich N zufällige Salven ab und greift jeden Mond an, während
+    dort Transporter, ein zweiter Angriff und Recycler unterwegs sind. Jeder
+    Einschlag wird nach den Regeln nachgerechnet (`StrikeAudit`: Schaden,
+    Abfangraketen, Erstziel, Bestand auf dem Planeten, beide Nachrichten),
+    jeder Mondangriff auf seine Folgen geprüft (Planet und Gebäude stehen,
+    niemand bleibt auf dem Mond, keine Flotte fliegt zu einem fehlenden
+    Mond). Gegenprobe: Fünf absichtlich eingebaute Fehler wurden gemeldet.
+  - *Kampfbericht:* Zwei gleiche Kämpfe in derselben Sekunde (zwei Wellen auf
+    einen leeren Mond) bekamen denselben Schlüssel. Die zweite Mission brach
+    mit einem Datenbankfehler ab und lief erst beim nächsten Seitenaufruf.
+  - *Falscher Text:* Nach einer abgewehrten Mondzerstörung stand im Bericht,
+    der Verteidiger habe sie nicht verhindern können (alle Sprachen außer
+    Spanisch).
+  - *Chancen:* Gewürfelt wurde von 0 bis 100, also 101 Werte. Angezeigte 5 %
+    waren 5,9 %, für den Mond wie für die Todessterne. Zwei Startwerte der
+    Kampftests sind deshalb neu gewählt, die Vergleichswerte gelten weiter.
+  - *Recycler:* Nach einer Mondzerstörung bekamen auch Recycler zum
+    Trümmerfeld darunter den Planeten als Ziel. Sie sammelten trotzdem, die
+    Anzeige war falsch.
+  - *Ergebnis:* Drei Läufe über 9 Spieltage mit je 10 Bots (`--systems` 25, 40
+    und 60; gestartet vor der Korrektur am Berichtsschlüssel) und einer mit
+    Sperrfeuer auf dem fertigen Stand: 0 Fehler, 0 Verletzungen. 1.307
+    Einschläge mit 8.438 Raketen, 2.331 davon abgefangen; bei 1.110 war der
+    Schaden nachzurechnen und stimmte, 121 Salven wurden ganz abgefangen, 76
+    fanden nichts mehr vor. 306 Mondangriffe, 67 Monde zerstört (erwartet
+    66,8), 75-mal gingen die Todessterne verloren (erwartet 88,8; über 6.000
+    einzeln gerechnete Kämpfe 44,1 % bei angezeigten 45 %).
+  - Regressionstests: `MoonDestructionMysqlTest`, alle vier scheitern am alten
+    Code.
 
 ## Smoke-Test gegen eine echte Datenbank
 

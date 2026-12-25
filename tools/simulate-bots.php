@@ -32,10 +32,22 @@
  *                      B bots) gets N ships of id SHIP on its home planet, as
  *                      an admin could give them (e.g. --grant=480:214:3:3 for
  *                      three death stars for three bots, which bots cannot
- *                      reach at speed 1 in a few weeks), repeatable
+ *                      reach at speed 1 in a few weeks), repeatable; a
+ *                      defence id works too (502: interceptors, which bots
+ *                      do not build)
+ *   --barrage=H:N      scenario: from simulated hour H on, for a day, every
+ *                      hour N missile strikes between random bots (any
+ *                      size, any first target, some with more interceptors
+ *                      than missiles, which bots never fire at) and an
+ *                      attack with death stars on every moon while a
+ *                      transport, another attack and recyclers fly there;
+ *                      planets without a moon get one. Repeatable
  *   --moon-unit=N      test acceleration: 1 % moon chance per N debris instead
  *                      of the game's 100,000 (still at most 20 %), so moon
  *                      creation and destruction happen in a short run
+ *   --systems=N        test acceleration: galaxies of N systems instead of
+ *                      499, so the bots live within reach of each other's
+ *                      interplanetary missiles (impulse drive 4: 19 systems)
  *   --report=PATH      Markdown report (default storage/simulations/
  *                      sim-<db>-<date>.md); the JSON and the game log go next
  *                      to it (.json, .log)
@@ -192,6 +204,7 @@ final class Options
     /**
      * @param array<string, string>        $gameOptions
      * @param list<array{0: int, 1: int, 2: int, 3: int}> $grants hour, ship id, amount, bots (0: all)
+     * @param list<array{0: int, 1: int}> $barrages hour, strikes an hour
      */
     public function __construct(
         public readonly string $database,
@@ -212,6 +225,8 @@ final class Options
         public readonly string $dbPass,
         public readonly array $grants = [],
         public readonly int $moonUnit = 0,
+        public readonly int $systems = 0,
+        public readonly array $barrages = [],
     ) {
     }
 
@@ -219,7 +234,7 @@ final class Options
     {
         $opts = getopt('', [
             'db:', 'bots:', 'hours:', 'step:', 'seed:', 'start:', 'galaxy-from:', 'galaxy-to:',
-            'option:', 'report:', 'profile', 'self-test', 'help', 'db-host:', 'db-port:', 'db-user:', 'db-pass:', 'grant:', 'moon-unit:',
+            'option:', 'report:', 'profile', 'self-test', 'help', 'db-host:', 'db-port:', 'db-user:', 'db-pass:', 'grant:', 'moon-unit:', 'systems:', 'barrage:',
         ]);
 
         if ($opts === false || isset($opts['help'])) {
@@ -244,6 +259,18 @@ final class Options
 
             [$name, $value] = explode('=', $pair, 2);
             $gameOptions[$name] = $value;
+        }
+
+        $barrages = [];
+        $rawBarrages = $opts['barrage'] ?? [];
+
+        foreach (is_array($rawBarrages) ? $rawBarrages : [$rawBarrages] as $barrage) {
+            if (!is_string($barrage) || preg_match('/^(\d+):(\d+)$/', $barrage, $parts) !== 1) {
+                fwrite(STDERR, "--barrage expects HOUR:STRIKES\n");
+                exit(2);
+            }
+
+            $barrages[] = [(int) $parts[1], (int) $parts[2]];
         }
 
         $grants = [];
@@ -285,6 +312,8 @@ final class Options
             self::str($opts, 'db-pass', 'xgp'),
             $grants,
             self::int($opts, 'moon-unit', 0),
+            self::int($opts, 'systems', 0),
+            $barrages,
         );
 
         if ($options->bots < 1 || $options->hours < 1 || $options->step < 1 || $options->galaxyFrom < 1 || $options->galaxyTo < $options->galaxyFrom) {
@@ -686,6 +715,484 @@ final class WorldTracker
         $cut = preg_split('/%[sdf0-9$]|:[a-z_]+/', $text, 2);
 
         return mb_substr($cut[0] ?? '', 0, 60);
+    }
+}
+
+/**
+ * Checks missile strikes and moon attacks one by one: what is due is noted
+ * before the tick, what came of it is compared after it.
+ *
+ * The damage of a strike is worked out here again, from the rules and not
+ * from the game's code: a missile has 12,000 attack, 10 % more per weapons
+ * level; a unit has a tenth of its metal and crystal as hull, 10 % more per
+ * armour level; each interceptor stops one missile.
+ */
+final class StrikeAudit
+{
+    private const MISSILE = 10;
+
+    private const DESTROY = 9;
+
+    private const COMBAT = [1, 2, 9];
+
+    private const ATTACK = 12000;
+
+    /** metal and crystal of the units a missile can hit, in the order it hits them */
+    private const HULLS = [401 => 2000, 402 => 2000, 403 => 8000, 404 => 35000, 405 => 8000, 406 => 100000, 407 => 20000, 408 => 100000, 503 => 15000];
+
+    /** @var array<string, int> */
+    public array $missiles = [
+        'strikes' => 0, 'missiles' => 0, 'intercepted' => 0, 'all_intercepted' => 0, 'units_destroyed' => 0,
+        'damage_checked' => 0, 'planet_checked' => 0, 'target_gone' => 0,
+    ];
+
+    /** @var array<string, int|float> */
+    public array $moons = [
+        'attacks' => 0, 'destroyed' => 0, 'destroyed_expected' => 0.0, 'death_stars_lost' => 0, 'death_stars_lost_expected' => 0.0,
+        'nothing_happened' => 0, 'repelled' => 0, 'moon_gone_on_arrival' => 0, 'fleets_sent_on_to_the_planet' => 0, 'harvests_there' => 0,
+    ];
+
+    /** @var list<array<string, mixed>> */
+    private array $strikes = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $attacks = [];
+
+    /** @var array<string, true> */
+    private array $seenReports = [];
+
+    /** @var array<int, true> */
+    private array $usedMessages = [];
+
+    public function __construct(private readonly Recorder $recorder)
+    {
+    }
+
+    public function beforeTick(int $now): void
+    {
+        $this->strikes = [];
+        $this->attacks = [];
+        $due = DB::table('fleets')->where('fleet_mess', 0)->where('fleet_start_time', '<=', $now)
+            ->whereIn('fleet_mission', [self::MISSILE, ...self::COMBAT])->orderBy('fleet_id')->get();
+
+        foreach ($due as $fleet) {
+            if ((int) $fleet->fleet_mission === self::MISSILE) {
+                $this->strikes[] = [
+                    'fleet' => $fleet,
+                    'target' => $this->at($fleet, 1),
+                    'weapons' => $this->level((int) $fleet->fleet_owner, 'weapons'),
+                    'alone' => $due->filter(fn (object $other): bool => $this->sameTarget($fleet, $other))->count() === 1,
+                    'last_message' => (int) DB::table('messages')->max('message_id'),
+                ];
+            }
+
+            if ((int) $fleet->fleet_mission === self::DESTROY) {
+                $moon = (int) $fleet->fleet_end_type === 3 ? $this->at($fleet, 3) : null;
+                $planet = $this->at($fleet, 1);
+                $this->attacks[] = [
+                    'fleet' => $fleet, 'moon' => $moon, 'planet' => $planet,
+                    'buildings' => $planet === null ? [] : (array) DB::table('buildings')->where('building_planet_id', $planet->planet_id)->first(),
+                    'fleets' => $this->fleetsAt($fleet),
+                ];
+            }
+        }
+    }
+
+    public function afterTick(): void
+    {
+        foreach ($this->strikes as $strike) {
+            $this->checkStrike($strike);
+        }
+
+        if ($this->attacks !== []) {
+            $this->countMoonReports();
+            $this->lostFleets();
+        }
+
+        foreach ($this->attacks as $attack) {
+            $this->checkMoonAttack($attack);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $strike
+     */
+    private function checkStrike(array $strike): void
+    {
+        $fleet = $strike['fleet'];
+        $where = ['fleet_id' => (int) $fleet->fleet_id, 'target' => $this->coords($fleet, 'end')];
+
+        if (DB::table('fleets')->where('fleet_id', $fleet->fleet_id)->exists()) {
+            $this->recorder->violation('missiles_did_not_land', $where);
+
+            return;
+        }
+
+        if ($strike['target'] === null) {
+            $this->missiles['target_gone']++;
+
+            return;
+        }
+
+        $texts = DB::table('messages')->where('message_id', '>', $strike['last_message'])->where('message_subject', __('game/missile.mis_attack'))
+            // in this order: the target may have fired back in the same tick
+            ->where('message_text', 'like', '%[' . $this->coords($fleet, 'start') . ']%[' . $this->coords($fleet, 'end') . ']%')
+            ->orderBy('message_id')->get(['message_id', 'message_receiver', 'message_text']);
+        // two strikes on one target in a tick: the one with as many missiles, each only once
+        $starts = (string) strstr(str_replace('%1%', (string) $fleet->fleet_amount, (string) __('game/missile.mis_result_own' . ((int) $fleet->fleet_amount === 1 ? '_single' : ''))), '%2%', true);
+        $own = $texts->first(fn (object $text): bool => (int) $text->message_receiver === (int) $fleet->fleet_owner &&
+            str_starts_with((string) $text->message_text, $starts) && !isset($this->usedMessages[$text->message_id]));
+
+        if ($own === null || $texts->firstWhere('message_receiver', $strike['target']->planet_user_id) === null) {
+            $this->recorder->violation('missile_message_missing', $where + ['messages' => $texts->count()]);
+
+            return;
+        }
+
+        $this->usedMessages[$own->message_id] = true;
+        $this->checkDamage($strike, (string) $own->message_text, $where);
+    }
+
+    /**
+     * The losses in the message against the rules, and the planet against
+     * the message.
+     *
+     * @param array<string, mixed> $strike
+     * @param array<string, mixed> $where
+     */
+    private function checkDamage(array $strike, string $text, array $where): void
+    {
+        $missiles = (int) $strike['fleet']->fleet_amount;
+        $this->missiles['strikes']++;
+        $this->missiles['missiles'] += $missiles;
+        [$before, $lost] = $this->losses($text);
+
+        if (str_contains($text, (string) __('game/missile.mis_all_destroyed'))) {
+            $this->missiles['all_intercepted']++;
+            $this->missiles['intercepted'] += $missiles;
+
+            // one interceptor each, and nothing else is hit
+            if ($strike['alone'] && $this->interceptors((int) $strike['target']->planet_id) !== (int) $strike['target']->defences['defense_anti-ballistic_missile'] - $missiles) {
+                $this->recorder->violation('interceptors_not_used_up', $where + ['missiles' => $missiles]);
+            }
+
+            return;
+        }
+
+        // another strike or battle of this tick left nothing to hit
+        if ($before === [] && !$strike['alone']) {
+            return;
+        }
+
+        // without losses the message lists nothing: take what stood there
+        $before = $before === [] ? $this->units($strike['target']->defences) : $before;
+        $interceptors = $before[502] ?? 0;
+        $this->missiles['intercepted'] += $interceptors;
+        $this->missiles['units_destroyed'] += array_sum($lost) - ($lost[502] ?? 0);
+
+        // a level finished in the same tick counts or not
+        $armour = $this->level((int) $strike['target']->planet_user_id, 'armour');
+        $possible = [];
+
+        foreach (array_unique([$strike['weapons'], $this->level((int) $strike['fleet']->fleet_owner, 'weapons')]) as $weapons) {
+            foreach (array_unique([$strike['target']->armour, $armour]) as $plating) {
+                $possible[] = $this->expected($before, $missiles, $weapons, $plating, (int) $strike['fleet']->fleet_target_obj);
+            }
+        }
+
+        ksort($lost);
+
+        if (!in_array($lost, $possible, true)) {
+            $this->recorder->violation('missile_damage_differs', $where + ['missiles' => $missiles, 'before' => json_encode($before), 'lost' => json_encode($lost), 'expected' => json_encode($possible[0])]);
+        }
+
+        $this->missiles['damage_checked']++;
+        $this->checkPlanet($strike, $before, $lost, $where);
+    }
+
+    /**
+     * What stands on the planet now, if nothing else could change it.
+     *
+     * @param array<string, mixed> $strike
+     * @param array<int, int>      $before
+     * @param array<int, int>      $lost
+     * @param array<string, mixed> $where
+     */
+    private function checkPlanet(array $strike, array $before, array $lost, array $where): void
+    {
+        $now = $this->planet((int) $strike['target']->planet_id);
+
+        if (!$strike['alone'] || $now === null || (string) $strike['target']->planet_b_hangar_id !== '' || (string) $now->planet_b_hangar_id !== '') {
+            return;
+        }
+
+        $this->missiles['planet_checked']++;
+
+        foreach ($this->units($now->defences) as $unit => $amount) {
+            $left = ($before[$unit] ?? 0) - ($lost[$unit] ?? 0);
+
+            // the target may fire its own missiles in the same tick
+            if ($unit === 503 ? $amount > $left : $amount !== $left) {
+                $this->recorder->violation('defences_differ_from_missile_report', $where + ['unit' => $unit, 'reported' => $left, 'planet' => $amount]);
+            }
+        }
+    }
+
+    /**
+     * @param array<int, int> $before
+     *
+     * @return array<int, int> losses by unit, only those that lost something
+     */
+    private function expected(array $before, int $missiles, int $weapons, int $armour, int $first): array
+    {
+        $interceptors = $before[502] ?? 0;
+        $power = floor(max(0, $missiles - $interceptors) * self::ATTACK * (10 + $weapons) / 10);
+        $order = array_keys(self::HULLS);
+        $lost = $interceptors > 0 ? [502 => $interceptors] : [];
+
+        if ($first > 0) {
+            $order = array_values(array_unique([400 + $first, ...$order]));
+        }
+
+        foreach ($order as $unit) {
+            $hull = self::HULLS[$unit] / 10 * (10 + $armour) / 10;
+            $hit = min($before[$unit] ?? 0, (int) floor(round($power / $hull, 6)));
+            $power -= $hit * $hull;
+
+            if ($hit > 0) {
+                $lost[$unit] = $hit;
+            }
+        }
+
+        ksort($lost);
+
+        return $lost;
+    }
+
+    /**
+     * "120 Rocket Launcher (-12)<br>" for every defence, from the message.
+     *
+     * @return array{0: array<int, int>, 1: array<int, int>}
+     */
+    private function losses(string $text): array
+    {
+        $before = [];
+        $lost = [];
+
+        foreach ($this->names() as $unit => $column) {
+            $name = preg_quote((string) __('game/defenses.' . $column), '/');
+
+            if (preg_match('/(?:^|<br>)\s*([\d.]+) ' . $name . '(?: \(-([\d.]+)\))?<br>/u', $text, $found) === 1) {
+                $before[$unit] = (int) str_replace('.', '', $found[1]);
+
+                if (isset($found[2])) {
+                    $lost[$unit] = (int) str_replace('.', '', $found[2]);
+                }
+            }
+        }
+
+        return [$before, $lost];
+    }
+
+    /**
+     * The chances and the outcome each new report of a moon attack names.
+     */
+    private function countMoonReports(): void
+    {
+        $chances = '/' . str_replace(['%d', '%%', '\%d'], ['(\d+)', '%', '(\d+)'], preg_quote((string) __('game/destroy.des_moon_ds_chances'), '/')) . '/u';
+
+        foreach (DB::table('reports')->orderByDesc('report_time')->limit(200)->get(['report_rid', 'report_content']) as $report) {
+            if (isset($this->seenReports[$report->report_rid])) {
+                continue;
+            }
+
+            $this->seenReports[$report->report_rid] = true;
+            $content = (string) $report->report_content;
+
+            if (preg_match($chances, $content, $found) !== 1) {
+                continue;
+            }
+
+            [$moon, $deathStars] = [(int) $found[1] / 100, (int) $found[2] / 100];
+            $this->moons['attacks']++;
+            $this->moons['destroyed_expected'] += $moon;
+            // rolled only if the moon stands
+            $this->moons['death_stars_lost_expected'] += $deathStars;
+            $outcome = match (true) {
+                str_contains($content, (string) __('game/destroy.des_result_moon')) => 'destroyed',
+                str_contains($content, (string) __('game/destroy.des_result_ds')) => 'death_stars_lost',
+                str_contains($content, (string) __('game/destroy.des_report_defender')) => 'repelled',
+                default => 'nothing_happened',
+            };
+            $this->moons[$outcome]++;
+        }
+    }
+
+    /**
+     * A moon that is gone takes nothing with it but itself: its planet
+     * stands, its owner is not left on it, and no fleet flies to or from it.
+     *
+     * @param array<string, mixed> $attack
+     */
+    private function checkMoonAttack(array $attack): void
+    {
+        $fleet = $attack['fleet'];
+        $where = ['fleet_id' => (int) $fleet->fleet_id, 'target' => $this->coords($fleet, 'end')];
+
+        if ($attack['planet'] !== null) {
+            $planet = $this->planet((int) $attack['planet']->planet_id);
+
+            if ($planet === null || ((int) $planet->planet_destroyed !== 0 && (int) $attack['planet']->planet_destroyed === 0)) {
+                $this->recorder->violation('moon_attack_destroyed_the_planet', $where);
+            }
+
+            foreach ((array) DB::table('buildings')->where('building_planet_id', $attack['planet']->planet_id)->first() as $column => $level) {
+                if ($planet !== null && $level < $attack['buildings'][$column]) {
+                    $this->recorder->violation('moon_attack_lowered_a_building', $where + ['column' => $column]);
+                }
+            }
+        }
+
+        if ($attack['moon'] === null) {
+            $this->moons['moon_gone_on_arrival']++;
+
+            return;
+        }
+
+        $moon = $this->planet((int) $attack['moon']->planet_id);
+
+        if ($moon !== null && (int) $moon->planet_destroyed === 0) {
+            return;
+        }
+
+        if (DB::table('users')->where('current_planet', $attack['moon']->planet_id)->exists()) {
+            $this->recorder->violation('player_left_on_a_destroyed_moon', $where);
+        }
+
+        foreach ($attack['fleets'] as $id => $before) {
+            $after = DB::table('fleets')->where('fleet_id', $id)->first(['fleet_start_type', 'fleet_end_type', 'fleet_mission']);
+
+            if ($after === null) {
+                continue;
+            }
+
+            if ((int) $before->fleet_end_type === 2) {
+                $this->moons['harvests_there']++;
+
+                if ((int) $after->fleet_end_type !== 2) {
+                    $this->recorder->violation('harvest_sent_on_to_the_planet', $where + ['harvest' => $id]);
+                }
+            }
+
+            $from = (int) $before->fleet_start_type === 3 && $this->coords($before, 'start') === $where['target'];
+            $to = (int) $before->fleet_end_type === 3 && $this->coords($before, 'end') === $where['target'];
+
+            if ($from || $to) {
+                $this->moons['fleets_sent_on_to_the_planet']++;
+            }
+        }
+    }
+
+    /**
+     * Fleets that fly to or from a moon that is not there.
+     */
+    public function lostFleets(): void
+    {
+        foreach (DB::table('fleets')->where('fleet_start_type', 3)->orWhere(fn ($to) => $to->where('fleet_end_type', 3)->where('fleet_mess', 0))->get() as $fleet) {
+            foreach (['start', 'end'] as $side) {
+                if ((int) $fleet->{'fleet_' . $side . '_type'} !== 3 || ($side === 'end' && (int) $fleet->fleet_mess !== 0)) {
+                    continue;
+                }
+
+                $moon = DB::table('planets')->where('planet_type', 3)->where('planet_destroyed', 0)->where('planet_galaxy', $fleet->{'fleet_' . $side . '_galaxy'})
+                    ->where('planet_system', $fleet->{'fleet_' . $side . '_system'})->where('planet_planet', $fleet->{'fleet_' . $side . '_planet'})->exists();
+
+                if (!$moon) {
+                    $this->recorder->violation('fleet_at_a_missing_moon', ['fleet_id' => (int) $fleet->fleet_id, 'mission' => (int) $fleet->fleet_mission, $side => $this->coords($fleet, $side)]);
+                }
+            }
+        }
+    }
+
+    private function sameTarget(object $fleet, object $other): bool
+    {
+        return $this->coords($fleet, 'end') === $this->coords($other, 'end');
+    }
+
+    private function coords(object $fleet, string $side): string
+    {
+        return $fleet->{'fleet_' . $side . '_galaxy'} . ':' . $fleet->{'fleet_' . $side . '_system'} . ':' . $fleet->{'fleet_' . $side . '_planet'};
+    }
+
+    private function at(object $fleet, int $type): ?object
+    {
+        $id = DB::table('planets')->where('planet_galaxy', $fleet->fleet_end_galaxy)->where('planet_system', $fleet->fleet_end_system)
+            ->where('planet_planet', $fleet->fleet_end_planet)->where('planet_type', $type)->orderBy('planet_destroyed')->value('planet_id');
+
+        return is_numeric($id) ? $this->planet((int) $id) : null;
+    }
+
+    private function planet(int $id): ?object
+    {
+        $planet = DB::table('planets')->where('planet_id', $id)->first(['planet_id', 'planet_user_id', 'planet_destroyed', 'planet_b_hangar_id']);
+
+        if ($planet !== null) {
+            $planet->defences = (array) DB::table('defenses')->where('defense_planet_id', $id)->first();
+            $planet->armour = $this->level((int) $planet->planet_user_id, 'armour');
+        }
+
+        return $planet;
+    }
+
+    /**
+     * @return array<int, object> fleets flying to or from where the fleet flies, by id
+     */
+    private function fleetsAt(object $fleet): array
+    {
+        $there = [];
+
+        foreach (DB::table('fleets')->where('fleet_id', '<>', $fleet->fleet_id)->get() as $other) {
+            if ($this->coords($other, 'start') === $this->coords($fleet, 'end') || $this->sameTarget($fleet, $other)) {
+                $there[(int) $other->fleet_id] = $other;
+            }
+        }
+
+        return $there;
+    }
+
+    private function interceptors(int $planetId): int
+    {
+        return (int) DB::table('defenses')->where('defense_planet_id', $planetId)->value('defense_anti-ballistic_missile');
+    }
+
+    private function level(int $userId, string $technology): int
+    {
+        return (int) DB::table('research')->where('research_user_id', $userId)->value('research_' . $technology . '_technology');
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     *
+     * @return array<int, int>
+     */
+    private function units(array $row): array
+    {
+        return array_map(static fn (string $column): int => (int) ($row[$column] ?? 0), $this->names());
+    }
+
+    /**
+     * @return array<int, string> the columns missiles can change, by unit
+     */
+    private function names(): array
+    {
+        $names = app(\App\Core\GameObjects\GameObjectRegistry::class)->names();
+        $columns = [];
+
+        foreach ([...array_keys(self::HULLS), 502] as $unit) {
+            $columns[$unit] = (string) $names[$unit];
+        }
+
+        return $columns;
     }
 }
 
@@ -1095,6 +1602,8 @@ final class Simulator
 
     private Invariants $invariants;
 
+    private StrikeAudit $strikes;
+
     private Profiler $profiler;
 
     private float $wallStart;
@@ -1110,6 +1619,9 @@ final class Simulator
     private array $botIds = [];
 
     private int $adminId = 0;
+
+    /** the last hour with a barrage */
+    private int $lastBarrage = -1;
 
     /** @var array<int, bool> grants already given, by their index */
     private array $granted = [];
@@ -1134,6 +1646,7 @@ final class Simulator
         $this->install();
         $this->tracker = new WorldTracker();
         $this->tracker->baseline();
+        $this->strikes = new StrikeAudit($this->recorder);
         $this->invariants = new Invariants($this->recorder, $this->options->step);
         $this->invariants->check(SimClock::now());
         $this->profiler->listen();
@@ -1156,6 +1669,7 @@ final class Simulator
 
         while (!$this->stop && SimClock::now() < $end) {
             SimClock::set(min($end, SimClock::now() + $this->options->step));
+            $this->guarded('strikes before', fn () => $this->strikes->beforeTick(SimClock::now()));
             $this->tick();
             $this->lastTick = SimClock::now();
 
@@ -1164,8 +1678,10 @@ final class Simulator
                 $first = false;
             }
 
+            $this->guarded('strikes after', fn () => $this->strikes->afterTick());
             $this->guarded('tracking', fn () => $this->tracker->afterTick(SimClock::now()));
             $this->guarded('grants', fn () => $this->grantDue());
+            $this->guarded('barrage', fn () => $this->barrageDue());
 
             if (SimClock::now() >= $nextDay || SimClock::now() >= $end || $this->stop) {
                 $this->guarded('daily checks', fn () => $this->daily());
@@ -1173,7 +1689,7 @@ final class Simulator
             }
         }
 
-        $report = new ReportWriter($this->options, $this->recorder, $this->tracker, $this->profiler);
+        $report = new ReportWriter($this->options, $this->recorder, $this->tracker, $this->profiler, $this->strikes);
         $report->write($this->summary(), $this->progress, $this->botIds, $this->adminId);
         $this->say('Report: ' . $this->options->report);
 
@@ -1464,7 +1980,7 @@ final class Simulator
     }
 
     /**
-     * Scenario grants: ships every bot gets on its home planet at an hour.
+     * Scenario grants: ships or defences every bot gets on its home planet at an hour.
      */
     private function grantDue(): void
     {
@@ -1480,14 +1996,121 @@ final class Simulator
             $column = $names[$ship] ?? throw new RuntimeException('--grant: unknown ship id ' . $ship);
             $receivers = $bots > 0 ? array_slice($this->botIds, 0, $bots) : $this->botIds;
             $homes = User::whereIn('id', $receivers)->pluck('home_planet_id')->all();
-            DB::table('ships')->whereIn('ship_planet_id', $homes)->increment($column, $amount);
+            $defence = $ship >= 401;
+            DB::table($defence ? 'defenses' : 'ships')->whereIn($defence ? 'defense_planet_id' : 'ship_planet_id', $homes)->increment($column, $amount);
             $this->say(sprintf('Scenario at sim h %d: %d bots got %d × %s each.', $hour, count($receivers), $amount, $column));
         }
+    }
+
+    /**
+     * Scenario barrage: missiles and death stars in every constellation.
+     */
+    private function barrageDue(): void
+    {
+        $hour = intdiv(SimClock::now() - $this->options->start, 3600);
+
+        foreach ($this->options->barrages as [$from, $strikes]) {
+            if ($hour < $from || $hour >= $from + 24 || $hour === $this->lastBarrage) {
+                continue;
+            }
+
+            $this->lastBarrage = $hour;
+            $homes = array_values(DB::table('planets')->whereIn('planet_id', User::whereIn('id', $this->botIds)->pluck('home_planet_id'))
+                ->where('planet_destroyed', 0)->orderBy('planet_id')->get()->all());
+
+            for ($i = 0; $i < $strikes; $i++) {
+                [$from, $to] = $this->twoOf($homes);
+                $this->missilesFrom($from, $to, mt_rand(1, 30));
+            }
+
+            foreach ($homes as $home) {
+                $moon = $this->moonAt($home);
+
+                if ($moon !== null) {
+                    $this->attackMoon($homes, $home);
+                } elseif (!DB::table('planets')->where('planet_type', 3)->where('planet_galaxy', $home->planet_galaxy)->where('planet_system', $home->planet_system)->where('planet_planet', $home->planet_planet)->exists()) {
+                    (new PlanetLib())->setNewMoon((int) $home->planet_galaxy, (int) $home->planet_system, (int) $home->planet_planet, (int) $home->planet_user_id, '', mt_rand(1, 20));
+                }
+            }
+        }
+    }
+
+    /**
+     * @param list<object> $homes
+     *
+     * @return array{0: object, 1: object}
+     */
+    private function twoOf(array $homes): array
+    {
+        $first = mt_rand(0, count($homes) - 1);
+
+        return [$homes[$first], $homes[($first + mt_rand(1, count($homes) - 1)) % count($homes)]];
+    }
+
+    private function missilesFrom(object $from, object $to, int $amount): void
+    {
+        DB::table('defenses')->where('defense_planet_id', $from->planet_id)->increment('defense_interplanetary_missile', $amount);
+
+        // a third of the targets has interceptors, from too few to too many
+        if (mt_rand(1, 3) === 1) {
+            DB::table('defenses')->where('defense_planet_id', $to->planet_id)->update(['defense_anti-ballistic_missile' => mt_rand(1, 40)]);
+        }
+
+        app(\App\Services\Game\MissileService::class)->launch(
+            (int) $from->planet_user_id,
+            (int) $from->planet_id,
+            ['galaxy' => (int) $from->planet_galaxy, 'system' => (int) $from->planet_system, 'planet' => (int) $from->planet_planet],
+            ['galaxy' => (int) $to->planet_galaxy, 'system' => (int) $to->planet_system, 'planet' => (int) $to->planet_planet],
+            $amount,
+            mt_rand(0, 8),
+            (int) $to->planet_user_id,
+            SimClock::now()
+        );
+    }
+
+    private function moonAt(object $home): ?object
+    {
+        return DB::table('planets')->where('planet_type', 3)->where('planet_destroyed', 0)->where('planet_galaxy', $home->planet_galaxy)
+            ->where('planet_system', $home->planet_system)->where('planet_planet', $home->planet_planet)->first();
+    }
+
+    /**
+     * Death stars reach the moon while others are still on their way to it.
+     *
+     * @param list<object> $homes
+     */
+    private function attackMoon(array $homes, object $target): void
+    {
+        $others = array_values(array_filter($homes, static fn (object $home): bool => $home->planet_user_id !== $target->planet_user_id));
+        [$attacker, $third] = $this->twoOf($others);
+        $hour = SimClock::now() + 3600;
+        $this->sendTo($target, 3, $attacker, 9, [214 => mt_rand(1, 4), 207 => mt_rand(0, 40)], $hour);
+        $this->sendTo($target, 3, $target, 3, [202 => 5], $hour + mt_rand(-1800, 5400));
+        $this->sendTo($target, 3, $third, mt_rand(1, 2) === 1 ? 9 : 1, [214 => 1, 204 => 20], $hour + mt_rand(0, 5400));
+        $this->sendTo($target, 2, $third, 8, [209 => 3], $hour + mt_rand(-1800, 5400));
+    }
+
+    /**
+     * @param array<int, int> $ships
+     */
+    private function sendTo(object $target, int $type, object $from, int $mission, array $ships, int $arrival): void
+    {
+        $ships = array_filter($ships);
+        DB::table('fleets')->insert([
+            'fleet_owner' => $from->planet_user_id, 'fleet_mission' => $mission, 'fleet_amount' => array_sum($ships),
+            'fleet_array' => \App\Support\FleetShips::encode($ships), 'fleet_creation' => SimClock::now(),
+            'fleet_start_time' => $arrival, 'fleet_end_time' => 2 * $arrival - SimClock::now(), 'fleet_end_stay' => 0,
+            'fleet_start_galaxy' => $from->planet_galaxy, 'fleet_start_system' => $from->planet_system, 'fleet_start_planet' => $from->planet_planet, 'fleet_start_type' => 1,
+            'fleet_end_galaxy' => $target->planet_galaxy, 'fleet_end_system' => $target->planet_system, 'fleet_end_planet' => $target->planet_planet, 'fleet_end_type' => $type,
+            'fleet_target_obj' => 0, 'fleet_target_owner' => $target->planet_user_id, 'fleet_group' => '0', 'fleet_mess' => 0,
+            'fleet_resource_metal' => 0, 'fleet_resource_crystal' => 0, 'fleet_resource_deuterium' => 0, 'fleet_fuel' => 0,
+        ]);
     }
 
     private function daily(): void
     {
         $this->invariants->check(SimClock::now());
+        $this->strikes->lostFleets();
         $points = DB::table('users_statistics')->whereIn('user_statistic_user_id', $this->botIds)->avg('user_statistic_total_points');
         $flying = [];
 
@@ -1513,7 +2136,7 @@ final class Simulator
         $this->progress[] = $line;
         $this->say($line);
 
-        (new ReportWriter($this->options, $this->recorder, $this->tracker, $this->profiler))
+        (new ReportWriter($this->options, $this->recorder, $this->tracker, $this->profiler, $this->strikes))
             ->write($this->summary(), $this->progress, $this->botIds, $this->adminId);
     }
 
@@ -1534,6 +2157,7 @@ final class Simulator
             'hours_simulated' => round($simHours, 2),
             'step_s' => $this->options->step,
             'galaxies' => $this->options->galaxyFrom . '-' . $this->options->galaxyTo,
+            'systems' => $this->options->systems ?: 499,
             'options' => $this->options->gameOptions,
             'profile_mode' => $this->options->profile,
             'wall_s' => round($wall, 1),
@@ -1561,6 +2185,7 @@ final class ReportWriter
         private readonly Recorder $recorder,
         private readonly WorldTracker $tracker,
         private readonly Profiler $profiler,
+        private readonly StrikeAudit $strikes,
     ) {
     }
 
@@ -1730,6 +2355,8 @@ final class ReportWriter
             'battles_with_more_than_two_players' => count(array_filter($this->tracker->battles, static fn (array $b): bool => count(array_unique(explode(',', $b['owners']))) > 2)),
             'missile_strikes' => intdiv($this->tracker->missileMessages, 2),
             'defences_destroyed_by_missiles' => intdiv($this->tracker->missileDestroyed, 2),
+            'missiles_checked' => $this->strikes->missiles,
+            'moon_attacks_checked' => array_map(static fn (int|float $n): int|float => round($n, 1), $this->strikes->moons),
         ];
     }
 
@@ -1924,6 +2551,8 @@ final class ReportWriter
         $md[] = '- Alliances: `' . json_encode($c['alliances'], JSON_UNESCAPED_UNICODE) . '`';
         $md[] = sprintf('- ACS groups: %d (%d joined by allies), battles with more than two players: %d', $c['acs_groups'], $c['acs_groups_joined'], $c['battles_with_more_than_two_players']);
         $md[] = sprintf('- Missile strikes: %d, defences destroyed by missiles: %d', $c['missile_strikes'], $c['defences_destroyed_by_missiles']);
+        $md[] = '- Missile strikes checked: `' . json_encode($c['missiles_checked']) . '`';
+        $md[] = '- Moon attacks checked: `' . json_encode($c['moon_attacks_checked']) . '`';
         $md[] = '';
         $md[] = '## Bots';
         $md[] = '';
@@ -2019,6 +2648,11 @@ $options = Options::fromArgv($root);
 SimClock::init($options->start);
 mt_srand($options->seed);
 $shimmed = ClockShim::install([$root . '/app', $root . '/database']);
+
+// before the autoloader reads app/constants.php, which keeps a value it finds
+if ($options->systems > 0) {
+    \define('MAX_SYSTEM_IN_GALAXY', $options->systems);
+}
 
 // a vendor/ shared with another checkout (a symlink) maps App\ to that
 // checkout: load this checkout's classes and constants first
