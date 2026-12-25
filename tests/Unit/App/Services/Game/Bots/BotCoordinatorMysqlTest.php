@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Game\Bots;
 
+use App\Core\Enumerators\BuildingsEnumerator as Buildings;
+use App\Services\Game\Bots\BotStrategy;
 use App\Core\Enumerators\DefensesEnumerator as Defenses;
 use App\Core\Enumerators\MissionsEnumerator as Missions;
 use App\Core\Enumerators\ShipsEnumerator as Ships;
@@ -396,6 +398,26 @@ class BotCoordinatorMysqlTest extends MysqlTestCase
         DB::table('planets')->where('planet_id', $this->home($bot))->update(['planet_metal' => 200000, 'planet_crystal' => 200000]);
         app(BotPlayerService::class)->play($bot, time());
         $this->assertSame(44, self::int(DB::table('building_queues')->where('planet_id', $this->home($bot))->value('building_id')));
+    }
+
+    /**
+     * Regression: on a full planet the silo cannot grow; the bot saved for
+     * it all the same and built and researched nothing any more.
+     */
+    public function testABotOnAFullPlanetDoesNotSaveForTheSilo(): void
+    {
+        [$bot, $target] = $this->bots;
+        $this->place($target, 260, 8);
+        $levels = [Buildings::BUILDING_METAL_MINE => 18, Buildings::BUILDING_HANGAR => 6, Buildings::BUILDING_MISSILE_SILO => 3];
+        $strategy = $this->createStub(BotStrategy::class);
+        $strategy->method('wantsSilo')->willReturn(true);
+        $this->app->instance(BotStrategy::class, $strategy);
+        $user = (array) DB::table('users as u')->join('research as r', 'r.research_user_id', '=', 'u.id')->join('premium as p', 'p.premium_user_id', '=', 'u.id')->where('u.id', $bot)->first();
+        $saves = static fn (): bool => app(BotCoordinator::class)->savesForSilo($user, $levels);
+
+        $this->assertTrue($saves());
+        DB::table('planets')->where('planet_id', $this->home($bot))->update(['planet_field_current' => 163, 'planet_field_max' => 163]);
+        $this->assertFalse($saves());
     }
 
     /**

@@ -42,6 +42,7 @@ class BuildingQueueService
         private FormatService $formatService,
         private GameObjectRegistry $registry,
         private PlanetStock $stock,
+        private PlanetUpkeep $upkeep,
     ) {
     }
 
@@ -398,13 +399,31 @@ class BuildingQueueService
                 return false;
             }
 
+            // what the planet produced until then, with the level it had
+            $this->bringUpToDate($planet, $first->end_time);
+
             // another request finished it first: look again
             if ($this->applyCompletion($planet, $first)) {
+                // and since then: the next order is paid from all of it
+                $this->bringUpToDate($planet, time());
                 $this->advanceQueue($planet, $user);
             }
 
             return true;
         });
+    }
+
+    /**
+     * A colony finishes its orders on the overview, long before it is looked
+     * at: without this its next order was dropped for lack of resources it
+     * had made, and a new mine or storage counted for all the time before.
+     */
+    private function bringUpToDate(Planets $planet, int $until): void
+    {
+        if ($this->upkeep->settle($planet->planet_id, $until)) {
+            $planet->refresh();
+            $planet->load('buildings');
+        }
     }
 
     /**

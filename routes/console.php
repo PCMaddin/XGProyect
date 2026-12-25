@@ -68,6 +68,12 @@ Schedule::command('xgp:backup:run')
     ->when(static fn (): bool => (string) config('offsite.repository') !== '')
     ->withoutOverlapping(360);
 
+// ... and made up for when the server was down then or a deployment ended it
+Schedule::command('xgp:backup:run --missed')
+    ->hourlyAt(47)
+    ->when(static fn (): bool => (string) config('offsite.repository') !== '')
+    ->withoutOverlapping(50);
+
 // closed universes after XGP_ARCHIVE_AFTER_DAYS: dumped to the backup server,
 // then their database dropped, see config/instances.php
 Schedule::command('xgp:instance:archive --due')

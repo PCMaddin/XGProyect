@@ -107,16 +107,17 @@ class Fire
     /**
      * The rapid fire shots of one ship of the type at the whole defending
      * fleet: the mean of the geometric distribution, randomly varied by up to
-     * MAX_RF_BUFF / MAX_RF_NERF.
+     * MAX_RF_BUFF / MAX_RF_NERF. A fraction: cut to whole shots, a type that
+     * shoots again less than every other time had no rapid fire at all.
      */
-    private function getShotsFromOneAttackerShipOfType(ShipType $shipType): int
+    private function getShotsFromOneAttackerShipOfType(ShipType $shipType): float
     {
         $probability = $this->getProbabilityToShotAgainForAttackerShipOfType($shipType);
         $meanShots = GeometricDistribution::getMeanFromProbability(1 - $probability) - 1;
         $max = $meanShots * (1 + MAX_RF_BUFF);
         $min = $meanShots * (1 - MAX_RF_NERF);
 
-        return (int) Gauss::getNextMsBetween($meanShots, GeometricDistribution::getStandardDeviationFromProbability(1 - $probability), $min, $max);
+        return Gauss::getNextMsBetween($meanShots, GeometricDistribution::getStandardDeviationFromProbability(1 - $probability), $min, $max);
     }
 
     /**

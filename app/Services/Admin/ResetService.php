@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Game\PlanetService;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Libraries\PlanetLib;
 
 /**
@@ -219,35 +220,12 @@ class ResetService
 
     public function resetStatistics(): void
     {
-        DB::table('users_statistics')->update([
-            'user_statistic_buildings_old_rank' => 0,
-            'user_statistic_buildings_rank' => 0,
-            'user_statistic_defenses_old_rank' => 0,
-            'user_statistic_defenses_rank' => 0,
-            'user_statistic_ships_old_rank' => 0,
-            'user_statistic_ships_rank' => 0,
-            'user_statistic_military_old_rank' => 0,
-            'user_statistic_military_rank' => 0,
-            'user_statistic_technology_old_rank' => 0,
-            'user_statistic_technology_rank' => 0,
-            'user_statistic_total_old_rank' => 0,
-            'user_statistic_total_rank' => 0,
-            'user_statistic_update_time' => 0,
-            'user_statistic_buildings_points' => 0,
-            'user_statistic_defenses_points' => 0,
-            'user_statistic_ships_points' => 0,
-            'user_statistic_military_points' => 0,
-            'user_statistic_technology_points' => 0,
-            'user_statistic_total_points' => 0,
-        ]);
-
-        // emptied, not deleted: the lists join the row of every alliance,
-        // without it the alliance was gone from them until the next run
-        $row = DB::table('alliance_statistics')->first();
-        $columns = array_filter(array_keys((array) $row), static fn (string $column): bool => $column !== 'alliance_statistic_alliance_id');
-
-        if ($columns !== []) {
-            DB::table('alliance_statistics')->update(array_fill_keys($columns, 0));
+        // every number, whatever columns there are: the honour points and the
+        // built, destroyed and lost points stayed. Emptied, not deleted: the
+        // lists join the row of every player and alliance
+        foreach (['users_statistics', 'alliance_statistics'] as $table) {
+            $columns = array_filter(Schema::getColumnListing($table), static fn (string $column): bool => !str_ends_with($column, '_id'));
+            DB::table($table)->update(array_fill_keys($columns, 0));
         }
     }
 
@@ -295,27 +273,7 @@ class ResetService
             DB::transaction(function () {
                 $this->clearGameTables();
 
-                DB::table('users_statistics')->update([
-                    'user_statistic_buildings_old_rank' => 0,
-                    'user_statistic_buildings_rank' => 0,
-                    'user_statistic_defenses_old_rank' => 0,
-                    'user_statistic_defenses_rank' => 0,
-                    'user_statistic_ships_old_rank' => 0,
-                    'user_statistic_ships_rank' => 0,
-                    'user_statistic_military_old_rank' => 0,
-                    'user_statistic_military_rank' => 0,
-                    'user_statistic_technology_old_rank' => 0,
-                    'user_statistic_technology_rank' => 0,
-                    'user_statistic_total_old_rank' => 0,
-                    'user_statistic_total_rank' => 0,
-                    'user_statistic_update_time' => 0,
-                    'user_statistic_buildings_points' => 0,
-                    'user_statistic_defenses_points' => 0,
-                    'user_statistic_ships_points' => 0,
-                    'user_statistic_military_points' => 0,
-                    'user_statistic_technology_points' => 0,
-                    'user_statistic_total_points' => 0,
-                ]);
+                $this->resetStatistics();
 
                 DB::table('users')->update([
                     'lastip' => '',

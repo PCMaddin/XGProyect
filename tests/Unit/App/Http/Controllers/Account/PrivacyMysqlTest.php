@@ -60,6 +60,25 @@ class PrivacyMysqlTest extends MysqlTestCase
         $this->traces();
     }
 
+    /**
+     * Regression: an order in WAX that was never paid stays "pending" for
+     * good, and with it stayed the link to the deleted player.
+     */
+    public function testAnOrderNeverPaidGoesWithTheAccount(): void
+    {
+        $order = static fn (string $provider, int $expires): array => ['user_id' => 0, 'package' => 'dm_10k', 'dark_matter' => 10_000, 'amount' => 199, 'currency' => 'eur', 'provider' => $provider, 'expires_at' => $expires, 'status' => 'pending', 'created_at' => 1];
+        DB::table('dark_matter_orders')->delete();
+        DB::table('dark_matter_orders')->insert([
+            ['user_id' => $this->player->id, 'package' => 'never'] + $order('wax', time() - 60),
+            ['user_id' => $this->player->id, 'package' => 'maybe'] + $order('wax', time() + 600),
+            ['user_id' => $this->friend->id, 'package' => 'friend'] + $order('wax', time() - 60),
+        ]);
+
+        app(AccountEraser::class)->erase($this->player->id);
+
+        $this->assertSame(['friend', 'maybe'], DB::table('dark_matter_orders')->orderBy('package')->pluck('package')->all());
+    }
+
     public function testTheDownloadHoldsTheAccountButNoSecrets(): void
     {
         $response = $this->asPlayer()->post('/account/privacy/export', ['password' => self::PASSWORD]);

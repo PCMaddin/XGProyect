@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries\Missions;
 
 use App\Services\Game\Formulas\FormulasService;
+use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Core\Enumerators\ShipsEnumerator as Ships;
 use App\Libraries\BattleEngine\Core\BattleReport;
 
@@ -65,6 +66,12 @@ class Destroy extends CombatMission
     protected function onAttackerVictory(int $playerId, array $targetPlanet, array $ships): array
     {
         $deathStars = (int) ($ships[Ships::SHIP_DEATHSTAR] ?? 0);
+
+        // the moon is gone already: a second fleet to it was sent on to the
+        // planet, which it destroyed the same way
+        if (self::int($targetPlanet['planet_type']) !== PlanetTypesEnumerator::MOON) {
+            return $ships;
+        }
 
         if ($deathStars > 0) {
             $this->tryToDestroyMoon(self::int($targetPlanet['planet_diameter']), $deathStars);

@@ -70,7 +70,13 @@ class PlanetService
         for ($systems = MAX_GALAXY_IN_WORLD * MAX_SYSTEM_IN_GALAXY; $systems >= 0; $systems--) {
             $taken = array_map(
                 static fn (mixed $planet): int => is_numeric($planet) ? (int) $planet : 0,
-                Planets::where('planet_galaxy', $galaxy)->where('planet_system', $system)->pluck('planet_planet')->all()
+                [
+                    ...Planets::where('planet_galaxy', $galaxy)->where('planet_system', $system)->pluck('planet_planet')->all(),
+                    // a relocation keeps its place for a day: offered here, no
+                    // planet could be made there and every registration failed
+                    ...Planets::where('planet_relocate_at', '>', 0)->where('planet_relocate_galaxy', $galaxy)
+                        ->where('planet_relocate_system', $system)->pluck('planet_relocate_planet')->all(),
+                ]
             );
 
             for (; $position <= self::LAST_POSITION; $position += PLANET_SEPARATION_FACTOR) {

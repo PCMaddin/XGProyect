@@ -6,10 +6,10 @@ namespace App\Services;
 
 use App\Exceptions\UniverseFull;
 use App\Libraries\PlanetLib;
-use App\Models\Planets;
 use App\Models\User;
 use App\Services\Game\PlanetService;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -69,9 +69,8 @@ class RegistrationService
         $user->research()->create();
         $user->stats()->create();
 
-        (new PlanetLib())->setNewPlanet($coords['galaxy'], $coords['system'], $coords['planet'], $user->id, '', true);
-
-        $homePlanetId = Planets::where('planet_user_id', $user->id)->value('planet_id');
+        $homePlanetId = (new PlanetLib())->createPlanet($coords['galaxy'], $coords['system'], $coords['planet'], $user->id, '', true)
+            ?? throw new RuntimeException('The place for the home planet is taken: ' . implode(':', $coords));
 
         User::where('id', $user->id)->update([
             'home_planet_id' => $homePlanetId,

@@ -55,6 +55,21 @@ final class TokenSpec
         };
     }
 
+    /**
+     * The token of an old order or transfer, which may be no longer the
+     * configured one: then with the usual four decimals.
+     */
+    public static function bySymbol(string $symbol): self
+    {
+        $game = self::game();
+
+        return match (true) {
+            $symbol === WaxChain::SYMBOL => self::wax(),
+            $game !== null && $game->symbol === $symbol => $game,
+            default => new self('', $symbol, 4),
+        };
+    }
+
     public function scale(): int
     {
         return 10 ** $this->decimals;

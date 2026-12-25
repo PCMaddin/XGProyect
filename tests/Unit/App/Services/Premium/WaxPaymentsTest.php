@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Premium;
 
+use App\Services\Premium\PaymentProblemException;
 use RuntimeException;
 use Illuminate\Support\Facades\Exceptions;
 use App\Services\Premium\WaxChain;
@@ -414,5 +415,24 @@ class WaxPaymentsTest extends DatabaseTestCase
         Exceptions::assertReported(RuntimeException::class);
         // it is kept for the admin and not tried again
         $this->assertSame([], $this->check());
+    }
+
+    /**
+     * Regression: a payment too late or too small lay in the operators'
+     * list without a word; the player had paid and waited.
+     */
+    public function testAPaymentThatCreditsNobodyIsReported(): void
+    {
+        Exceptions::fake();
+        $this->actions = [
+            // dust sent to fill the list stays out of it
+            self::action(['global_sequence' => 1, 'trx_id' => str_repeat('a', 64), 'memo' => 'xgp:1', 'quantity' => '0.00000001 WAX']),
+        ];
+        $this->check();
+        Exceptions::assertNothingReported();
+
+        $this->actions[] = self::action(['global_sequence' => 2, 'trx_id' => str_repeat('b', 64), 'memo' => 'xgp:1', 'quantity' => '400.00000000 WAX']);
+        $this->check();
+        Exceptions::assertReported(PaymentProblemException::class);
     }
 }

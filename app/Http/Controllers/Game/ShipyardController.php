@@ -466,12 +466,16 @@ class ShipyardController extends BaseController
 
     private function calculateMissilesAmount(): void
     {
+        // once per request: counted again for the second type of missile, the
+        // silo was full with what it holds already
+        if ($this->missiles !== []) {
+            return;
+        }
+
         $queue = $this->processQueueToArray();
 
         foreach ([Defenses::DEFENSE_ANTI_BALLISTIC_MISSILE, Defenses::DEFENSE_INTERPLANETARY_MISSILE] as $missile) {
-            $this->missiles[$missile] = ($this->missiles[$missile] ?? 0)
-                + $this->planetInt($this->objectName($missile))
-                + ($queue[$missile] ?? 0);
+            $this->missiles[$missile] = $this->planetInt($this->objectName($missile)) + ($queue[$missile] ?? 0);
         }
     }
 

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Game;
 
+use ReflectionMethod;
+use App\Services\SettingsService;
+use App\Services\Game\PlanetService;
 use App\Services\Game\JumpGateService;
 use App\Libraries\MissionControlLib;
 use App\Libraries\PlanetLib;
@@ -111,6 +114,25 @@ class RelocationMysqlTest extends MysqlTestCase
         $this->assertSame('rl_error_running', $this->start(...$this->target));
         // nothing is paid before the move
         $this->assertSame(300000, $this->darkMatter());
+    }
+
+    /**
+     * Regression: the place was offered to the next new player, whose
+     * planet could not be made there: no registration went through any more.
+     */
+    public function testAReservedPlaceIsNotOfferedToANewPlayer(): void
+    {
+        $this->assertNull($this->start(...$this->target));
+        app(SettingsService::class)->write('lastsettedgalaxypos', $this->target[0]);
+        app(SettingsService::class)->write('lastsettedsystempos', $this->target[1]);
+        app(SettingsService::class)->write('lastsettedplanetpos', $this->target[2]);
+
+        $place = (new ReflectionMethod(PlanetService::class, 'freePlace'))->invoke(app(PlanetService::class), ...$this->target);
+        $this->assertNotSame(array_combine(['galaxy', 'system', 'planet'], $this->target), $place);
+
+        $new = app(RegistrationService::class)->register(['name' => 'Newcomer', 'email' => 'newcomer@example.com', 'password' => 'secret-password']);
+        $this->assertInstanceOf(User::class, $new);
+        $this->assertGreaterThan(0, $this->homeOf($new));
     }
 
     public function testThePlanetAndItsMoonMoveAndTheShipsFollow(): void

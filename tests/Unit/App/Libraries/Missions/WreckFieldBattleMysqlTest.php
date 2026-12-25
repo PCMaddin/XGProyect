@@ -91,6 +91,24 @@ class WreckFieldBattleMysqlTest extends MysqlTestCase
         $this->assertStringContainsString(explode('%s', (string) __('game/attack.at_reapers_collected'))[0], $report);
     }
 
+    /**
+     * Regression: repaired ships due by now were put on the planet after
+     * the battle had read it, and overwritten with the survivors.
+     */
+    public function testRepairedShipsThatAreDueFightToo(): void
+    {
+        $target = $this->homeOf($this->defender);
+        $now = time();
+        DB::table('wreck_fields')->insert(['planet_id' => $target, 'user_id' => $this->defender->id, 'ships' => '{}', 'created_at' => $now - 10 * 86400, 'expires_at' => $now - 7 * 86400,
+            'repair_started_at' => $now - 9 * 86400, 'repair_ends_at' => $now - 8 * 86400, 'repaired' => '{"207":50}']);
+
+        DB::table('ships')->where('ship_planet_id', $target)->update(['ship_battleship' => 20]);
+        $this->attack([204 => 1]);
+
+        $this->assertEquals(70, DB::table('ships')->where('ship_planet_id', $target)->value('ship_battleship'));
+        $this->assertNull(app(WreckFieldService::class)->field($target));
+    }
+
     private function homeOf(User $user): int
     {
         $id = DB::table('planets')->where('planet_user_id', $user->id)->where('planet_type', 1)->value('planet_id');

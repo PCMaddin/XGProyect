@@ -187,4 +187,33 @@ class OffsiteBackupMysqlTest extends MysqlTestCase
         $all->mustRun();
         $this->assertCount(2, (array) json_decode($all->getOutput(), true), 'the broken one is taken away');
     }
+
+    /**
+     * Regression: a night without a backup (the server was down, a
+     * deployment ended it) was noticed in the next night at the earliest.
+     */
+    public function testAMissedBackupIsCaughtUp(): void
+    {
+        config(['offsite.time' => '03:00']);
+        $backup = app(OffsiteBackup::class);
+        $at = static fn (string $time): int => now()->setTimeFromTimeString($time)->getTimestamp();
+        $ran = static fn (string $time, string $status) => DB::connection('central')->table('backup_runs')->insert(['started_at' => $at($time), 'status' => $status, 'databases' => '', 'message' => '']);
+
+        $this->assertFalse($backup->missed($at('03:10')));
+        $this->assertTrue($backup->missed($at('04:47')));
+        $ran('03:00', 'failed');
+        $this->assertTrue($backup->missed($at('04:47')));
+        $ran('04:47', 'ok');
+        $this->assertFalse($backup->missed($at('05:47')));
+
+        // a repository that is gone is not tried every hour for good
+        DB::connection('central')->table('backup_runs')->update(['status' => 'failed']);
+        $ran('05:47', 'failed');
+        $ran('06:47', 'failed');
+        $this->assertFalse($backup->missed($at('07:47')));
+
+        // nothing missed: nothing runs
+        $this->assertSame(0, Artisan::call('xgp:backup:run', ['--missed' => true]));
+        $this->assertFileDoesNotExist($this->repository);
+    }
 }

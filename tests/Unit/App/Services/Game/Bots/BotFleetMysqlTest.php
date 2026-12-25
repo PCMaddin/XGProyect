@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Game\Bots;
 
+use Illuminate\Support\Facades\Hash;
 use App\Core\Enumerators\DefensesEnumerator as Defenses;
 use App\Core\Enumerators\MissionsEnumerator as Missions;
 use App\Core\Enumerators\ShipsEnumerator as Ships;
@@ -220,6 +221,41 @@ class BotFleetMysqlTest extends MysqlTestCase
         }
 
         DB::table('ships')->where('ship_planet_id', $planetId)->update($columns);
+    }
+
+    /**
+     * Regression: a raid between the bot's look at the planet and the start
+     * took the ships; the fleet flew all the same, the planet was left with
+     * fewer than none (an error on MariaDB).
+     */
+    public function testShipsARaidTookDoNotFly(): void
+    {
+        $this->ships($this->planet, [Ships::SHIP_SMALL_CARGO_SHIP => 10]);
+        $user = (array) DB::table('users as u')->join('research as r', 'r.research_user_id', '=', 'u.id')->join('premium as p', 'p.premium_user_id', '=', 'u.id')->where('u.id', $this->bot)->first();
+        $planet = (array) DB::table('planets as p')->join('ships as s', 's.ship_planet_id', '=', 'p.planet_id')->join('buildings as b', 'b.building_planet_id', '=', 'p.planet_id')->where('p.planet_id', $this->planet)->first();
+        $other = $this->planetRow($this->otherPlanet);
+        $target = ['galaxy' => $other['planet_galaxy'], 'system' => $other['planet_system'], 'planet' => $other['planet_planet'], 'type' => 1];
+        DB::table('planets')->where('planet_id', $this->otherPlanet)->update(['planet_user_id' => $this->bot]);
+        $send = static fn (): bool => app(BotFleetService::class)->send($user, $planet, [Ships::SHIP_SMALL_CARGO_SHIP => 10], $target, Missions::TRANSPORT, ['metal' => 0, 'crystal' => 0, 'deuterium' => 100], 0, time());
+
+        $this->ships($this->planet, [Ships::SHIP_SMALL_CARGO_SHIP => 4]);
+        $this->assertFalse($send());
+        $this->assertSame([0, 4], [DB::table('fleets')->count(), $this->value('ships', 'ship_planet_id', $this->planet, 'ship_small_cargo_ship')]);
+
+        $this->ships($this->planet, [Ships::SHIP_SMALL_CARGO_SHIP => 10]);
+        $this->assertTrue($send());
+        $this->assertSame([1, 0], [DB::table('fleets')->count(), $this->value('ships', 'ship_planet_id', $this->planet, 'ship_small_cargo_ship')]);
+    }
+
+    /**
+     * Nobody signs in as a bot: one slow hash for all of them, a real one.
+     */
+    public function testBotsShareTheirPassword(): void
+    {
+        $passwords = DB::table('users')->where('user_is_bot', 1)->pluck('password')->unique()->all();
+
+        $this->assertCount(1, $passwords);
+        $this->assertFalse(Hash::needsRehash(is_string($passwords[0]) ? $passwords[0] : ''));
     }
 
     /**

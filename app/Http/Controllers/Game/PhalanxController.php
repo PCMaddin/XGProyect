@@ -222,10 +222,10 @@ class PhalanxController extends BaseController
         foreach ($fleets as $fleet) {
             $record++;
 
-            // Legacy semantics: each fleet resets and rewrites its own event
-            // timestamps, so the last fleet at a given time wins.
+            // all that happens in one second, not the last of it: a probe
+            // timed to the second hid a fleet, a joint attack showed as one
             foreach ($this->fleetEvents($fleet, $galaxy, $system, $planet, $targetId, $moonDestroyed, $record) as $time => $content) {
-                $events[$time] = $content;
+                $events[$time] = ($events[$time] ?? '') . $content;
             }
         }
 

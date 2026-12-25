@@ -12,6 +12,7 @@ use App\Services\Game\RelocationService;
 use App\Services\Game\WreckFieldService;
 use App\Services\Game\Formulas\FormulasService;
 use App\Services\Game\Formulas\ClassProductionService;
+use App\Services\Game\Formulas\EnergyBalance;
 use App\Services\Game\PlayerClassService;
 use App\Models\Planets;
 use App\Models\User;
@@ -22,6 +23,7 @@ use App\Services\Game\BuildingQueueService;
 use App\Services\Game\Items\ItemService;
 use App\Services\Game\Formulas\OfficerService;
 use App\Services\Game\Formulas\ProductionService;
+use App\Services\Game\LongAbsence;
 use App\Services\Game\ResearchQueueService;
 use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
@@ -104,8 +106,8 @@ class UpdatesLibrary
 
     /**
      * Every six hours: players who asked to be deleted or stayed away for a
-     * month (not on vacation), old messages and reports, destroyed planets, empty fleet
-     * unions. One page view claims it and does it after its answer.
+     * month (LongAbsence), old messages and reports, destroyed planets, empty
+     * fleet unions. One page view claims it and does it after its answer.
      */
     private function cleanUp(): void
     {
@@ -117,7 +119,10 @@ class UpdatesLibrary
             return;
         }
 
-        $this->afterResponse(fn () => $this->runCleanUp());
+        $this->afterResponse(function () use ($lastCleanup): void {
+            app(LongAbsence::class)->forgiveStandstill($lastCleanup, time());
+            $this->runCleanUp();
+        });
     }
 
     private function runCleanUp(): void
@@ -125,30 +130,12 @@ class UpdatesLibrary
         // TIMERS
         $delPlanets = time() - ONE_DAY;
         $delBefore = time() - ONE_WEEK;
-        $delInactive = time() - ONE_MONTH;
-        $delDeleted = time() - ONE_WEEK;
-
-        // USERS TO DELETE
-        $chooseToDelete = array_map(
-            fn ($row) => (array) $row,
-            DB::select(
-                $this->prepareSql(
-                    'SELECT u.`id`
-                    FROM `' . USERS . '` AS u
-                    INNER JOIN `' . PREFERENCES . "` AS p ON p.preference_user_id = u.id
-                    WHERE u.`authlevel` <> 3
-                        AND ((p.`preference_delete_mode` < '" . $delDeleted . "' AND p.`preference_delete_mode` <> 0)
-                            OR (u.`onlinetime` < '" . $delInactive . "' AND u.`onlinetime` <> 0 AND u.`user_is_bot` = 0
-                                AND COALESCE(p.`preference_vacation_mode`, 0) = 0))"
-                )
-            )
-        );
 
         $eraser = app(AccountEraser::class);
 
-        foreach ($chooseToDelete as $delete) {
+        foreach (app(LongAbsence::class)->toDelete(time()) as $userId) {
             try {
-                $eraser->erase((int) $delete['id']);
+                $eraser->erase($userId);
             } catch (Throwable $e) {
                 // the others still go; the operators see the one that did not
                 report($e);
@@ -415,21 +402,17 @@ class UpdatesLibrary
         $BuildTemp = $current_planet['planet_temp_max'];
         $sub_query = '';
 
-        $post_percent = $productionService->maxProductionPercentage(
-            self::numInt($current_planet['planet_energy_max']),
-            self::numInt($current_planet['planet_energy_used'])
-        );
+        // as the planet is now, not as it was at the last update
+        $energy = app(EnergyBalance::class)->balance($current_planet, $current_user, time());
+        $post_percent = $productionService->maxProductionPercentage((int) $energy['max'], (int) $energy['used']);
 
         $Caps['planet_metal_perhour'] = 0;
         $Caps['planet_crystal_perhour'] = 0;
         $Caps['planet_deuterium_perhour'] = 0;
-        $Caps['planet_energy_max'] = 0;
-        $Caps['planet_energy_used'] = 0;
 
         // the mines' own production, which boosters (items), the
         // collector class and crawlers raise
         $minePerHour = ['metal' => 0.0, 'crystal' => 0.0, 'deuterium' => 0.0];
-        $energyBase = 0.0;
 
         foreach ($registry->producers() as $ProdID => $producer) {
             $formula = $producer->getProduction();
@@ -440,13 +423,10 @@ class UpdatesLibrary
 
             $BuildLevelFactor = $current_planet['planet_' . $resource[$ProdID] . '_percent'];
             $BuildLevel = $current_planet[$resource[$ProdID]];
-            $BuildEnergy = $current_user['research_energy_technology'];
 
             // BOOST
-            // geologist, engineer and the commanding staff
-            $officers = OfficerBonuses::fromRow($current_user, time());
-            $geologe_boost = 1 + $officers->mineBonus();
-            $engineer_boost = 1 + $officers->energyBonus();
+            // geologist and the commanding staff
+            $geologe_boost = 1 + OfficerBonuses::fromRow($current_user, time())->mineBonus();
 
             // PRODUCTION FORMULAS
             $level = (int) self::num($BuildLevel);
@@ -455,7 +435,6 @@ class UpdatesLibrary
             $metal_prod = $formula->calculateMetal($level, $levelFactor);
             $crystal_prod = $formula->calculateCrystal($level, $levelFactor);
             $deuterium_prod = $formula->calculateDeuterium($level, $levelFactor, $temperature);
-            $energy_prod = $formula->calculateEnergy($level, $levelFactor, $temperature, (int) self::num($BuildEnergy));
 
             // PLASMA BOOST
             $metalBoost = app(FormulasService::class)->getPlasmaTechnologyBonus(self::numInt($current_user['research_plasma_technology']), 'metal');
@@ -498,33 +477,12 @@ class UpdatesLibrary
                 $productionService->productionAmount($deuterium_prod, $deuteriumBoost, $game_resource_multiplier),
                 $post_percent
             );
-
-            if ($ProdID >= 4) {
-                if ($ProdID == 12 && $current_planet['planet_deuterium'] == 0) {
-                    continue;
-                }
-
-                $Caps['planet_energy_max'] += $productionService->productionAmount(
-                    $energy_prod,
-                    $engineer_boost,
-                    0,
-                    true
-                );
-                $energyBase += $productionService->productionAmount($energy_prod, 1, 0, true);
-            } else {
-                $Caps['planet_energy_used'] += $productionService->productionAmount(
-                    $energy_prod,
-                    1,
-                    0,
-                    true
-                );
-            }
         }
 
         // player class and crawlers (OGame 7)
         $extras = app(ClassProductionService::class)->extras(
             $minePerHour,
-            $energyBase,
+            0.0,
             self::numInt($current_planet['ship_crawler'] ?? 0),
             self::numInt($current_planet['building_metal_mine'] ?? 0) + self::numInt($current_planet['building_crystal_mine'] ?? 0) + self::numInt($current_planet['building_deuterium_sintetizer'] ?? 0),
             self::numInt($current_planet['planet_ship_crawler_percent'] ?? 10),
@@ -534,8 +492,6 @@ class UpdatesLibrary
         $Caps['planet_metal_perhour'] += $extras['metal'];
         $Caps['planet_crystal_perhour'] += $extras['crystal'];
         $Caps['planet_deuterium_perhour'] += $extras['deuterium'];
-        $Caps['planet_energy_max'] += $extras['energyMax'];
-        $Caps['planet_energy_used'] -= $extras['energyUsed'];
 
         if ($current_planet['planet_type'] == PlanetTypesEnumerator::MOON) {
             $game_metal_basic_income = 0;
@@ -550,8 +506,8 @@ class UpdatesLibrary
             $current_planet['planet_metal_perhour'] = $Caps['planet_metal_perhour'] + $game_metal_basic_income;
             $current_planet['planet_crystal_perhour'] = $Caps['planet_crystal_perhour'] + $game_crystal_basic_income;
             $current_planet['planet_deuterium_perhour'] = $Caps['planet_deuterium_perhour'] + $game_deuterium_basic_income;
-            $current_planet['planet_energy_used'] = $Caps['planet_energy_used'];
-            $current_planet['planet_energy_max'] = $Caps['planet_energy_max'];
+            $current_planet['planet_energy_used'] = $energy['used'];
+            $current_planet['planet_energy_max'] = $energy['max'];
         }
 
         // what was read: the write adds to it, and only if no other view

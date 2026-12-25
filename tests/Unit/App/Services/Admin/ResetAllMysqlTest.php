@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Admin;
 
+use Illuminate\Support\Facades\Schema;
 use App\Models\User;
 use App\Services\Admin\ResetService;
 use App\Services\RegistrationService;
@@ -74,5 +75,25 @@ class ResetAllMysqlTest extends MysqlTestCase
         }
 
         $this->assertCount(3, array_unique($places));
+    }
+
+    /**
+     * Regression: honour points and the built, destroyed and lost points of
+     * the last round stayed.
+     */
+    public function testEveryNumberOfTheStatisticsIsReset(): void
+    {
+        config(['version.files' => '4.0.0']);
+        $this->seed(OptionsTableSeeder::class);
+        $player = app(RegistrationService::class)->register(['name' => 'Player', 'email' => 'player@example.com', 'password' => 'secret-password']);
+        $this->assertInstanceOf(User::class, $player);
+        $numbers = array_filter(Schema::getColumnListing('users_statistics'), static fn (string $column): bool => !str_ends_with($column, '_id'));
+        DB::table('users_statistics')->update(array_fill_keys($numbers, 7));
+
+        app(ResetService::class)->resetAll();
+
+        $row = (array) DB::table('users_statistics')->where('user_statistic_user_id', $player->id)->first();
+        $this->assertSame([], array_filter(array_intersect_key($row, array_flip($numbers)), static fn (mixed $value): bool => is_numeric($value) && (float) $value !== 0.0));
+        $this->assertGreaterThan(20, count($numbers));
     }
 }

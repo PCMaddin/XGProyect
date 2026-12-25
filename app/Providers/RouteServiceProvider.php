@@ -109,24 +109,26 @@ class RouteServiceProvider extends ServiceProvider
             ];
         });
 
-        // the operators' sign-in: few tries per address and per account. The
-        // code names no account: it counts for the operator whose password
-        // was right in this session. (Counted for the empty e-mail, five
-        // requests a minute of a stranger kept every operator out.)
+        // the operators' sign-in: few tries per address, and per account as
+        // for the players (from one address few, from all together more: a
+        // stranger must not keep an operator out)
         RateLimiter::for('operator-login', function (Request $request) {
-            $email = $request->input('email');
-            $email = is_string($email) ? mb_strtolower(trim($email)) : '';
-            $pending = OperatorLogin::pendingId($request);
-            $limits = [Limit::perMinute(10)->by('ip:' . $request->ip())];
+            $account = self::account($request->input('email'));
 
-            if ($email !== '') {
-                $limits[] = Limit::perMinute(5)->by('email:' . $email);
-            } elseif ($pending > 0) {
-                $limits[] = Limit::perMinute(5)->by('operator:' . $pending);
-            }
-
-            return $limits;
+            return [
+                Limit::perMinute(10)->by('ip:' . $request->ip()),
+                Limit::perMinute(5)->by('from:' . $request->ip() . '|' . $account),
+                Limit::perMinute(30)->by('email:' . $account),
+            ];
         });
+
+        // the code names no account: it counts for the operator whose
+        // password was right in this session, whatever else the request
+        // says (an e-mail in it got round this)
+        RateLimiter::for('operator-code', fn (Request $request) => [
+            Limit::perMinute(10)->by('ip:' . $request->ip()),
+            Limit::perMinute(5)->by('operator:' . OperatorLogin::pendingId($request)),
+        ]);
     }
 
     /**

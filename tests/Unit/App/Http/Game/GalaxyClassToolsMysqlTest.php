@@ -99,6 +99,32 @@ class GalaxyClassToolsMysqlTest extends MysqlTestCase
         $this->assertStringContainsString('Origin', $page);
     }
 
+    /**
+     * Regression: of all that happens in one second the phalanx showed the
+     * last fleet only: a probe timed to the second hid an attack.
+     */
+    public function testThePhalanxShowsEveryFleetOfOneSecond(): void
+    {
+        $this->moonWithPhalanx();
+        DB::table('alliance')->update(['alliance_class' => 2]);
+        $arrival = time() + 3600;
+
+        foreach ([8 => 'Hidden', 9 => 'Decoy'] as $planet => $name) {
+            DB::table('planets')->insert(['planet_user_id' => $this->player->id, 'planet_name' => $name, 'planet_type' => 1, 'planet_galaxy' => 9, 'planet_system' => 9, 'planet_planet' => $planet]);
+            DB::table('fleets')->insert([
+                'fleet_owner' => $this->player->id, 'fleet_mission' => 3, 'fleet_amount' => 1, 'fleet_array' => 'a:1:{i:202;i:1;}',
+                'fleet_start_time' => $arrival, 'fleet_end_time' => $arrival + 3600, 'fleet_end_stay' => 0,
+                'fleet_start_galaxy' => 9, 'fleet_start_system' => 9, 'fleet_start_planet' => $planet, 'fleet_start_type' => 1,
+                'fleet_end_galaxy' => $this->home['galaxy'], 'fleet_end_system' => $this->home['system'], 'fleet_end_planet' => $this->home['planet'] === 15 ? 14 : $this->home['planet'] + 1, 'fleet_end_type' => 1,
+                'fleet_target_owner' => $this->neighbour->id, 'fleet_mess' => 0,
+            ]);
+        }
+
+        $page = (string) $this->asPlayer()->post('/game.php?page=phalanx&mode=system&galaxy=' . $this->home['galaxy'] . '&system=' . $this->home['system'])->getContent();
+        $this->assertStringContainsString('Hidden', $page);
+        $this->assertStringContainsString('Decoy', $page);
+    }
+
     public function testWarriorsSpyOnTheWholeSystem(): void
     {
         $url = '/game.php?page=galaxy&mode=3&systemspy=true';

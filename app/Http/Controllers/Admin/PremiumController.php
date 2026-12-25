@@ -10,11 +10,11 @@ use App\Services\Instances\Instance;
 use App\Services\Instances\InstanceContext;
 use App\Services\Premium\DarkMatterOrders;
 use App\Services\Premium\DarkMatterShop;
+use App\Services\Premium\OrdersCsv;
 use App\Services\Premium\PaymentMode;
 use App\Services\Premium\TokenSpec;
 use App\Services\Premium\WaxChain;
 use App\Services\Premium\WaxPayments;
-use App\Services\Premium\WaxRates;
 use App\Services\SettingsService;
 use App\Services\TimingService;
 use Illuminate\Contracts\View\View;
@@ -114,47 +114,20 @@ class PremiumController extends AdminSettingsController
     }
 
     /**
-     * Every order of the universe for the books: one line each, amounts in
-     * the currency (not cents), tax and country as Stripe reported them.
+     * Every order of the universe for the books.
      */
-    public function ordersCsv(DarkMatterOrders $orders): StreamedResponse
+    public function ordersCsv(OrdersCsv $csv): StreamedResponse
     {
         $universe = $this->context->current()->slug ?? 'universe';
         $name = 'orders-' . preg_replace('/[^a-z0-9_-]+/i', '', $universe) . '-' . gmdate('Y-m-d') . '.csv';
 
-        return response()->streamDownload(static function () use ($orders): void {
+        return response()->streamDownload(static function () use ($csv): void {
             $out = fopen('php://output', 'w');
 
-            if ($out === false) {
-                return;
+            if ($out !== false) {
+                $csv->write($out);
+                fclose($out);
             }
-
-            fputcsv($out, ['order', 'status', 'created_at', 'paid_at', 'refunded_at', 'user_id', 'package', 'dark_matter', 'amount', 'currency', 'tax', 'country', 'provider', 'provider_session', 'provider_payment', 'provider_amount', 'provider_currency', 'withdrawal_waived_at'], ',', '"', '');
-
-            foreach ($orders->forTheBooks() as $order) {
-                fputcsv($out, [
-                    $order->id,
-                    $order->status,
-                    gmdate('Y-m-d H:i:s', $order->created_at),
-                    $order->paid_at === null ? '' : gmdate('Y-m-d H:i:s', $order->paid_at),
-                    $order->refunded_at === null ? '' : gmdate('Y-m-d H:i:s', $order->refunded_at),
-                    $order->user_id,
-                    $order->package,
-                    $order->dark_matter,
-                    $order->provider === DarkMatterShop::TOKEN ? '' : number_format($order->amount / 100, 2, '.', ''),
-                    $order->provider === DarkMatterShop::TOKEN ? '' : strtoupper($order->currency),
-                    $order->tax === null ? '' : number_format($order->tax / 100, 2, '.', ''),
-                    (string) $order->country,
-                    $order->provider,
-                    (string) $order->provider_session,
-                    (string) $order->provider_payment,
-                    $order->provider_amount === null ? '' : self::chainAmount($order->provider_amount, (string) $order->provider_currency),
-                    (string) $order->provider_currency,
-                    $order->withdrawal_waived_at === null ? '' : gmdate('Y-m-d H:i:s', $order->withdrawal_waived_at),
-                ], ',', '"', '');
-            }
-
-            fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
@@ -188,9 +161,7 @@ class PremiumController extends AdminSettingsController
      */
     private static function chainAmount(int $units, string $symbol): string
     {
-        $token = TokenSpec::game();
-
-        return $token !== null && $symbol === $token->symbol ? $token->format($units) : WaxRates::format($units);
+        return TokenSpec::bySymbol($symbol)->format($units);
     }
 
     private static function int(object $row, string $field): int

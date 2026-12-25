@@ -133,6 +133,7 @@ class BotShipyardTurn
         $paid = $this->price($orders);
         $queue = implode('', array_map(static fn (array $order): string => $order[0] . ',' . $order[1] . ';', $orders));
 
+        // plundered since it was read: nothing is ordered
         DB::update(
             $this->prepareSql(
                 'UPDATE `' . PLANETS . '` SET
@@ -140,9 +141,9 @@ class BotShipyardTurn
                     `planet_metal` = `planet_metal` - ?,
                     `planet_crystal` = `planet_crystal` - ?,
                     `planet_deuterium` = `planet_deuterium` - ?
-                WHERE `planet_id` = ?;'
+                WHERE `planet_id` = ? AND `planet_metal` >= ? AND `planet_crystal` >= ? AND `planet_deuterium` >= ?;'
             ),
-            [$queue, $paid['metal'], $paid['crystal'], $paid['deuterium'], $planetId]
+            [$queue, $paid['metal'], $paid['crystal'], $paid['deuterium'], $planetId, $paid['metal'], $paid['crystal'], $paid['deuterium']]
         );
     }
 

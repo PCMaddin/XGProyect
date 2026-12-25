@@ -70,6 +70,7 @@ return [
     'insert_changelog' => 'Changelog-Einträge eingefügt',
     'insert_languages' => 'Spracheinträge eingefügt',
     'insert_options' => 'Optionen eingefügt',
+    'create_central' => 'Tabellen für Meldungen, Zahlungen und Betreiber angelegt',
     'no_logs' => 'Keine Protokolle - lade die Seite neu, um die Installation erneut zu versuchen.',
     'error_install' => 'Fehler bei der Installation! Lade die Seite neu, um es erneut zu versuchen!',
     'tables_not_empty' => 'In dieser Datenbank gibt es bereits Tabellen mit diesem Präfix (ohne Präfix: überhaupt Tabellen). Es wurde nichts verändert. Nimm eine leere Datenbank oder ein anderes Präfix, oder lösche die Tabellen selbst, wenn du sie nicht mehr brauchst.',

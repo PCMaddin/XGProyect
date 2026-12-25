@@ -78,11 +78,20 @@ class Fleet4FriendsMysqlTest extends MysqlTestCase
             'fleet_end_time' => $arrival + 1000, 'fleet_end_stay' => 0, 'fleet_end_galaxy' => 1, 'fleet_end_system' => 2, 'fleet_end_planet' => 3, 'fleet_end_type' => 1, 'fleet_group' => 7, 'fleet_mess' => 0, 'fleet_creation' => 0,
         ]);
         $controller = app(Fleet4Controller::class);
+        $data = new ReflectionProperty($controller, 'fleetData');
         $sync = new ReflectionMethod($controller, 'syncAcsGroupTimes');
+        $times = static function (int $start, int $end) use ($controller, $data, $sync): mixed {
+            $data->setValue($controller, ['fleet_start_time' => $start, 'fleet_end_time' => $end]);
+            $sync->invoke($controller, 7);
 
-        $this->assertSame([$arrival + 500, $arrival + 3000], $sync->invoke($controller, 7, $arrival + 500, $arrival + 3000));
+            return $data->getValue($controller);
+        };
+
         // a faster one waits for the group
-        $this->assertSame([$arrival, $arrival + 400], $sync->invoke($controller, 7, $arrival - 400, $arrival));
+        $this->assertSame(['fleet_start_time' => $arrival, 'fleet_end_time' => $arrival + 400], $times($arrival - 400, $arrival));
+        $this->assertSame(['fleet_start_time' => $arrival + 500, 'fleet_end_time' => $arrival + 3000], $times($arrival + 500, $arrival + 3000));
+        // the group waits for the slower one, and flies home as long as before
+        $this->assertSame([$arrival + 500, $arrival + 1500], array_map(intval(...), array_values((array) DB::table('fleets')->first(['fleet_start_time', 'fleet_end_time']))));
     }
 
     /**

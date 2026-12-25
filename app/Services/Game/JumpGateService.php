@@ -135,7 +135,7 @@ class JumpGateService
         $currentIndex = 1;
 
         for ($ship = 200; $ship < 250; $ship++) {
-            $resourceKey = $this->registry->has($ship) ? $this->registry->get($ship)->getName() : '';
+            $resourceKey = $this->canJump($ship) ? $this->registry->get($ship)->getName() : '';
 
             if ($resourceKey === '' || self::asInt($this->planet[$resourceKey] ?? 0) <= 0) {
                 continue;
@@ -152,6 +152,14 @@ class JumpGateService
         }
 
         return $ships;
+    }
+
+    /**
+     * Ships that fly: not solar satellites and crawlers.
+     */
+    private function canJump(int $ship): bool
+    {
+        return ($this->registry->findShip($ship)?->getSpeed() ?? 0) > 0;
     }
 
     /**
@@ -266,7 +274,7 @@ class JumpGateService
         $moves = [];
 
         foreach ($ships as $ship => $shipCount) {
-            if ($ship < 200 || $ship >= 300 || !$this->registry->has($ship)) {
+            if (!$this->canJump($ship)) {
                 continue;
             }
 

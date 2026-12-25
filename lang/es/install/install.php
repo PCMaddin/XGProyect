@@ -70,6 +70,7 @@ return [
     'insert_changelog' => 'Registros de cambios insertados',
     'insert_languages' => 'Registros de idiomas insertados',
     'insert_options' => 'Registros de opciones insertados',
+    'create_central' => 'Tablas para informes, pagos y operadores creadas',
     'no_logs' => 'Sin registros - debes refrescar la página para volver a intentarlo.',
     'error_install' => '¡Se produjo un error al instalar la base de datos! Puedes reintentar recargando la página.',
     'tables_not_empty' => 'Esta base de datos ya contiene tablas con este prefijo (sin prefijo: cualquier tabla). No se ha cambiado nada. Usa una base de datos vacía u otro prefijo, o elimina tú las tablas si ya no las necesitas.',

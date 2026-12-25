@@ -6,10 +6,11 @@ namespace App\Services\Game;
 
 use App\Core\GameObjects\GameObjectInterface;
 use App\Core\GameObjects\GameObjectRegistry;
-use App\Libraries\UpdatesLibrary;
+use App\Models\BuildingQueue;
 use App\Models\Fleets;
 use App\Models\Planets;
 use App\Models\Preferences;
+use App\Models\ResearchQueue;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +22,7 @@ class VacationModeService
 {
     public function __construct(
         private GameObjectRegistry $registry,
+        private PlanetUpkeep $upkeep,
     ) {
     }
 
@@ -36,20 +38,35 @@ class VacationModeService
 
     /**
      * A fleet is underway, or a building, research or shipyard order runs.
+     * Only what still runs: an order finished on a colony not looked at
+     * since, or one of an abandoned planet, kept the player from it.
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
     public function isEmpireActive(User $user): bool
     {
-        return Fleets::where('fleet_owner', $user->id)->exists() ||
-            Planets::where('planet_user_id', $user->id)
-                ->where(function ($query): void {
-                    $query->where('planet_b_building', '<>', 0)
-                        ->orWhere('planet_b_tech', '<>', 0)
-                        ->orWhere('planet_b_hangar', '<>', 0)
-                        ->orWhere('planet_b_hangar_id', '<>', '');
-                })
-                ->exists();
+        if (Fleets::where('fleet_owner', $user->id)->exists()) {
+            return true;
+        }
+
+        $planets = Planets::where('planet_user_id', $user->id)->where('planet_destroyed', 0);
+        $now = time();
+
+        if (BuildingQueue::whereIn('planet_id', (clone $planets)->select('planet_id'))->where('end_time', '>', $now)->exists() ||
+            ResearchQueue::where('user_id', $user->id)->where('end_time', '>', $now)->exists()) {
+            return true;
+        }
+
+        $shipyards = (clone $planets)->where('planet_b_hangar_id', '<>', '');
+
+        if ($shipyards->doesntExist()) {
+            return false;
+        }
+
+        // what the shipyards finished meanwhile
+        $this->upkeep->settleAll($user->id);
+
+        return $shipyards->exists();
     }
 
     /**
@@ -76,40 +93,12 @@ class VacationModeService
         }
 
         DB::transaction(function () use ($user, $preferences): void {
-            $this->settleProduction($user);
+            // a colony not looked at for a day lost that day: its mines would
+            // count from the last look with the 0 % set here
+            $this->upkeep->settleAll($user->id);
             $preferences->update(['preference_vacation_mode' => time()]);
             Planets::where('planet_user_id', $user->id)->update($this->producerPercents(0));
         });
-    }
-
-    /**
-     * What every planet produced until now: a colony not looked at for a day
-     * lost that day, as its mines count from the last look with the 0 % set
-     * here.
-     *
-     * @SuppressWarnings("PHPMD.StaticAccess")
-     */
-    private function settleProduction(User $user): void
-    {
-        $owner = (array) DB::table('users AS u')
-            ->join('research AS r', 'r.research_user_id', '=', 'u.id')
-            ->join('premium AS pr', 'pr.premium_user_id', '=', 'u.id')
-            ->join('preferences AS pref', 'pref.preference_user_id', '=', 'u.id')
-            ->leftJoin('alliance AS a', 'a.alliance_id', '=', 'u.ally_id')
-            ->where('u.id', $user->id)
-            ->first(['u.*', 'r.*', 'pr.*', 'pref.preference_vacation_mode', 'a.alliance_class']);
-
-        $planets = DB::table('planets AS p')
-            ->join('buildings AS b', 'b.building_planet_id', '=', 'p.planet_id')
-            ->join('defenses AS d', 'd.defense_planet_id', '=', 'p.planet_id')
-            ->join('ships AS s', 's.ship_planet_id', '=', 'p.planet_id')
-            ->where('p.planet_user_id', $user->id)
-            ->get();
-
-        foreach ($owner === [] ? [] : $planets as $planet) {
-            $row = (array) $planet;
-            UpdatesLibrary::updatePlanetResources($owner, $row, time());
-        }
     }
 
     /**

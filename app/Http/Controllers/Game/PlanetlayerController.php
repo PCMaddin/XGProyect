@@ -155,6 +155,9 @@ class PlanetlayerController extends BaseController
             Functions::popupMessage(__('game/planetlayer.rename_error'), self::REDIRECT_TARGET, 3);
         }
 
+        // as long as the form allows: longer ones broke the lists of others
+        $newName = trim(substr($newName, 0, 20));
+
         if ($newName === '') {
             return;
         }

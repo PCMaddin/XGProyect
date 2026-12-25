@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Instances;
 
-use App\Services\Operators\DumpShell;
-use App\Services\Operators\OffsiteBackup;
 use App\Services\Security\PlayerTrail;
 use App\Services\Security\Suspicions;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Throwable;
 
 /**
  * Closed universes for good (xgp:instance:archive): the database is dumped
@@ -20,6 +20,8 @@ use RuntimeException;
  * dropped. The universe stays in the registry as archived: the lobby keeps
  * its hall of fame (that lives in the base database). unarchive() brings
  * the database back under its old name, the universe closed again.
+ *
+ * @SuppressWarnings("PHPMD.StaticAccess")
  */
 class UniverseArchive
 {
@@ -27,8 +29,7 @@ class UniverseArchive
 
     public function __construct(
         private InstanceRegistry $registry,
-        private OffsiteBackup $backup,
-        private DumpShell $shell,
+        private ArchiveStore $store,
     ) {
     }
 
@@ -89,15 +90,83 @@ class UniverseArchive
             throw new RuntimeException('The database ' . $database . ' holds no tables: nothing to archive.');
         }
 
-        $this->dropTrails($instance, $now);
-        $where = $file === null ? $this->toRepository($database, $instance->slug, $tables) : $this->toFile($database, $file, $tables);
+        return ServerLock::run(self::lock($instance), fn (): string => $this->dumpAndDrop($instance, $database, $tables, $now, $file))
+            ?? throw new RuntimeException($instance->slug . ' is being archived already.');
+    }
+
+    /**
+     * Runs cut off before the dump was safe (a reboot, a deployment): the
+     * universe stood there as archived, its database was in no nightly
+     * backup any more, and no later run took it up. They are closed again.
+     *
+     * @return list<string> their names
+     */
+    public function recover(): array
+    {
+        $recovered = [];
+
+        foreach ($this->registry->all() as $instance) {
+            if ($instance->status === Instance::ARCHIVED && $instance->archive === '' && $this->tables(self::name($instance->database)) > 0 &&
+                ServerLock::run(self::lock($instance), fn (): bool => self::release($instance)) === true) {
+                $recovered[] = $instance->slug;
+            }
+        }
+
+        return $recovered;
+    }
+
+    private function dumpAndDrop(Instance $instance, string $database, int $tables, int $now, ?string $file): string
+    {
+        // archived before the dump: a refund that arrived while it ran was
+        // written into the database that is dropped next. And before
+        // anything is deleted: it may have been opened again meanwhile
+        if (!self::claim($instance)) {
+            throw new RuntimeException($instance->slug . ' is no longer closed, or plays in another database now.');
+        }
+
+        try {
+            $this->dropTrails($instance, $now);
+            $where = $this->store->save($database, $instance->slug, $tables, $file);
+        } catch (Throwable $e) {
+            self::release($instance);
+
+            throw $e;
+        }
 
         // first the registry (the dump is safe), then the database: should
         // dropping fail, the data is there twice, never nowhere
-        $this->registry->update($instance->slug, ['status' => Instance::ARCHIVED, 'archived_at' => $now, 'archive' => $where]);
+        $this->registry->update($instance->slug, ['archived_at' => $now, 'archive' => $where]);
         DB::connection(InstanceRegistry::CONNECTION)->statement('DROP DATABASE `' . $database . '`');
 
         return $where;
+    }
+
+    /**
+     * Closed to archived, for one run only: from now on payments and pages
+     * leave its database alone.
+     */
+    private static function claim(Instance $instance): bool
+    {
+        return self::row($instance)->where('status', Instance::CLOSED)->where('database', $instance->database)
+            ->update(['status' => Instance::ARCHIVED, 'archive' => '']) === 1;
+    }
+
+    /**
+     * Closed again: the claim came to nothing, no dump is safe.
+     */
+    private static function release(Instance $instance): bool
+    {
+        return self::row($instance)->where('status', Instance::ARCHIVED)->where('archive', '')->update(['status' => Instance::CLOSED]) === 1;
+    }
+
+    private static function row(Instance $instance): Builder
+    {
+        return DB::connection(InstanceRegistry::CONNECTION)->table('instances')->where('slug', $instance->slug);
+    }
+
+    private static function lock(Instance $instance): string
+    {
+        return 'xgp_archive_' . $instance->slug;
     }
 
     /**
@@ -112,14 +181,12 @@ class UniverseArchive
             throw new RuntimeException($instance->slug . ' is not archived.');
         }
 
-        $database = self::name($instance->database);
-        [$kind, $place] = array_pad(explode(':', $instance->archive, 2), 2, '');
+        // a run cut off before the dump was safe: the database is there still
+        if ($instance->archive === '' && in_array($instance->slug, $this->recover(), true)) {
+            return;
+        }
 
-        match ($kind) {
-            'restic' => $this->backup->restore($database, $database, $place),
-            'file' => $this->fromFile($place, $database),
-            default => throw new RuntimeException('Where the archive of ' . $instance->slug . ' lies is not known.'),
-        };
+        $this->store->load($instance->archive, self::name($instance->database));
 
         // closed as of now: with the old day the scheduler archived it again
         // the same night
@@ -150,134 +217,12 @@ class UniverseArchive
         return is_string($base) && strcasecmp($base, $database) === 0;
     }
 
-    /**
-     * @throws RuntimeException
-     */
-    private function toRepository(string $database, string $slug, int $tables): string
-    {
-        if (!$this->backup->configured()) {
-            throw new RuntimeException('No backup server (XGP_BACKUP_REPOSITORY, XGP_BACKUP_PASSWORD): archive into a file with --file=.');
-        }
-
-        $this->shell->openRepository();
-        $output = $this->shell->run(DumpShell::DUMP . ' | "$RESTIC" backup --stdin --stdin-filename "$DB.sql" --tag xgp-archive --tag "db:$DB" --tag "universe:$SLUG" --host xgproyect --json', [
-            'DB' => $database,
-            'SLUG' => $slug,
-        ]);
-        $snapshot = self::snapshotId($output);
-        $found = $this->shell->run('"$RESTIC" dump "$SNAPSHOT" "/$DB.sql" | grep -c "^CREATE TABLE" || true', ['DB' => $database, 'SNAPSHOT' => $snapshot]);
-        self::check($database, $tables, $found);
-
-        return 'restic:' . $snapshot;
-    }
-
-    /**
-     * @throws RuntimeException
-     */
-    private function toFile(string $database, string $file, int $tables): string
-    {
-        if ($file === '' || file_exists($file) || !is_dir(dirname($file))) {
-            throw new RuntimeException('The file must be new, in a folder that exists: ' . $file);
-        }
-
-        // the web server serves everything under public/: the whole universe would be a download
-        if (str_starts_with((string) realpath(dirname($file)) . DIRECTORY_SEPARATOR, (string) realpath(public_path()) . DIRECTORY_SEPARATOR)) {
-            throw new RuntimeException('Not under public/, the web server would serve it: ' . $file);
-        }
-
-        if (self::goesWithTheContainer(dirname($file))) {
-            throw new RuntimeException('Not in the container itself, the file would be gone with the next update: name one under ' . storage_path('app/backups') . '.');
-        }
-
-        $this->shell->run(DumpShell::DUMP . ' | gzip > "$FILE"', ['DB' => $database, 'FILE' => $file]);
-        $found = $this->shell->run('gzip -dc "$FILE" | grep -c "^CREATE TABLE" || true', ['FILE' => $file]);
-        self::check($database, $tables, $found);
-
-        return 'file:' . realpath($file);
-    }
-
-    /**
-     * In Docker only what is mounted outlives the container; its own files
-     * lie on the same device as its root.
-     */
-    public static function goesWithTheContainer(string $folder, string $mark = '/.dockerenv', string $root = '/'): bool
-    {
-        $of = stat($folder);
-        $own = stat($root);
-
-        return is_file($mark) && $of !== false && $own !== false && $of['dev'] === $own['dev'];
-    }
-
-    /**
-     * @throws RuntimeException
-     */
-    private function fromFile(string $file, string $database): void
-    {
-        if (!is_file($file)) {
-            throw new RuntimeException('The archive file is missing: ' . $file);
-        }
-
-        $this->create($database);
-
-        try {
-            $this->shell->run('gzip -dc "$FILE" | ' . DumpShell::LOAD, ['FILE' => $file, 'INTO' => $database]);
-        } catch (RuntimeException $e) {
-            // a half database would block the next try ("exists already")
-            DB::connection(InstanceRegistry::CONNECTION)->statement('DROP DATABASE `' . $database . '`');
-
-            throw $e;
-        }
-    }
-
-    /**
-     * @throws RuntimeException
-     */
-    private function create(string $database): void
-    {
-        $base = DB::connection(InstanceRegistry::CONNECTION);
-
-        // raw: the table prefix must not reach information_schema
-        if ($base->select('SELECT 1 FROM information_schema.schemata WHERE schema_name = ?', [$database]) !== []) {
-            throw new RuntimeException('The database ' . $database . ' exists already.');
-        }
-
-        $base->statement('CREATE DATABASE `' . $database . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
-    }
-
     private function tables(string $database): int
     {
         $row = DB::connection(InstanceRegistry::CONNECTION)
             ->selectOne("SELECT COUNT(*) AS tables FROM information_schema.tables WHERE table_schema = ? AND table_type = 'BASE TABLE'", [$database]);
 
         return is_object($row) && is_numeric($row->tables ?? null) ? (int) $row->tables : 0;
-    }
-
-    /**
-     * @throws RuntimeException
-     */
-    private static function check(string $database, int $tables, string $found): void
-    {
-        if ((int) trim($found) !== $tables) {
-            throw new RuntimeException('The dump of ' . $database . ' holds ' . (int) trim($found) . ' of ' . $tables . ' tables: the database was not dropped.');
-        }
-    }
-
-    /**
-     * The id restic prints in the summary of `backup --json`.
-     *
-     * @throws RuntimeException
-     */
-    private static function snapshotId(string $output): string
-    {
-        foreach (array_reverse(explode("\n", trim($output))) as $line) {
-            $message = json_decode($line, true);
-
-            if (is_array($message) && ($message['message_type'] ?? null) === 'summary' && is_string($message['snapshot_id'] ?? null)) {
-                return $message['snapshot_id'];
-            }
-        }
-
-        throw new RuntimeException('restic did not name the snapshot.');
     }
 
     /**

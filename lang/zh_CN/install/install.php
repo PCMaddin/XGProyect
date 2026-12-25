@@ -70,6 +70,7 @@ return [
     'insert_changelog' => '更新日志记录已插入',
     'insert_languages' => '语言记录已插入',
     'insert_options' => '选项记录已插入',
+    'create_central' => '已创建举报、支付和运营者的数据表',
     'no_logs' => '没有日志 - 需要刷新页面重新尝试安装。',
     'error_install' => '游戏安装出错！请刷新页面重试！',
     'tables_not_empty' => '此数据库中已有使用此前缀的数据表（没有前缀时：任何数据表）。没有做任何更改。请使用空数据库或其他前缀；如果不再需要这些数据表，请自行删除。',

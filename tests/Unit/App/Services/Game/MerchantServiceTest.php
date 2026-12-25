@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Game;
 
+use App\Services\SettingsService;
 use App\Models\Options;
 use App\Services\Game\Formulas\ProductionService;
 use App\Services\Game\MerchantService;
@@ -176,5 +177,23 @@ class MerchantServiceTest extends DatabaseTestCase
         $this->assertSame(['tr_no_merchant', ''], $this->merchant()->exchange(self::USER, self::PLANET, ['crystal' => 600]));
         $this->assertSame(2, $reads);
         $this->assertSame([100000, 1000, 0], $this->resources());
+    }
+
+    /**
+     * Regression: with a rate emptied in the admin area the merchant gave
+     * his resources away.
+     */
+    public function testNothingIsExchangedWithoutARate(): void
+    {
+        $this->assertNull($this->merchant()->call(self::USER, 'metal'));
+        Options::where('name', 'merchant_crystal_multiplier')->update(['value' => '0']);
+        $this->refreshApplicationSettings();
+
+        $this->assertSame('tr_no_merchant', $this->merchant()->exchange(self::USER, self::PLANET, ['crystal' => 1000])[0] ?? null);
+    }
+
+    private function refreshApplicationSettings(): void
+    {
+        $this->app->forgetInstance(SettingsService::class);
     }
 }

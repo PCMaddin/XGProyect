@@ -1,7 +1,7 @@
 {
     "rapid fire, seed 1": {
-        "report": "80af3908470dace529aaff605a82b0a1",
-        "reportLength": 8841,
+        "report": "93d51f1006cd99f942b5a26106a76d33",
+        "reportLength": 8839,
         "rounds": 2,
         "result": [
             true,
@@ -13,8 +13,12 @@
                 "10": {
                     "Ship": {
                         "204": [
-                            387000,
-                            129000
+                            327000,
+                            109000
+                        ],
+                        "206": [
+                            20000,
+                            7000
                         ]
                     }
                 }
@@ -53,21 +57,21 @@
             ]
         },
         "totalLost": [
-            516000,
+            463000,
             312000
         ],
         "debris": [
             [
-                116100.0,
-                38700.0
+                104100.0,
+                34800.0
             ],
             [
                 309000.0,
                 3000.0
             ],
             [
-                425100.0,
-                41700.0
+                413100.0,
+                37800.0
             ]
         ],
         "moonProb": 4,
@@ -88,7 +92,7 @@
             }
         ],
         "afterBattle": [
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 100% Shields: 80% Armour: 90%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Light Fighter<\/th>\n                                                    <th>Cruiser<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>71<\/th>\n                                                    <th>50<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 100% Shields: 80% Armour: 90%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Light Fighter<\/th>\n                                                    <th>Cruiser<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>91<\/th>\n                                                    <th>49<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
             "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 70% Shields: 70% Armour: 70%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>350<\/th>\n                                                    <th>14<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "repaired": [
@@ -106,7 +110,7 @@
         "nextRandom": 896155243
     },
     "rapid fire, seed 2": {
-        "report": "68d0bff38e1b1dbfe823d183e12c6679",
+        "report": "d3927f93d862092cee8a5bfd431cefa7",
         "reportLength": 8841,
         "rounds": 2,
         "result": [
@@ -119,8 +123,8 @@
                 "10": {
                     "Ship": {
                         "204": [
-                            402000,
-                            134000
+                            408000,
+                            136000
                         ]
                     }
                 }
@@ -159,21 +163,21 @@
             ]
         },
         "totalLost": [
-            536000,
+            544000,
             312000
         ],
         "debris": [
             [
-                120600.0,
-                40200.0
+                122400.0,
+                40800.0
             ],
             [
                 309000.0,
                 3000.0
             ],
             [
-                429600.0,
-                43200.0
+                431400.0,
+                43800.0
             ]
         ],
         "moonProb": 4,
@@ -194,7 +198,7 @@
             }
         ],
         "afterBattle": [
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 100% Shields: 80% Armour: 90%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Light Fighter<\/th>\n                                                    <th>Cruiser<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>66<\/th>\n                                                    <th>50<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 100% Shields: 80% Armour: 90%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Light Fighter<\/th>\n                                                    <th>Cruiser<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>64<\/th>\n                                                    <th>50<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
             "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 70% Shields: 70% Armour: 70%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>350<\/th>\n                                                    <th>14<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "repaired": [
@@ -277,8 +281,8 @@
         "nextRandom": 1394026236
     },
     "several players, seed 4": {
-        "report": "99897f4696e671af0f75b4198cea2b22",
-        "reportLength": 40464,
+        "report": "43fec4780620e5e8e55aa5cbe2f72b80",
+        "reportLength": 39780,
         "rounds": 6,
         "result": [
             false,
@@ -290,8 +294,12 @@
                 "10": {
                     "Ship": {
                         "207": [
-                            1215000,
-                            405000
+                            1170000,
+                            390000
+                        ],
+                        "218": [
+                            85000,
+                            55000
                         ]
                     }
                 },
@@ -312,8 +320,8 @@
                             320000
                         ],
                         "211": [
-                            550000,
-                            275000
+                            500000,
+                            250000
                         ]
                     }
                 }
@@ -324,38 +332,12 @@
                 {
                     "Defense": {
                         "401": [
-                            178000,
+                            180000,
                             0
                         ],
                         "403": [
                             72000,
                             24000
-                        ]
-                    }
-                }
-            ],
-            "3": {
-                "20": {
-                    "Ship": {
-                        "206": [
-                            1180000,
-                            413000
-                        ]
-                    }
-                }
-            }
-        },
-        "defendersLostUnitsWithoutRepair": {
-            "2": [
-                {
-                    "Defense": {
-                        "401": [
-                            590000,
-                            0
-                        ],
-                        "403": [
-                            234000,
-                            78000
                         ],
                         "406": [
                             50000,
@@ -368,32 +350,74 @@
                 "20": {
                     "Ship": {
                         "206": [
-                            1180000,
-                            413000
+                            1200000,
+                            420000
+                        ],
+                        "213": [
+                            360000,
+                            300000
+                        ]
+                    }
+                }
+            }
+        },
+        "defendersLostUnitsWithoutRepair": {
+            "2": [
+                {
+                    "Defense": {
+                        "401": [
+                            600000,
+                            0
+                        ],
+                        "403": [
+                            240000,
+                            80000
+                        ],
+                        "406": [
+                            150000,
+                            150000
+                        ],
+                        "407": [
+                            10000,
+                            10000
+                        ]
+                    }
+                }
+            ],
+            "3": {
+                "20": {
+                    "Ship": {
+                        "206": [
+                            1200000,
+                            420000
+                        ],
+                        "213": [
+                            360000,
+                            300000
                         ]
                     }
                 }
             }
         },
         "totalLost": [
-            3725000,
-            1867000
+            3730000,
+            2656000
         ],
         "debris": [
             [
-                745500.0,
-                372000.0
+                742500.0,
+                376500.0
             ],
             [
-                616200.0,
-                162300.0
+                768000.0,
+                288000.0
             ],
             [
-                1361700.0,
-                534300.0
+                1510500.0,
+                664500.0
             ]
         ],
-        "moonProb": 18,
+        "moonProb": 20,
         "tech": [
             {
                 "1": [
@@ -421,12 +445,12 @@
             }
         ],
         "afterBattle": [
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 120% Shields: 110% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship<\/th>\n                                                    <th>Reaper<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>3<\/th>\n                                                    <th>10<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player4 [1:2:4]<br>\n            Weapons: 90% Shields: 90% Armour: 100%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Bomber<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>4<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 110% Shields: 100% Armour: 110%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Heavy Laser<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                                    <th>Small Shield Dome<\/th>\n                                                    <th>Large Shield Dome<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>211<\/th>\n                                                    <th>28<\/th>\n                                                    <th>5<\/th>\n                                                    <th>1<\/th>\n                                                    <th>1<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player3 [1:2:3]<br>\n            Weapons: 100% Shields: 100% Armour: 100%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Cruiser<\/th>\n                                                    <th>Destroyer<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>1<\/th>\n                                                    <th>8<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 120% Shields: 110% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship<\/th>\n                                                    <th>Reaper<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>4<\/th>\n                                                    <th>9<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player4 [1:2:4]<br>\n            Weapons: 90% Shields: 90% Armour: 100%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Bomber<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>5<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 110% Shields: 100% Armour: 110%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Plasma Turret<\/th>\n                                                    <th>Large Shield Dome<\/th>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Heavy Laser<\/th>\n                                                    <th>Small Shield Dome<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>4<\/th>\n                                                    <th>1<\/th>\n                                                    <th>210<\/th>\n                                                    <th>28<\/th>\n                                                    <th>1<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player3 [1:2:3]<br>\n            Weapons: 100% Shields: 100% Armour: 100%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Destroyer<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>2<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "repaired": [
             "",
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 110% Shields: 100% Armour: 110%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Heavy Laser<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>206<\/th>\n                                                    <th>27<\/th>\n                                                    <th>1<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 110% Shields: 100% Armour: 110%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Heavy Laser<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                                    <th>Small Shield Dome<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>210<\/th>\n                                                    <th>28<\/th>\n                                                    <th>2<\/th>\n                                                    <th>1<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "ids": [
             [
@@ -438,11 +462,11 @@
                 3
             ]
         ],
-        "nextRandom": 2141908754
+        "nextRandom": 1397421478
     },
     "several players, seed 5": {
-        "report": "eae8a70938621b42143b30e3783f26b1",
-        "reportLength": 40326,
+        "report": "c6e83e89875a8db25e5c0687793404ca",
+        "reportLength": 39779,
         "rounds": 6,
         "result": [
             false,
@@ -454,8 +478,12 @@
                 "10": {
                     "Ship": {
                         "207": [
-                            1215000,
-                            405000
+                            1170000,
+                            390000
+                        ],
+                        "218": [
+                            85000,
+                            55000
                         ]
                     }
                 },
@@ -476,8 +504,8 @@
                             320000
                         ],
                         "211": [
-                            550000,
-                            275000
+                            500000,
+                            250000
                         ]
                     }
                 }
@@ -488,12 +516,16 @@
                 {
                     "Defense": {
                         "401": [
-                            178000,
+                            180000,
                             0
                         ],
                         "403": [
-                            66000,
-                            22000
+                            72000,
+                            24000
+                        ],
+                        "406": [
+                            50000,
+                            50000
                         ]
                     }
                 }
@@ -502,8 +534,12 @@
                 "20": {
                     "Ship": {
                         "206": [
-                            1180000,
-                            413000
+                            1200000,
+                            420000
+                        ],
+                        "213": [
+                            360000,
+                            300000
                         ]
                     }
                 }
@@ -514,12 +550,20 @@
                 {
                     "Defense": {
                         "401": [
-                            594000,
+                            600000,
                             0
                         ],
                         "403": [
-                            228000,
-                            76000
+                            240000,
+                            80000
+                        ],
+                        "406": [
+                            150000,
+                            150000
+                        ],
+                        "407": [
+                            10000,
+                            10000
                         ]
                     }
                 }
@@ -528,32 +572,36 @@
                 "20": {
                     "Ship": {
                         "206": [
-                            1180000,
-                            413000
+                            1200000,
+                            420000
+                        ],
+                        "213": [
+                            360000,
+                            300000
                         ]
                     }
                 }
             }
         },
         "totalLost": [
-            3725000,
-            1859000
+            3730000,
+            2656000
         ],
         "debris": [
             [
-                745500.0,
-                372000.0
+                742500.0,
+                376500.0
             ],
             [
-                600600.0,
-                146700.0
+                768000.0,
+                288000.0
             ],
             [
-                1346100.0,
-                518700.0
+                1510500.0,
+                664500.0
             ]
         ],
-        "moonProb": 18,
+        "moonProb": 20,
         "tech": [
             {
                 "1": [
@@ -581,12 +629,12 @@
             }
         ],
         "afterBattle": [
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 120% Shields: 110% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship<\/th>\n                                                    <th>Reaper<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>3<\/th>\n                                                    <th>10<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player4 [1:2:4]<br>\n            Weapons: 90% Shields: 90% Armour: 100%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Bomber<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>4<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 110% Shields: 100% Armour: 110%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Heavy Laser<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                                    <th>Small Shield Dome<\/th>\n                                                    <th>Large Shield Dome<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>211<\/th>\n                                                    <th>29<\/th>\n                                                    <th>5<\/th>\n                                                    <th>1<\/th>\n                                                    <th>1<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player3 [1:2:3]<br>\n            Weapons: 100% Shields: 100% Armour: 100%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Cruiser<\/th>\n                                                    <th>Destroyer<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>1<\/th>\n                                                    <th>8<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 120% Shields: 110% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship<\/th>\n                                                    <th>Reaper<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>4<\/th>\n                                                    <th>9<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player4 [1:2:4]<br>\n            Weapons: 90% Shields: 90% Armour: 100%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Bomber<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>5<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 110% Shields: 100% Armour: 110%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Plasma Turret<\/th>\n                                                    <th>Large Shield Dome<\/th>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Heavy Laser<\/th>\n                                                    <th>Small Shield Dome<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>4<\/th>\n                                                    <th>1<\/th>\n                                                    <th>210<\/th>\n                                                    <th>28<\/th>\n                                                    <th>1<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player3 [1:2:3]<br>\n            Weapons: 100% Shields: 100% Armour: 100%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Destroyer<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>2<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "repaired": [
             "",
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 110% Shields: 100% Armour: 110%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Heavy Laser<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>208<\/th>\n                                                    <th>27<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 110% Shields: 100% Armour: 110%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Heavy Laser<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                                    <th>Small Shield Dome<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>210<\/th>\n                                                    <th>28<\/th>\n                                                    <th>2<\/th>\n                                                    <th>1<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "ids": [
             [
@@ -598,10 +646,10 @@
                 3
             ]
         ],
-        "nextRandom": 1400740846
+        "nextRandom": 1985661640
     },
     "death stars, seed 6": {
-        "report": "77a9e922695862b5647cd93e98ea95d4",
+        "report": "3462c6a6b5c91d3c1b7c2af2d1fb7ae1",
         "reportLength": 19517,
         "rounds": 5,
         "result": [
@@ -630,7 +678,7 @@
                 {
                     "Defense": {
                         "401": [
-                            232000,
+                            234000,
                             0
                         ],
                         "402": [
@@ -664,12 +712,12 @@
                 {
                     "Defense": {
                         "401": [
-                            772000,
+                            780000,
                             0
                         ],
                         "402": [
-                            288000,
-                            96000
+                            291000,
+                            97000
                         ],
                         "404": [
                             740000,
@@ -695,7 +743,7 @@
         },
         "totalLost": [
             20200000,
-            1353000
+            1355000
         ],
         "debris": [
             [
@@ -703,12 +751,12 @@
                 2700000.0
             ],
             [
-                703800.0,
-                308700.0
+                707100.0,
+                309000.0
             ],
             [
-                4063800.0,
-                3008700.0
+                4067100.0,
+                3009000.0
             ]
         ],
         "moonProb": 20,
@@ -730,11 +778,11 @@
         ],
         "afterBattle": [
             "",
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 120% Shields: 120% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship<\/th>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                                    <th>Gauss Cannon<\/th>\n                                                    <th>Ion Cannon<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>42<\/th>\n                                                    <th>1884<\/th>\n                                                    <th>942<\/th>\n                                                    <th>189<\/th>\n                                                    <th>95<\/th>\n                                                    <th>19<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 120% Shields: 120% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship<\/th>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                                    <th>Gauss Cannon<\/th>\n                                                    <th>Ion Cannon<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>42<\/th>\n                                                    <th>1883<\/th>\n                                                    <th>942<\/th>\n                                                    <th>189<\/th>\n                                                    <th>95<\/th>\n                                                    <th>19<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "repaired": [
             "",
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 120% Shields: 120% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                                    <th>Gauss Cannon<\/th>\n                                                    <th>Ion Cannon<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>270<\/th>\n                                                    <th>134<\/th>\n                                                    <th>26<\/th>\n                                                    <th>13<\/th>\n                                                    <th>2<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 120% Shields: 120% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                                    <th>Gauss Cannon<\/th>\n                                                    <th>Ion Cannon<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>273<\/th>\n                                                    <th>136<\/th>\n                                                    <th>26<\/th>\n                                                    <th>13<\/th>\n                                                    <th>2<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "ids": [
             [
@@ -747,7 +795,7 @@
         "nextRandom": 1797247518
     },
     "death stars, seed 7": {
-        "report": "afaa6e5855b248be30d6f01624551959",
+        "report": "fbd0b3200ee77948c7cb358fa0dd4670",
         "reportLength": 19517,
         "rounds": 5,
         "result": [
@@ -776,12 +824,12 @@
                 {
                     "Defense": {
                         "401": [
-                            226000,
+                            240000,
                             0
                         ],
                         "402": [
-                            84000,
-                            28000
+                            90000,
+                            30000
                         ],
                         "404": [
                             220000,
@@ -798,8 +846,8 @@
                     },
                     "Ship": {
                         "207": [
-                            405000,
-                            135000
+                            360000,
+                            120000
                         ]
                     }
                 }
@@ -810,30 +858,30 @@
                 {
                     "Defense": {
                         "401": [
-                            750000,
+                            802000,
                             0
                         ],
                         "402": [
-                            282000,
-                            94000
+                            298500,
+                            99500
                         ],
                         "404": [
-                            700000,
-                            525000
+                            760000,
+                            570000
                         ],
                         "405": [
                             36000,
                             108000
                         ],
                         "406": [
-                            100000,
-                            100000
+                            150000,
+                            150000
                         ]
                     },
                     "Ship": {
                         "207": [
-                            405000,
-                            135000
+                            360000,
+                            120000
                         ]
                     }
                 }
@@ -841,7 +889,7 @@
         },
         "totalLost": [
             20200000,
-            1403000
+            1365000
         ],
         "debris": [
             [
@@ -849,12 +897,12 @@
                 2700000.0
             ],
             [
-                681900.0,
-                288600.0
+                721950.0,
+                314250.0
             ],
             [
-                4041900.0,
-                2988600.0
+                4081950.0,
+                3014250.0
             ]
         ],
         "moonProb": 20,
@@ -876,11 +924,11 @@
         ],
         "afterBattle": [
             "",
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 120% Shields: 120% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship<\/th>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                                    <th>Gauss Cannon<\/th>\n                                                    <th>Ion Cannon<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>41<\/th>\n                                                    <th>1887<\/th>\n                                                    <th>944<\/th>\n                                                    <th>189<\/th>\n                                                    <th>95<\/th>\n                                                    <th>19<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 120% Shields: 120% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Battleship<\/th>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                                    <th>Gauss Cannon<\/th>\n                                                    <th>Ion Cannon<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>42<\/th>\n                                                    <th>1880<\/th>\n                                                    <th>940<\/th>\n                                                    <th>189<\/th>\n                                                    <th>95<\/th>\n                                                    <th>19<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "repaired": [
             "",
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 120% Shields: 120% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                                    <th>Gauss Cannon<\/th>\n                                                    <th>Ion Cannon<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>262<\/th>\n                                                    <th>132<\/th>\n                                                    <th>24<\/th>\n                                                    <th>13<\/th>\n                                                    <th>1<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 120% Shields: 120% Armour: 120%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                                    <th>Gauss Cannon<\/th>\n                                                    <th>Ion Cannon<\/th>\n                                                    <th>Plasma Turret<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>281<\/th>\n                                                    <th>139<\/th>\n                                                    <th>27<\/th>\n                                                    <th>13<\/th>\n                                                    <th>2<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "ids": [
             [
@@ -1186,8 +1234,8 @@
         "nextRandom": 1165105158
     },
     "large stacks": {
-        "report": "dd3e41d29e95b049272672d1b73ac919",
-        "reportLength": 12078,
+        "report": "f6278f0d16cf8c53f08e3d63a15a8124",
+        "reportLength": 12075,
         "rounds": 3,
         "result": [
             true,
@@ -1199,12 +1247,12 @@
                 "10": {
                     "Ship": {
                         "204": [
-                            1932000,
-                            644000
+                            1788000,
+                            596000
                         ],
                         "202": [
-                            78000,
-                            78000
+                            72000,
+                            72000
                         ]
                     }
                 }
@@ -1263,21 +1311,21 @@
             ]
         },
         "totalLost": [
-            2732000,
+            2528000,
             1790000
         ],
         "debris": [
             [
-                603000.0,
-                216600.0
+                558000.0,
+                200400.0
             ],
             [
                 1560000.0,
                 153000.0
             ],
             [
-                2163000.0,
-                369600.0
+                2118000.0,
+                353400.0
             ]
         ],
         "moonProb": 20,
@@ -1298,7 +1346,7 @@
             }
         ],
         "afterBattle": [
-            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 140% Shields: 130% Armour: 140%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Small Cargo<\/th>\n                                                    <th>Light Fighter<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>261<\/th>\n                                                    <th>4356<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
+            "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player1 [1:2:1]<br>\n            Weapons: 140% Shields: 130% Armour: 140%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Small Cargo<\/th>\n                                                    <th>Light Fighter<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>264<\/th>\n                                                    <th>4404<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>",
             "        <table class=\"lined widthFull\" style=\"width:100%;border-collapse:collapse;border: 1px #415680 solid;margin-bottom: 10px;\">\n    <tr>\n        <td style=\"text-align:center\">\n             player2 [1:2:2]<br>\n            Weapons: 130% Shields: 130% Armour: 130%        <\/td>\n    <\/tr>\n    <tr>\n        <td>\n            <table class=\"lined widthFull\" style=\"margin: 0 auto;\">\n                <thead>\n                    <tr>\n                                                    <th>Rocket Launcher<\/th>\n                                                    <th>Light Laser<\/th>\n                                            <\/tr>\n                <\/thead>\n                <tbody>\n                    <tr>\n                                                    <th>1400<\/th>\n                                                    <th>560<\/th>\n                                            <\/tr>\n                <\/tbody>\n            <\/table>\n        <\/td>\n    <\/tr>\n<\/table>"
         ],
         "repaired": [

@@ -26,6 +26,7 @@ use App\Libraries\Users;
  *
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
  */
 class BuddiesController extends BaseController
 {
@@ -138,15 +139,18 @@ class BuddiesController extends BaseController
             ? $this->asInt($buddy->buddy_sender)
             : $this->asInt($buddy->buddy_receiver);
 
-        $this->tellTheOther($buddy, $target);
-
-        DB::delete(
+        $removed = DB::delete(
             $this->prepareSql(
                 'DELETE FROM `' . BUDDY . '`
                 WHERE `buddy_id` = ? AND (`buddy_receiver` = ? OR `buddy_sender` = ?);'
             ),
             [$bid, $this->userId(), $this->userId()]
         );
+
+        // once, not with every click at the same moment
+        if ($removed === 1) {
+            $this->tellTheOther($buddy, $target);
+        }
 
         return redirect(self::REDIRECT_TARGET);
     }
@@ -174,14 +178,17 @@ class BuddiesController extends BaseController
             return redirect(self::REDIRECT_TARGET);
         }
 
-        $this->sendBuddyMessage($this->asInt($buddy->buddy_sender), 3);
-
-        DB::update(
+        $accepted = DB::update(
             $this->prepareSql(
-                'UPDATE `' . BUDDY . '` SET `buddy_status` = ? WHERE `buddy_id` = ? AND `buddy_receiver` = ?;'
+                'UPDATE `' . BUDDY . '` SET `buddy_status` = ? WHERE `buddy_id` = ? AND `buddy_receiver` = ? AND `buddy_status` = ?;'
             ),
-            [BuddiesStatus::IS_BUDDY, $bid, $this->userId()]
+            [BuddiesStatus::IS_BUDDY, $bid, $this->userId(), BuddiesStatus::IS_NOT_BUDDY]
         );
+
+        // accepted again and again it filled the other's inbox
+        if ($accepted === 1) {
+            $this->sendBuddyMessage($this->asInt($buddy->buddy_sender), 3);
+        }
 
         return redirect(self::REDIRECT_TARGET);
     }

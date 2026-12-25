@@ -70,6 +70,7 @@ return [
     'insert_changelog' => 'Voci del registro modifiche inserite',
     'insert_languages' => 'Lingue inserite',
     'insert_options' => 'Opzioni inserite',
+    'create_central' => 'Tabelle per segnalazioni, pagamenti e gestori create',
     'no_logs' => 'Nessun registro - Ricarica la pagina per riprovare l’installazione.',
     'error_install' => 'Errore durante l’installazione del gioco! Ricarica la pagina per riprovare!',
     'tables_not_empty' => 'Questo database contiene già tabelle con questo prefisso (senza prefisso: qualsiasi tabella). Non è stato modificato nulla. Usa un database vuoto o un altro prefisso, oppure elimina tu le tabelle se non ti servono più.',

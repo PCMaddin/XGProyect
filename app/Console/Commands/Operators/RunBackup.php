@@ -20,13 +20,18 @@ use Throwable;
 class RunBackup extends Command
 {
     /** @var string */
-    protected $signature = 'xgp:backup:run';
+    protected $signature = 'xgp:backup:run
+        {--missed : only when last night\'s backup is missing}';
 
     /** @var string */
     protected $description = 'Back up the base database and every universe to the other server (restic)';
 
     public function handle(OffsiteBackup $backup): int
     {
+        if ($this->option('missed') && !$backup->missed(time())) {
+            return self::SUCCESS;
+        }
+
         try {
             $databases = $backup->run(time());
         } catch (RuntimeException $e) {

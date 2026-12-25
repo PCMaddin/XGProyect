@@ -64,6 +64,7 @@ class ResearchQueueServiceTest extends TestCase
             developmentDataService: $this->createStub(\App\Services\Game\DevelopmentDataService::class),
             developmentsService: $this->createStub(\App\Services\Game\Formulas\DevelopmentsService::class),
             stock: new \App\Services\Game\PlanetStock(),
+            upkeep: new \App\Services\Game\PlanetUpkeep(),
         );
     }
 

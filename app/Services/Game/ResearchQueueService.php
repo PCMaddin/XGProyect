@@ -38,6 +38,7 @@ class ResearchQueueService
         private DevelopmentDataService $developmentDataService,
         private DevelopmentsService $developmentsService,
         private PlanetStock $stock,
+        private PlanetUpkeep $upkeep,
     ) {
     }
 
@@ -352,6 +353,8 @@ class ResearchQueueService
      */
     private function startItem(User $user, ResearchQueue $item): bool
     {
+        // the planet that pays may not have been looked at for hours
+        $this->upkeep->settle($item->planet_id, time());
         $planet = Planets::find($item->planet_id);
 
         if ($planet === null) {

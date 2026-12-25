@@ -12,10 +12,10 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * A new password ends every other session, also on /admin and /account.
- * The game pages check the session's fingerprint themselves (Users); the
- * other pages only knew the player's id, so a stolen session went on there
- * after the player had set a new password.
+ * A new password ends every other session, on every page. Only the game
+ * pages that load the planet (Users) checked the session's fingerprint; the
+ * others only knew the player's id, so a stolen session went on there after
+ * the player had set a new password.
  *
  * @SuppressWarnings("PHPMD.StaticAccess")
  */

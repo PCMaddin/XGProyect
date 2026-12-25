@@ -113,8 +113,8 @@ class OperatorVersionsTest extends DatabaseTestCase
             ->assertRedirect('/operator/versions')
             ->assertSessionHas('status', __('operator/operator.op_fetch_started'));
 
-        // the fetch is a process of its own: wait for it
-        for ($i = 0; $i < 120 && !is_file($this->folder . '/versions/4.1.0/.release'); $i++) {
+        // the fetch is a process of its own: wait for the last line of its log
+        for ($i = 0; $i < 120 && !str_contains((string) @file_get_contents($this->folder . '/fetch.log'), 'Version 4.1.0 is in'); $i++) {
             usleep(500_000);
         }
 

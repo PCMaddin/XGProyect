@@ -33,6 +33,12 @@ class ArchiveInstance extends Command
         $slug = $this->argument('slug');
         $file = $this->option('file');
 
+        // one a reboot or a deployment cut off: closed again, and due again
+        foreach ($archive->recover() as $cutOff) {
+            report(new RuntimeException('Archiving ' . $cutOff . ' was cut off before its dump was safe: it is closed again.'));
+            $this->warn($cutOff . ': an earlier run was cut off, closed again.');
+        }
+
         $instances = $this->option('due') ? $archive->due($now) : array_filter([is_string($slug) ? $registry->find($slug) : null]);
 
         if ($instances === [] && !$this->option('due')) {

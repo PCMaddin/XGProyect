@@ -147,6 +147,17 @@ class MerchantService
     }
 
     /**
+     * With a rate of 0 (an emptied field in the admin area) the merchant
+     * gave his resources away.
+     *
+     * @param array{sell: string, factor: float} $offer
+     */
+    private function hasRates(array $offer): bool
+    {
+        return $offer['factor'] > 0 && min(array_map($this->baseRate(...), self::RESOURCES)) > 0;
+    }
+
+    /**
      * Exchange on the planet with the player's offer, which it uses up.
      * Error language key (with the resource concerned), or null when done.
      *
@@ -158,7 +169,7 @@ class MerchantService
     {
         $offer = $this->offer($userId);
 
-        if ($offer === null) {
+        if ($offer === null || !$this->hasRates($offer)) {
             return ['tr_no_merchant', ''];
         }
 

@@ -21,4 +21,5 @@ return [
     'le_module_label' => 'Módulo',
     'le_file_label' => 'Arquivo',
     'le_shared_files' => 'Os arquivos de idioma valem para todos os universos. O operador os edita no servidor (lang/).',
+    'le_fixed_files' => 'Neste servidor os arquivos de idioma fazem parte do pacote do programa: uma alteração aqui não teria efeito. Edite-os em lang/ no código-fonte e publique-os com uma atualização.',
 ];

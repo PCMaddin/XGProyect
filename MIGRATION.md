@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.507 PHPUnit-Tests (296 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.551 PHPUnit-Tests (323 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -3232,6 +3232,81 @@ Baseline-Einträge.
     in je drei Läufen im Wechsel.
     Das offizielle 8.6-Image ist threadsicher gebaut (ZTS), 8.5 nicht.
   - *CI:* Tests und Deployment laufen auch mit 8.6.
+
+- 🔴→✅ **Vollaudit nach dem 8.6-Umbau.** Fünf Bereiche einzeln durchgesehen
+  (Geld und Konten, Admin und Betreiber, Wirtschaft, Flotten und Kampf,
+  Betrieb), jeden Fund am Code nachgeprüft. Jede Korrektur unten hat einen
+  Regressionstest, der gegen den alten Code scheitert, außer wo es dabeisteht.
+  - *Konten:* Nach mehr als einem Monat Stillstand (Universum geschlossen,
+    Server aus, Spiel abgeschaltet) löschte das erste Aufräumen fast alle
+    Spieler wegen Abwesenheit. Diese Zeit zählt jetzt für niemanden. Ein
+    gesperrter Spieler verlor sein Konto bei einer Sperre über einen Monat;
+    er hat jetzt einen Monat ab dem Ende der Sperre (`LongAbsence`).
+  - *Sitzungen:* Ein neues Passwort beendet fremde Sitzungen auch auf den
+    Spielseiten, die keinen Planeten laden, darunter Shop und Einstellungen
+    (`EndOldSessions` in der `game`-Gruppe).
+  - *Zahlungen:* Eine WAX-Überweisung für eine Bestellung von vor `adopt`
+    wurde keinem gutgeschrieben. Zu späte und zu kleine Überweisungen und
+    Teilerstattungen stehen jetzt unter /operator → Fehler. Nie bezahlte
+    WAX-Bestellungen gehen mit dem Konto. Tokenpreise sind auf ganze
+    Hundertstel gerundet, wie sie im CSV stehen. Neu:
+    `xgp:orders:export`, auch für geschlossene Universen.
+  - *E-Mail:* Ohne bestätigte Adresse gab es keine Grenze beim Ändern; jede
+    Änderung schrieb einem Fremden.
+  - *Kolonien:* Fertige Aufträge wurden abgerechnet, bevor die Rohstoffe seit
+    dem letzten Besuch gutgeschrieben waren. Der nächste Auftrag fiel weg,
+    weil Rohstoffe „fehlten“, und die neue Stufe zählte rückwirkend. Dasselbe
+    bei der Forschung (`PlanetUpkeep`).
+  - *Energie:* Minen liefen nach der zuletzt gespeicherten Energie. Wer
+    Kraftwerke aus- und einschaltete, bekam volle Förderung ohne Strom
+    (`EnergyBalance`).
+  - *Umsiedlung:* Ein dafür reservierter Platz wurde neuen Spielern
+    angeboten; bis zum Umzug schlug jede Registrierung fehl.
+  - *Händler:* Mit einem geleerten Kurs im Admin verschenkte er Rohstoffe.
+  - *Schüsse im Kampf:* Schnellfeuer zählte in jeder Runde auf ganze Schüsse
+    abgerundet, eine Folge der Typisierung von `Fire`. Die Vergleichswerte
+    der Kampftests sind neu erzeugt; mit dem alten `Fire` kommen exakt die
+    alten Werte heraus, die Änderung kommt also nur daher.
+  - *Flotten:* Aus der Galaxie flogen auch andere Schiffe als Sonden zur
+    Spionage und kamen nie zurück. Gleichzeitige Anfragen belegten mehr
+    Slots als vorhanden (`FleetSlots`). Eine haltende Flotte ließ sich auf
+    dem Heimweg noch einmal zurückrufen. Beim Verbandsangriff konnte jeder
+    Gast die anderen entfernen; das darf nur der Gründer. Die Phalanx zeigte
+    von mehreren Flotten derselben Sekunde nur eine. Durch das Sprungtor
+    gingen Solarsatelliten und Crawler.
+  - *Kampf:* Ein zweiter Zerstörungsangriff auf einen schon zerstörten Mond
+    traf den Planeten. Der Bericht meldete einen neuen Mond, auch wenn schon
+    einer da war. Fertig reparierte Schiffe gingen verloren, wenn sie während
+    eines Kampfes fällig wurden.
+  - *Nachrichten:* Rundschreiben, angenommene Freundschaften und
+    Verbandseinladungen ließen sich in einer Schleife verschicken.
+  - *Bots:* Auf einem vollen Planeten sparte ein Bot endlos für den
+    Raketensilo. Flotten starteten mit Schiffen, die ein Überfall gerade
+    genommen hatte.
+  - *Admin:* Forschung, Dunkle Materie, Planeten und Monde fragten nicht nach
+    dem Rang (`admin.rank`). Das betraf nur Spiele, in denen ein Admin diese
+    Seiten für GO oder SGO freigegeben hat. Eine abgelaufene Sitzung führte
+    auf eine Fehlerseite, eine sehr große Logdatei zu keiner Seite. Beim
+    Zurücksetzen blieben Ehrenpunkte und verlorene Einheiten stehen. Der
+    Sprach-Editor ist im Docker-Stack aus, dort hatte er keine Wirkung.
+  - */operator:* Falsche Codes zählen je Betreiber statt je Sitzung. Ein
+    Fremder konnte einen Betreiber mit fünf Anfragen je Minute aussperren.
+  - *Universen:* Die Namen `payout` und `token` sind gesperrt (sie markieren
+    ausgezahlte Preise), `adopt` nimmt die Zeilen der
+    Basisdatenbank mit (verknüpfte WAX-Konten gingen verloren), und das
+    Admin-Backup enthält die Betreiberkonten nicht mehr.
+  - *Betrieb:* Ein abgebrochenes Archivieren ließ ein Universum ohne
+    Sicherung liegen, zwei gleichzeitige Läufe konnten sich überholen, und
+    ein ausgefallenes nächtliches Backup fiel nicht auf (jetzt
+    `xgp:backup:run --missed`, stündlich geprüft).
+  - *Docker-Stack* (von Hand geprüft, ohne Test): `deploy.sh` baut mit dem
+    aktuellen PHP-Image; der Scheduler räumt beendete Prozesse ab; Skripte
+    und Stile werden nach einem Update sofort neu geladen; das
+    Zugriffsprotokoll enthält keine Tokens und keine Suchwörter mehr.
+  - *Geprüft:* volle Suite mit MariaDB unter 8.4, 8.5 und 8.6, 246 Seiten im
+    Browser ohne Fehler, `deploy.sh` unter Last (673 Anfragen, alle 200).
+  - *Offen gelassen:* Fällt der zweite WAX-Server aus, warten Überweisungen,
+    bis er wieder antwortet. Das ist Absicht: Ohne ihn zählt keine Zahlung.
 
 ## Smoke-Test gegen eine echte Datenbank
 

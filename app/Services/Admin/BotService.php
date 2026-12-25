@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\SettingsService;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use RuntimeException;
 use App\Libraries\PlanetLib;
@@ -43,6 +44,9 @@ class BotService
         $created = 0;
         $attempts = 0;
         $maxAttempts = $amount * 25;
+        // one for all of them, nobody signs in as a bot: a thousand slow
+        // hashes took longer than a page may run
+        $password = Hash::make(Str::random(32));
 
         while ($created < $amount && $attempts < $maxAttempts) {
             $attempts++;
@@ -53,7 +57,7 @@ class BotService
                 continue;
             }
 
-            if ($this->createBot($slot['galaxy'], $slot['system'], $slot['position'])) {
+            if ($this->createBot($slot['galaxy'], $slot['system'], $slot['position'], $password)) {
                 $created++;
             }
         }
@@ -88,25 +92,26 @@ class BotService
     /**
      * Create a single bot user together with its companion rows and home planet.
      */
-    private function createBot(int $galaxy, int $system, int $position): bool
+    private function createBot(int $galaxy, int $system, int $position, string $password): bool
     {
         $name = $this->uniqueName();
         $email = $this->uniqueEmail();
 
         try {
-            DB::transaction(function () use ($name, $email, $galaxy, $system, $position): void {
+            DB::transaction(function () use ($name, $email, $galaxy, $system, $position, $password): void {
                 $time = time();
 
-                $bot = User::create([
+                $bot = new User([
                     'name' => $name,
                     'email' => $email,
-                    'password' => Str::random(32),
                     'home_planet_id' => 0,
                     'current_planet' => 0,
                     'ip_at_reg' => '',
                     'register_time' => $time,
                     'onlinetime' => $time,
                 ]);
+                // as it is: set as an attribute it was hashed once more
+                $bot->setRawAttributes(['password' => $password] + $bot->getAttributes());
                 $bot->forceFill(['email_verified_at' => now()])->save();
 
                 $bot->preferences()->create();

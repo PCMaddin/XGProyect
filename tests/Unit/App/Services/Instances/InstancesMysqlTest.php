@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Instances;
 
+use ReflectionMethod;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schema;
+use App\Services\Instances\SeasonPayouts;
+use App\Services\Admin\BackupService;
 use App\Http\Middleware\SelectInstance;
 use App\Mail\Recover;
 use App\Libraries\BattleEngine\Utils\DebrisFactor;
@@ -445,6 +450,44 @@ class InstancesMysqlTest extends MysqlTestCase
         $this->assertSame('xgp_test', $universe?->database);
         $this->assertSame('XG Proyect', $universe->name);
         $this->assertSame('pay2win', DB::table('options')->where('name', 'premium_mode')->value('value'));
+    }
+
+    /**
+     * Regression: what the single game kept in the base database stayed
+     * without a universe: linked WAX accounts were lost, and neither the
+     * export nor the deletion of an account found the rows.
+     */
+    public function testAnAdoptedGameKeepsItsRowsInTheBaseDatabase(): void
+    {
+        Artisan::call('migrate', ['--database' => 'central', '--path' => 'database/migrations/central', '--force' => true]);
+        DB::table('wax_links')->insert(['universe' => '', 'user_id' => 7, 'code' => 'code', 'wax_account' => 'leaverwax123', 'created_at' => time(), 'linked_at' => time()]);
+
+        // marks of the season prizes, no names
+        $this->command('xgp:instance:adopt', ['slug' => SeasonPayouts::RESERVED, '--mode' => 'pay2win'])->assertFailed();
+        $this->command('xgp:instance:adopt', ['slug' => 'classic', '--mode' => 'pay2win'])->assertSuccessful();
+
+        $this->assertSame('classic', DB::table('wax_links')->value('universe'));
+        $this->assertSame('classic', app(InstanceRegistry::class)->inBaseDatabase()?->slug);
+    }
+
+    /**
+     * Regression: the admin's own backup of a universe in the base database
+     * held the operators' accounts and the payments of all universes.
+     */
+    public function testTheBackupOfOneUniverseHoldsNoOperators(): void
+    {
+        $exclude = 'database.connections.' . DB::getDefaultConnection() . '.dump.exclude_tables';
+        $leaveOut = new ReflectionMethod(BackupService::class, 'leaveOutTheOperators');
+        $leaveOut->invoke(app(BackupService::class));
+        $this->assertNull(config($exclude));
+
+        $this->command('xgp:instance:adopt', ['slug' => 'classic', '--mode' => 'pay2win'])->assertSuccessful();
+        $leaveOut->invoke(app(BackupService::class));
+        $this->assertContains(DB::getTablePrefix() . 'operators', (array) config($exclude));
+
+        foreach (InstanceRegistry::BASE_TABLES as $table) {
+            $this->assertTrue(Schema::connection('central')->hasTable($table), $table);
+        }
     }
 
     public function testEveryMonthANewUniverseOpensAndTheOldOnesClose(): void

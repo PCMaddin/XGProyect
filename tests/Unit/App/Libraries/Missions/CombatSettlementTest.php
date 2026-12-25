@@ -77,6 +77,7 @@ class CombatSettlementTest extends TestCase
             'planet_id' => 99,
             'planet_user_id' => 2,
             'planet_name' => 'Target',
+            'planet_type' => 1,
             'planet_diameter' => 8000,
             'planet_metal' => 100000.5,
             'planet_crystal' => 50000,
@@ -94,10 +95,10 @@ class CombatSettlementTest extends TestCase
                 $planet + ['defense_rocket_launcher' => 20, 'ship_cruiser' => 4],
             ],
             'empty planet' => ['attack', 14, [self::fleetRow(10, 1, [202 => 3])], [], $planet],
-            'destroy wins' => ['destroy', 15, [self::fleetRow(10, 1, [214 => 3, 206 => 10])], [], $planet + ['defense_rocket_launcher' => 10]],
-            'destroy wins 2' => ['destroy', 99, [self::fleetRow(10, 1, [214 => 1, 206 => 10])], [], $planet + ['defense_rocket_launcher' => 5]],
-            'destroy wins 3' => ['destroy', 7, [self::fleetRow(10, 1, [214 => 2])], [], $planet],
-            'destroy loses' => ['destroy', 16, [self::fleetRow(10, 1, [214 => 1])], [], $planet + ['defense_plasma_turret' => 50, 'defense_gauss_cannon' => 50]],
+            'destroy wins' => ['destroy', 15, [self::fleetRow(10, 1, [214 => 3, 206 => 10])], [], ['planet_type' => 3] + $planet + ['defense_rocket_launcher' => 10]],
+            'destroy wins 2' => ['destroy', 99, [self::fleetRow(10, 1, [214 => 1, 206 => 10])], [], ['planet_type' => 3] + $planet + ['defense_rocket_launcher' => 5]],
+            'destroy wins 3' => ['destroy', 7, [self::fleetRow(10, 1, [214 => 2])], [], ['planet_type' => 3] + $planet],
+            'destroy loses' => ['destroy', 16, [self::fleetRow(10, 1, [214 => 1])], [], ['planet_type' => 3] + $planet + ['defense_plasma_turret' => 50, 'defense_gauss_cannon' => 50]],
         ];
     }
 

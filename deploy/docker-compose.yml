@@ -36,6 +36,8 @@ services:
     environment:
       PUBLIC_DIR: /srv/public
       XGP_VERSIONS_PATH: /srv/versions
+      # the texts belong to the image: a change would have no effect
+      XGP_LANGUAGE_EDITOR: "false"
       # .env names it for the database; the game never needs it
       DB_ROOT_PASSWORD: ""
     volumes:
@@ -55,6 +57,9 @@ services:
   scheduler:
     <<: *game
     command: ["php", "artisan", "schedule:work"]
+    # takes away the ended background commands: two a minute stayed as
+    # zombies until the container was made anew
+    init: true
     environment:
       XGP_VERSIONS_PATH: /srv/versions
       # .env names it for the database; the game never needs it

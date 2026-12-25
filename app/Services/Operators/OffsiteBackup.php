@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Operators;
 
 use App\Services\Instances\InstanceRegistry;
+use App\Services\Instances\ServerLock;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -25,6 +26,12 @@ class OffsiteBackup
     public const OK = 'ok';
     public const FAILED = 'failed';
     public const RUNNING = 'running';
+
+    /** seconds after its time before a backup counts as missed */
+    private const GRACE = 1800;
+
+    /** backups tried per night */
+    private const TRIES = 4;
 
     public function __construct(private InstanceRegistry $registry, private DumpShell $shell)
     {
@@ -62,13 +69,38 @@ class OffsiteBackup
      */
     public function run(int $now): array
     {
+        return ServerLock::run('xgp_backup', fn (): array => $this->runLocked($now)) ?? throw new RuntimeException('Another backup is running.');
+    }
+
+    /**
+     * Whether last night's backup is still missing: the server was down or
+     * a deployment ended it, which nobody noticed until the next night. A
+     * few more tries then, not every hour for good.
+     */
+    public function missed(int $now): bool
+    {
+        $due = now()->setTimestamp($now)->setTimeFromTimeString(self::setting('time') ?: '00:00');
+        $since = ($due->getTimestamp() > $now ? $due->subDay() : $due)->getTimestamp();
+        $runs = $this->runs()->where('started_at', '>=', $since)->pluck('status')->all();
+
+        return $now - $since > self::GRACE && !in_array(self::OK, $runs, true) && count($runs) < self::TRIES;
+    }
+
+    /**
+     * @return list<string>
+     *
+     * @throws RuntimeException
+     */
+    private function runLocked(int $now): array
+    {
         if (!$this->configured()) {
             throw new RuntimeException('XGP_BACKUP_REPOSITORY and XGP_BACKUP_PASSWORD are not set.');
         }
 
         $databases = $this->databases();
-        // one the server or a deployment ended: it never said how it went
-        $this->runs()->where('status', self::RUNNING)->where('started_at', '<', $now - 12 * 3600)
+        // one the server or a deployment ended: it never said how it went,
+        // and with the lock held here it is not running
+        $this->runs()->where('status', self::RUNNING)
             ->update(['status' => self::FAILED, 'finished_at' => $now, 'message' => 'Broke off: the process was ended.']);
         $run = $this->runs()->insertGetId(['started_at' => $now, 'status' => self::RUNNING, 'databases' => implode(',', $databases), 'message' => '']);
 

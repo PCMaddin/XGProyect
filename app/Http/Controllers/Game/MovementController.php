@@ -228,8 +228,7 @@ class MovementController extends BaseController
 
     private function buildActionsBlock(FleetsModel $fleet): string
     {
-        // a fleet on hold (2) can be called back too
-        if ($this->asInt($fleet->fleet_mess) === 1 || $this->asInt($fleet->fleet_mission) === Missions::MISSILE || !$this->originExists($fleet)) {
+        if (!$this->canTurnRound($fleet)) {
             return '-';
         }
 
@@ -261,14 +260,26 @@ class MovementController extends BaseController
 
         $fleet = $this->fleets->getOwnFleetById($fleetId);
 
-        // missiles do not turn round
-        if ($fleet === null || $this->asInt($fleet->fleet_mess) === 1 || $this->asInt($fleet->fleet_mission) === Missions::MISSILE || !$this->originExists($fleet)) {
+        if ($fleet === null || !$this->canTurnRound($fleet)) {
             return null;
         }
 
         $this->returnFleet($fleet, $this->userInt('id'));
 
         return redirect(self::REDIRECT_TARGET);
+    }
+
+    /**
+     * Missiles do not turn round. A fleet on hold (2) can be called back,
+     * until its time there is over: it keeps the 2 on its way home, and
+     * recalled again it flew the whole way once more.
+     */
+    private function canTurnRound(FleetsModel $fleet): bool
+    {
+        $mess = $this->asInt($fleet->fleet_mess);
+
+        return $mess !== 1 && ($mess !== 2 || $this->asInt($fleet->fleet_end_stay) > time()) &&
+            $this->asInt($fleet->fleet_mission) !== Missions::MISSILE && $this->originExists($fleet);
     }
 
     /**
@@ -311,9 +322,8 @@ class MovementController extends BaseController
                 [
                     $baseTime, $returnTime, $userId, $this->asInt($fleet->fleet_id),
                     $this->asInt($fleet->fleet_mess), $this->asInt($fleet->fleet_start_time), $this->asInt($fleet->fleet_end_time),
-                    // still on its way, or still holding (a holding fleet any time)
-                    $this->asInt($fleet->fleet_mess) === 2 ? 0 : $baseTime,
-                    $baseTime,
+                    // still on its way, or still holding
+                    $baseTime, $baseTime,
                 ]
             );
 

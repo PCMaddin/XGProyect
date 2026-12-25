@@ -70,6 +70,7 @@ return [
     'insert_changelog' => 'Changelog records inserted',
     'insert_languages' => 'Language records inserted',
     'insert_options' => 'Options records inserted',
+    'create_central' => 'Tables for reports, payments and operators created',
     'no_logs' => 'No logs - You need to refresh the page to retry the install.',
     'error_install' => 'Error installing the game! Refresh the page to try again!',
     'tables_not_empty' => 'This database already holds tables with this prefix (without a prefix: any tables). Nothing was changed. Use an empty database or another prefix, or delete the tables yourself if you no longer need them.',

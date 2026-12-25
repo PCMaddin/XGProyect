@@ -21,4 +21,5 @@ return [
     'le_module_label' => 'Moduł',
     'le_file_label' => 'Plik',
     'le_shared_files' => 'Pliki językowe obowiązują we wszystkich wszechświatach. Operator edytuje je na serwerze (lang/).',
+    'le_fixed_files' => 'Na tym serwerze pliki językowe są częścią pakietu programu: zmiana tutaj nie miałaby skutku. Edytuj je w lang/ w kodzie źródłowym i wdróż z aktualizacją.',
 ];

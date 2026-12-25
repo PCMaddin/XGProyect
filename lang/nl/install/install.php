@@ -70,6 +70,7 @@ return [
     'insert_changelog' => 'Wijzigingslog ingevoegd',
     'insert_languages' => 'Talen ingevoegd',
     'insert_options' => 'Opties ingevoegd',
+    'create_central' => 'Tabellen voor meldingen, betalingen en beheerders aangemaakt',
     'no_logs' => 'Geen logs - Vernieuw de pagina om de installatie opnieuw te proberen.',
     'error_install' => 'Fout bij het installeren van het spel! Vernieuw de pagina om het opnieuw te proberen!',
     'tables_not_empty' => 'Deze database bevat al tabellen met dit voorvoegsel (zonder voorvoegsel: tabellen). Er is niets gewijzigd. Gebruik een lege database of een ander voorvoegsel, of verwijder de tabellen zelf als je ze niet meer nodig hebt.',

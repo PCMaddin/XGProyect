@@ -247,4 +247,37 @@ class OperatorLoginTest extends DatabaseTestCase
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.1'])->post('/operator/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertRedirect(route('operator.code'));
         $this->post('/operator/code', ['code' => $this->code()])->assertRedirect(route('operator.universes'));
     }
+
+    /**
+     * Regression: the wrong codes were counted in the session: each new one
+     * with the password had five more tries.
+     */
+    public function testWrongCodesCountInAllSessionsTogether(): void
+    {
+        config(['operators.attempts' => 3]);
+
+        foreach ([1, 2, 3] as $ignored) {
+            $this->flushSession();
+            $this->post('/operator/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertRedirect(route('operator.code'));
+            $this->post('/operator/code', ['code' => '000000']);
+        }
+
+        $this->flushSession();
+        $this->post('/operator/login', ['email' => self::EMAIL, 'password' => self::PASSWORD]);
+        $this->post('/operator/code', ['code' => $this->code()]);
+        $this->get('/operator/universes')->assertRedirect(route('operator.login'));
+    }
+
+    /**
+     * Regression: five requests a minute of a stranger kept an operator out.
+     */
+    public function testAStrangerDoesNotKeepAnOperatorOut(): void
+    {
+        for ($i = 0; $i < 8; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->post('/operator/login', ['email' => self::EMAIL, 'password' => 'wrong']);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->post('/operator/login', ['email' => self::EMAIL, 'password' => 'wrong'])->assertStatus(429);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->post('/operator/login', ['email' => self::EMAIL, 'password' => self::PASSWORD])->assertRedirect(route('operator.code'));
+    }
 }

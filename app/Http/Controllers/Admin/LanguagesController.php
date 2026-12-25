@@ -29,7 +29,7 @@ class LanguagesController extends BaseController
 
     public function index(Request $request): View | RedirectResponse
     {
-        abort_if($this->registry->enabled(), 403, (string) __('admin/languages.le_shared_files'));
+        $this->refuseFixed();
 
         $currentFile = $request->string('file')->toString();
         $translations = [];
@@ -53,7 +53,7 @@ class LanguagesController extends BaseController
 
     public function update(LanguagesRequest $request): RedirectResponse
     {
-        abort_if($this->registry->enabled(), 403, (string) __('admin/languages.le_shared_files'));
+        $this->refuseFixed();
 
         /** @var array{file: string, translations: list<array{key: string, value: string|null}>} $data */
         $data = $request->validated();
@@ -63,5 +63,16 @@ class LanguagesController extends BaseController
         session()->flash('success', __('admin/languages.le_all_ok_message'));
 
         return redirect()->route('admin.languages', ['file' => $data['file']]);
+    }
+
+    /**
+     * Not with several universes, and not in the Docker stack: there the
+     * files are part of the image, PHP never looks at them again and the
+     * next update brings the old ones back.
+     */
+    private function refuseFixed(): void
+    {
+        abort_if($this->registry->enabled(), 403, (string) __('admin/languages.le_shared_files'));
+        abort_if(config('app.language_editor') === false, 403, (string) __('admin/languages.le_fixed_files'));
     }
 }

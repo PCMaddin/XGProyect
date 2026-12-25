@@ -23,11 +23,15 @@ class TokenRates
     }
 
     /**
-     * The token units that buy this much dark matter, rounded up.
+     * The token units that buy this much dark matter, rounded up to what
+     * the order page shows (hundredths): paying the amount shown must do.
      */
     public function unitsFor(int $darkMatter, TokenSpec $token): int
     {
-        return (int) ceil($darkMatter * $token->scale() / $this->darkMatterPerToken());
+        $shown = 10 ** min(2, $token->decimals);
+        $step = intdiv($token->scale(), $shown);
+
+        return (int) ceil($darkMatter * $shown / $this->darkMatterPerToken()) * $step;
     }
 
     /**

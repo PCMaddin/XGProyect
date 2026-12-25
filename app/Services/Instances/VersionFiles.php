@@ -83,6 +83,8 @@ class VersionFiles
      */
     public function copy(string $from, string $to, string $release): void
     {
+        $this->sweep(dirname($to));
+
         // the containers of a release share the volume and their pids alike
         $temporary = dirname($to) . '/.copying-' . basename($to) . '-' . bin2hex(random_bytes(6));
         $this->delete($temporary);
@@ -104,6 +106,27 @@ class VersionFiles
         $this->finish($from, $temporary, $release);
 
         $this->putInPlace($temporary, $to);
+    }
+
+    /**
+     * What copies that were killed left behind, a day later.
+     */
+    private function sweep(string $folder): void
+    {
+        foreach ([...glob($folder . '/.copying-*', GLOB_ONLYDIR) ?: [], ...glob($folder . '/.before-*', GLOB_ONLYDIR) ?: []] as $left) {
+            // a version without its place back is not thrown away
+            if ((int) filemtime($left) < time() - 86400 && (str_contains(basename($left), '.copying-') || $this->replaced($left))) {
+                $this->delete($left);
+            }
+        }
+    }
+
+    /**
+     * Whether the version this folder held before is there (again).
+     */
+    private function replaced(string $before): bool
+    {
+        return is_dir(dirname($before) . '/' . preg_replace('/^\.before-(.+)-[0-9a-f]{12}$/', '$1', basename($before)));
     }
 
     /**

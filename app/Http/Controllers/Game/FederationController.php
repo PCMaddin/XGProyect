@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Game;
 
 use App\Enums\Module;
 use App\Services\FormatService;
+use App\Services\Game\BuddyRequestLimit;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -122,16 +123,10 @@ class FederationController extends BaseController
             return;
         }
 
-        $ownFleet = $this->fleets->getOwnValidFleetById($fleetId);
+        $acs = $this->ownAcs($fleetId);
+        $group = $this->asInt($acs['acs_id'] ?? 0);
 
-        if ($ownFleet === null) {
-            return;
-        }
-
-        $group = $this->asInt($ownFleet->fleet_group);
-        $acs = $this->getAcsDataByGroupId($group);
-
-        if ($this->asInt($acs['acs_members'] ?? 0) >= 5 || $member === $this->userInt('id')) {
+        if ($group === 0 || $this->asInt($acs['acs_members'] ?? 0) >= 5 || $member === $this->userInt('id')) {
             return;
         }
 
@@ -145,7 +140,8 @@ class FederationController extends BaseController
             return;
         }
 
-        Functions::sendMessage(
+        // removed and invited again in a loop it filled an inbox
+        app(BuddyRequestLimit::class)->write($this->userInt('id'), $member, fn () => Functions::sendMessage(
             $member,
             $this->userInt('id'),
             0,
@@ -153,7 +149,21 @@ class FederationController extends BaseController
             e($this->userStr('name')),
             (string) __('game/fleet.fl_acs_invitation_title'),
             (string) __('game/fleet.fl_player') . e($this->userStr('name')) . __('game/fleet.fl_acs_invitation_message')
-        );
+        ), 'acs-invitations');
+    }
+
+    /**
+     * The group of the player's fleet if the player founded it: only then
+     * do they decide who takes part. A guest could throw out the others.
+     *
+     * @return array<string, mixed>
+     */
+    private function ownAcs(int $fleetId): array
+    {
+        $fleet = $this->fleets->getOwnValidFleetById($fleetId);
+        $acs = $fleet === null ? [] : $this->getAcsDataByGroupId($this->asInt($fleet->fleet_group));
+
+        return $this->asInt($acs['acs_owner'] ?? 0) === $this->userInt('id') ? $acs : [];
     }
 
     private function removeAcsMember(int $member, int $fleetId): void
@@ -162,16 +172,9 @@ class FederationController extends BaseController
             return;
         }
 
-        $ownFleet = $this->fleets->getOwnValidFleetById($fleetId);
+        $group = $this->asInt($this->ownAcs($fleetId)['acs_id'] ?? 0);
 
-        if ($ownFleet === null) {
-            return;
-        }
-
-        $group = $this->asInt($ownFleet->fleet_group);
-        $acs = $this->getAcsDataByGroupId($group);
-
-        if ($this->asInt($acs['acs_members'] ?? 0) < 1 || $member === $this->userInt('id')) {
+        if ($group === 0 || $member === $this->userInt('id')) {
             return;
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Install\Steps;
 
 use App\Services\InstallTables;
+use App\Services\Instances\InstanceRegistry;
 use Exception;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
@@ -64,6 +65,9 @@ class TablesController extends BaseController
                 'insert_changelog' => ['db:seed', ['--class' => 'ChangelogTableSeeder', '--force' => true]],
                 'insert_languages' => ['db:seed', ['--class' => 'LanguagesTableSeeder', '--force' => true]],
                 'insert_options' => ['db:seed', ['--class' => 'OptionsTableSeeder', '--force' => true]],
+                // the reports of players, the WAX links and the operators'
+                // area: without these tables their pages ended in an error
+                'create_central' => ['migrate', ['--database' => InstanceRegistry::CONNECTION, '--path' => 'database/migrations/central', '--force' => true]],
             ];
 
             foreach ($commands as $key => $command) {

@@ -45,10 +45,10 @@ class EmailChange
     }
 
     /**
-     * Mails the link to the new address; false when that failed or the
-     * player asked too often.
+     * Counts one change of the address: every one mails somebody, also
+     * without a link, and the addresses are the player's choice.
      */
-    public function request(User $user, string $email, int $now): bool
+    public function allowed(User $user): bool
     {
         $key = 'email-change:' . ($this->context->current()->slug ?? '') . ':' . $user->id;
 
@@ -57,6 +57,20 @@ class EmailChange
         }
 
         RateLimiter::hit($key, 3600);
+
+        return true;
+    }
+
+    /**
+     * Mails the link to the new address; false when that failed or the
+     * player asked too often.
+     */
+    public function request(User $user, string $email, int $now): bool
+    {
+        if (!$this->allowed($user)) {
+            return false;
+        }
+
         $until = $now + self::HOURS * 3600;
 
         if (!$this->mail($email, new NewEmail($user->name, $this->link($user, $email, $until), $until))) {

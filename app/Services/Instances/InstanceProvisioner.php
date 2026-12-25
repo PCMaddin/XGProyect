@@ -29,6 +29,12 @@ class InstanceProvisioner
 
     private const DATABASE = '/^[A-Za-z0-9_]{1,64}$/';
 
+    /** marks in season_results where otherwise a slug stands */
+    private const RESERVED = [SeasonPayouts::RESERVED, SeasonPayouts::PAID];
+
+    /** in the base database, by universe: '' while there was only one game */
+    private const BY_UNIVERSE = ['wax_links', 'bug_reports', 'season_results'];
+
     /** what the installer runs, without wiping anything */
     public const INSTALL = [
         ['migrate:install', []],
@@ -78,6 +84,7 @@ class InstanceProvisioner
     public function create(Instance $instance, string $adminName, string $adminEmail, string $adminPassword, array $options = [], int $bots = 0): void
     {
         $this->validate($instance);
+        $this->refuseReserved($instance);
         $this->prepareRegistry();
 
         if ($this->registry->find($instance->slug) !== null) {
@@ -168,6 +175,7 @@ class InstanceProvisioner
     public function adopt(Instance $instance): void
     {
         $this->validate($instance);
+        $this->refuseReserved($instance);
         $this->prepareRegistry();
 
         if ($this->registry->find($instance->slug) !== null) {
@@ -177,7 +185,31 @@ class InstanceProvisioner
         $this->context->runIn($instance, fn () => $this->writeOptions(['premium_mode' => $instance->mode]));
         $this->registry->register($instance);
         $this->registry->setRewardPlan($instance->slug, RewardPlan::configured());
+        $this->renameInBaseDatabase($instance->slug);
         app(Versions::class)->writeMap();
+    }
+
+    /**
+     * What the single game kept in the base database gets the universe's
+     * name: otherwise linked WAX accounts were lost, and neither the data
+     * export nor the deletion of an account found these rows.
+     */
+    private function renameInBaseDatabase(string $slug): void
+    {
+        $base = DB::connection(InstanceRegistry::CONNECTION);
+
+        foreach (self::BY_UNIVERSE as $table) {
+            $base->table($table)->where('universe', '')->update(['universe' => $slug]);
+        }
+
+        $base->table('wax_transfers')->whereNull('universe')->whereNotNull('order_id')->update(['universe' => $slug]);
+    }
+
+    private function refuseReserved(Instance $instance): void
+    {
+        if (in_array($instance->slug, self::RESERVED, true)) {
+            throw new InvalidArgumentException('The slug ' . $instance->slug . ' is taken by the season prizes; choose another one.');
+        }
     }
 
     /**

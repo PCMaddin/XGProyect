@@ -70,6 +70,7 @@ return [
     'insert_changelog' => 'Rekordy listy zmian dodane',
     'insert_languages' => 'Rekordy języków dodane',
     'insert_options' => 'Rekordy opcji dodane',
+    'create_central' => 'Utworzono tabele zgłoszeń, płatności i operatorów',
     'no_logs' => 'Brak wpisów - odśwież stronę, aby ponowić instalację.',
     'error_install' => 'Błąd instalacji gry! Odśwież stronę, aby spróbować ponownie!',
     'tables_not_empty' => 'Ta baza danych zawiera już tabele z tym prefiksem (bez prefiksu: jakiekolwiek tabele). Niczego nie zmieniono. Użyj pustej bazy lub innego prefiksu albo usuń tabele samodzielnie, jeśli nie są już potrzebne.',

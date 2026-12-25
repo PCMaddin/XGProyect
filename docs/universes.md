@@ -382,7 +382,17 @@ ein geänderter Preis sollte eine neue Paket-ID bekommen.
 Bestellungen, die Geld oder Token bewegt haben (bezahlt, erstattet,
 Rückbuchung), als CSV: je Zeile Bestellnummer, Status, Zeiten (UTC), Spieler,
 Paket, Betrag in der Währung, Steuer, Land, Zahlungsart und die Kennungen
-bei Stripe (Session, Zahlung) oder auf der Kette (Memo). Bestellungen werden
+bei Stripe (Session, Zahlung) oder auf der Kette (Memo). Auf der
+Kommandozeile geht dasselbe auch für ein geschlossenes Universum, dessen
+Admin-Bereich niemand mehr öffnen kann (ein archiviertes zuerst
+zurückholen):
+
+```bash
+php artisan xgp:orders:export 2026-08                        # auf den Bildschirm
+php artisan xgp:orders:export 2026-08 --file=2026-08.csv     # in eine neue Datei
+```
+
+Bestellungen werden
 nie gelöscht, auch nicht mit dem Konto des Spielers oder beim Zurücksetzen
 des Universums; ein archiviertes Universum nimmt sie in die Sicherung mit.
 Im Shop steht unter den Paketen „Endpreise inkl. Umsatzsteuer“ (PAngV).
@@ -393,7 +403,7 @@ bestellen“ (§ 312j BGB).
 
 Gutgeschrieben wird automatisch per Webhook. Eine volle Erstattung zieht die
 Dunkle Materie wieder ab, soweit der Spieler sie noch hat; Teilerstattungen
-regelst du von Hand. Eine Rückbuchung der Bank (Chargeback) zieht die Dunkle
+regelst du von Hand, sie stehen unter /operator → *Fehler*. Eine Rückbuchung der Bank (Chargeback) zieht die Dunkle
 Materie ebenso ab; die Bestellung steht dann auf „Rückbuchung“. Fragt die
 Bank erst nur nach (Stripe: „Inquiry“, Status `warning_…`), passiert nichts,
 denn es ist noch kein Geld weg; antworte im Dashboard. Gewinnst du den
@@ -525,7 +535,9 @@ antworten mit 503, bis du sie mit `xgp:instance:upgrade <slug>` hebst.
 (`database/migrations/400`) in allen Universen ein, die auf der laufenden
 Version spielen, und die Migrationen der Basisdatenbank
 (`database/migrations/central`). Ohne Universen genügt wie bisher
-`php artisan migrate --path=database/migrations/400`. Universen auf einer
+`php artisan migrate --path=database/migrations/400`, dazu
+`php artisan xgp:versions:migrate-base` für die Tabellen von Lobby,
+Betreibern und Zahlungen. Universen auf einer
 älteren Version bleiben unberührt (nächster Abschnitt).
 
 ## Versionen je Universum
@@ -695,7 +707,10 @@ Jeder Lauf steht unter /operator → *Backups*. Schlägt einer fehl (falsches
 Passwort, Ziel nicht erreichbar, Dump abgebrochen), geht sofort eine Mail
 an `XGP_ERRORS_MAIL`. Bricht ein Neustart einen Lauf ab, räumt der nächste
 dessen Sperre im Repository weg (restic gibt sie nach 30 Minuten frei) und
-trägt ihn als fehlgeschlagen ein.
+trägt ihn als fehlgeschlagen ein. Fiel die Sicherung einer Nacht aus (Server
+aus, Deployment, Fehler), holt der Scheduler sie nach: Er sieht jede Stunde
+nach (`xgp:backup:run --missed`) und versucht es höchstens viermal je Nacht.
+Es läuft immer nur eine Sicherung zur Zeit.
 
 ### Ein Universum wiederherstellen
 
@@ -746,7 +761,9 @@ der Basisdatenbank. Archivieren läuft so:
 2. Geprüft wird, ob die Sicherung jede Tabelle enthält.
 3. Erst dann wird die Datenbank gelöscht.
 
-Fehlt in der Sicherung eine Tabelle, bleibt die Datenbank stehen.
+Fehlt in der Sicherung eine Tabelle, bleibt die Datenbank stehen. Bricht
+ein Neustart den Lauf vorher ab, macht der nächste Lauf das Universum wieder
+zu einem geschlossenen und fängt von vorn an.
 
 Ein mit `xgp:instance:adopt` übernommenes Spiel liegt in der Basisdatenbank,
 zusammen mit Lobby, Betreiberkonten und Zahlungen. Es wird nie archiviert,
@@ -793,7 +810,9 @@ Datei.
 - **Admin-Backup:** Das automatische Backup im Admin sichert weiterhin die
   Datenbank des aktiven Universums lokal unter
   `storage/app/backups/<APP_NAME>_<slug>/`. Das ist eine schnelle Kopie
-  auf demselben Server und ersetzt nicht die Sicherung oben.
+  auf demselben Server und ersetzt nicht die Sicherung oben. Mit mehreren
+  Universen fehlen darin die Tabellen der Basisdatenbank (Betreiberkonten,
+  Zahlungen aller Universen).
 - **Logs:** Jedes Universum schreibt nach
   `storage/logs/xgproyect-<slug>.log`. Lobby, Befehle und alles ohne
   Universum schreiben nach `storage/logs/xgproyect.log`. Mit
@@ -940,18 +959,18 @@ Rohstoffübergaben bis zur regulären Löschung.
 | Anmeldungen mit IP und Browser, Rohstoffübergaben, Aktivität | 60 Tagen (`XGP_CHEATS_KEEP_DAYS`) |
 | Nachrichten und Kampfberichte | 7 Tagen |
 | Konto, das 7 Tage im Löschmodus war (außer Admins) | sofort danach |
-| Konto ohne Anmeldung (außer Admins, Bots und Spieler im Urlaubsmodus) | 1 Monat |
+| Konto ohne Anmeldung (außer Admins, Bots und Spieler im Urlaubsmodus) | 1 Monat; bei einem gesperrten Spieler ab dem Ende der Sperre. Zeit, in der sich niemand anmelden konnte (Universum geschlossen, Server oder Spiel aus), zählt nicht |
 | Konto im Urlaubsmodus | nie automatisch, nur auf Wunsch des Spielers oder durch einen Admin |
 | Konto mit unbestätigter E-Mail-Adresse | 7 Tagen nach der Registrierung |
 | Verdachtsfälle der Betrugserkennung (offen oder ausgeräumt, mit IP-Adressen) | 60 Tagen nach dem letzten Fund (`XGP_CHEATS_KEEP_DAYS`); ein Ausschluss bleibt, aber ohne die Belege |
 | Fehlermeldungen der Spieler (Name, Browser), erledigte | 90 Tagen |
 | Fehlergruppen unter /operator (offen, stumm oder erledigt) | 90 Tagen nach dem letzten Auftreten |
 | Admin-Backups | 30 Tagen (`XGP_ADMIN_BACKUP_KEEP_DAYS`), das neueste bleibt immer |
-| Zugriffsprotokoll des Webservers (Docker-Stack) | ohne die letzten Stellen der IP-Adresse (IPv4 /24, IPv6 /56), ohne Cookies; 5 × 20 MB je Container, dann überschrieben |
+| Zugriffsprotokoll des Webservers (Docker-Stack) | ohne die letzten Stellen der IP-Adresse (IPv4 /24, IPv6 /56), ohne Cookies, ohne Herkunftsseite und von der Adresse nur die Seite (kein Suchwort, kein Token, keine E-Mail-Adresse); 5 × 20 MB je Container, dann überschrieben |
 | Sitzung | 120 Minuten ohne Aktivität (`SESSION_LIFETIME`) |
 | Log-Dateien | 14 Tagen mit `LOG_CHANNEL=daily` (Standard der Beispiel-`.env`); mit `stack` wächst eine einzige Datei ohne Ende |
 | letzte IP und Browser am Konto | mit dem Konto |
-| nicht bezahlte Bestellungen (abgelaufen, fehlgeschlagen) | mit dem Konto |
+| nicht bezahlte Bestellungen (abgelaufen, fehlgeschlagen, nie überwiesen) | mit dem Konto |
 | bezahlte Bestellungen | nie automatisch (gesetzliche Aufbewahrung; in Deutschland 8 Jahre für Buchungsbelege) |
 
 Die Admin-Backups (Admin → Backup) enthalten alle Daten. Nach jedem

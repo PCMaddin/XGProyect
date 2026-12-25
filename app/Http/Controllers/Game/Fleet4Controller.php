@@ -19,7 +19,9 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
+use App\Exceptions\NoFreeSlot;
 use App\Exceptions\NoLongerOnPlanet;
+use App\Services\Game\FleetSlots;
 use App\Services\Game\PlanetStock;
 use Illuminate\Support\Facades\DB;
 use App\Core\Concerns\PreparesSql;
@@ -105,9 +107,6 @@ class Fleet4Controller extends BaseController
     /** the plunder priority an admiral chose */
     private string $lootPriority = '';
 
-    /** seconds the other fleets of the group wait for this one */
-    private int $groupWait = 0;
-
     private bool $ownPlanet = false;
 
     private bool $occupiedPlanet = false;
@@ -170,6 +169,8 @@ class Fleet4Controller extends BaseController
         if ($this->runValidations()) {
             try {
                 $this->sendFleet();
+            } catch (NoFreeSlot) {
+                $this->showMessage((string) __('game/fleet.fl_no_slots'));
             } catch (NoLongerOnPlanet) {
                 $this->showMessage((string) __('game/fleet.fl_gone_meanwhile'));
             }
@@ -493,11 +494,7 @@ class Fleet4Controller extends BaseController
 
     private function validateExpedition(): void
     {
-        $maxExpeditions = $this->fleetsService->getMaxExpeditions(
-            $this->research->getCurrentResearch()->research_astrophysics,
-            app(PlayerClassService::class)->currentBonuses(),
-            $this->officerService->bonuses($this->premium->getCurrentPremium()->toArray(), time())
-        );
+        $maxExpeditions = $this->maxExpeditions();
 
         if ($maxExpeditions <= 0) {
             $this->showMessage($this->formatService->colorRed((string) __('game/fleet.fl_expedition_tech_required')));
@@ -536,17 +533,29 @@ class Fleet4Controller extends BaseController
 
     private function validateFleets(): bool
     {
-        $maxFleets = $this->fleetsService->getMaxFleets(
-            $this->research->getCurrentResearch()->research_computer_technology,
-            $this->officerService->bonuses($this->premium->getCurrentPremium()->toArray(), time()),
-            app(PlayerClassService::class)->currentBonuses()
-        );
-
-        if ($maxFleets <= $this->fleets->getFleetsCount()) {
+        if ($this->maxFleets() <= $this->fleets->getFleetsCount()) {
             $this->showMessage((string) __('game/fleet.fl_no_slots'));
         }
 
         return true;
+    }
+
+    private function maxFleets(): int
+    {
+        return $this->fleetsService->getMaxFleets(
+            $this->research->getCurrentResearch()->research_computer_technology,
+            $this->officerService->bonuses($this->premium->getCurrentPremium()->toArray(), time()),
+            app(PlayerClassService::class)->currentBonuses()
+        );
+    }
+
+    private function maxExpeditions(): int
+    {
+        return $this->fleetsService->getMaxExpeditions(
+            $this->research->getCurrentResearch()->research_astrophysics,
+            app(PlayerClassService::class)->currentBonuses(),
+            $this->officerService->bonuses($this->premium->getCurrentPremium()->toArray(), time())
+        );
     }
 
     private function validateResources(): bool
@@ -611,17 +620,8 @@ class Fleet4Controller extends BaseController
             $stayTime = $startTime + $stayDuration;
         }
 
-        $endTime = $stayDuration + (2 * $duration) + $baseTime;
-        // only a fleet accepted into the group: a transport with the group's
-        // number in its form put off the attack of strangers
-        $group = $this->asInt($this->fleetData['fleet_group']);
-
-        if ($group !== 0) {
-            [$startTime, $endTime] = $this->syncAcsGroupTimes($group, $startTime, $endTime);
-        }
-
         $this->fleetData['fleet_start_time'] = $startTime;
-        $this->fleetData['fleet_end_time'] = $endTime;
+        $this->fleetData['fleet_end_time'] = $stayDuration + (2 * $duration) + $baseTime;
         $this->fleetData['fleet_end_stay'] = $stayTime;
 
         return true;
@@ -649,47 +649,56 @@ class Fleet4Controller extends BaseController
     }
 
     /**
-     * Align this fleet with the other fleets already flying in the ACS group.
+     * Align this fleet with the other fleets already flying in the ACS group:
+     * the later ones wait. One at a time: two guests at the same moment both
+     * added their delay to the way home of the others.
      *
-     * @return array{0: int, 1: int}
+     * Only a fleet accepted into the group: a transport with the group's
+     * number in its form put off the attack of strangers.
      */
-    private function syncAcsGroupTimes(int $group, int $startTime, int $endTime): array
+    private function syncAcsGroupTimes(int $group): void
     {
-        $row = DB::selectOne(
-            $this->prepareSql('SELECT MAX(`fleet_start_time`) AS start_time FROM `' . FLEETS . '` WHERE `fleet_group` = ?;'),
-            [$group]
-        );
-        $acsStartTime = is_object($row) ? $this->asInt(get_object_vars($row)['start_time'] ?? 0) : 0;
+        DB::table('acs')->where('acs_id', $group)->lockForUpdate()->value('acs_id');
 
-        if ($acsStartTime >= $startTime) {
-            $endTime += $acsStartTime - $startTime;
-            $startTime = $acsStartTime;
+        $startTime = $this->asInt($this->fleetData['fleet_start_time']);
+        $groupStart = $this->asInt(DB::table('fleets')->where('fleet_group', $group)->max('fleet_start_time'));
 
-            return [$startTime, $endTime];
+        if ($groupStart >= $startTime) {
+            $this->fleetData['fleet_start_time'] = $groupStart;
+            $this->fleetData['fleet_end_time'] = $this->asInt($this->fleetData['fleet_end_time']) + $groupStart - $startTime;
+
+            return;
         }
 
-        // the others wait for this one, once it really flies (sendFleet)
-        $this->groupWait = $startTime - $acsStartTime;
+        $wait = $startTime - $groupStart;
 
         // as in the original: else one guest puts the attack off for days
-        if ($acsStartTime > 0 && $this->groupWait > self::MAX_GROUP_DELAY * ($acsStartTime - time())) {
+        if ($groupStart > 0 && $wait > self::MAX_GROUP_DELAY * ($groupStart - time())) {
             $this->showMessage((string) __('game/fleet.fl_acs_too_slow'));
         }
 
-        return [$startTime, $endTime];
+        DB::update(
+            $this->prepareSql(
+                'UPDATE `' . FLEETS . '` SET `fleet_start_time` = ?, `fleet_end_time` = `fleet_end_time` + ?
+                WHERE `fleet_group` = ? AND `fleet_mess` = 0;'
+            ),
+            [$startTime, $wait, $group]
+        );
     }
 
     private function sendFleet(): void
     {
         DB::transaction(function (): void {
-            if ($this->groupWait > 0) {
-                DB::update(
-                    $this->prepareSql(
-                        'UPDATE `' . FLEETS . '` SET `fleet_start_time` = ?, `fleet_end_time` = `fleet_end_time` + ?
-                        WHERE `fleet_group` = ? AND `fleet_mess` = 0;'
-                    ),
-                    [$this->fleetData['fleet_start_time'], $this->groupWait, $this->fleetData['fleet_group']]
-                );
+            app(FleetSlots::class)->claim(
+                $this->userInt('id'),
+                $this->maxFleets(),
+                $this->asInt($this->fleetData['fleet_mission']) === Missions::EXPEDITION ? $this->maxExpeditions() : null
+            );
+
+            $group = $this->asInt($this->fleetData['fleet_group']);
+
+            if ($group !== 0) {
+                $this->syncAcsGroupTimes($group);
             }
 
             $assignments = array_map(fn (string $column): string => '`' . $column . '` = ?', array_keys($this->fleetData));

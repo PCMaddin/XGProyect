@@ -69,9 +69,9 @@ class TokenTest extends TestCase
 
         // 100 dark matter per token: 10,000 cost 100 tokens
         $this->assertSame(1_000_000, $rates->unitsFor(10_000, $token));
-        // the shop rounds up, a prize down
+        // the shop rounds up to whole hundredths, which the books show; a prize down
         config(['premium.token.dark_matter_per_token' => 3]);
-        $this->assertSame(3334, $rates->unitsFor(1, $token));
+        $this->assertSame(3400, $rates->unitsFor(1, $token));
         $this->assertSame(3333, $rates->unitsForPrize(1, $token));
     }
 

@@ -13,6 +13,7 @@ use App\Services\Game\Formulas\FleetsService;
 use App\Services\Game\Formulas\FormulasService;
 use App\Support\Concerns\ReadsMixedValues;
 use App\Support\FleetShips;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -104,8 +105,9 @@ class PlanetMover
     {
         $fleets = DB::table('fleets')
             ->where('fleet_mission', MissionsEnumerator::STAY)
-            // on the way there, or there already (2)
-            ->whereIn('fleet_mess', [0, 2])
+            // on the way there, or there still (2; it keeps the 2 on its way home)
+            ->where(static fn (Builder $query): Builder => $query->where('fleet_mess', 0)
+                ->orWhere(static fn (Builder $holding): Builder => $holding->where('fleet_mess', 2)->where('fleet_end_stay', '>', $now)))
             ->where('fleet_end_galaxy', $origin[0])
             ->where('fleet_end_system', $origin[1])
             ->where('fleet_end_planet', $origin[2])

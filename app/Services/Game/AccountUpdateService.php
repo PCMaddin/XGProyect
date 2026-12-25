@@ -63,15 +63,10 @@ class AccountUpdateService
             }
         }
 
-        $newEmail = $userUpdates->get('email');
         $emailBefore = $user->email;
 
-        // a confirmed address goes on until the new one is confirmed too
-        if (is_string($newEmail) && $newEmail !== $emailBefore && $this->emailChange->needsConfirmation($user)) {
-            $userUpdates->forget('email');
-            $this->notice = $this->emailChange->request($user, $newEmail, time())
-                ? strtr($this->translation('game/preferences.pr_email_link_sent'), [':email' => $newEmail])
-                : $this->translation('account/verify.vf_resend_failed');
+        if (!$this->mayTakeEmail($user, $userUpdates)) {
+            return $this->translation('account/verify.vf_resend_failed');
         }
 
         DB::transaction(function () use ($user, $preferences, $userUpdates, $preferenceChanges): void {
@@ -91,6 +86,32 @@ class AccountUpdateService
         }
 
         return '';
+    }
+
+    /**
+     * A confirmed address goes on until the new one is confirmed too; false
+     * when the address was changed too often in this hour.
+     *
+     * @param Collection<string, mixed> $userUpdates
+     */
+    private function mayTakeEmail(User $user, Collection $userUpdates): bool
+    {
+        $email = $userUpdates->get('email');
+
+        if (!is_string($email) || $email === $user->email) {
+            return true;
+        }
+
+        if (!$this->emailChange->needsConfirmation($user)) {
+            return $this->emailChange->allowed($user);
+        }
+
+        $userUpdates->forget('email');
+        $this->notice = $this->emailChange->request($user, $email, time())
+            ? strtr($this->translation('game/preferences.pr_email_link_sent'), [':email' => $email])
+            : $this->translation('account/verify.vf_resend_failed');
+
+        return true;
     }
 
     /**

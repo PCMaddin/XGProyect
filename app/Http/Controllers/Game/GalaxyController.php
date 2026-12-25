@@ -24,7 +24,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller as BaseController;
+use App\Exceptions\NoFreeSlot;
 use App\Exceptions\NoLongerOnPlanet;
+use App\Services\Game\FleetSlots;
 use App\Services\Game\PlanetStock;
 use Illuminate\Support\Facades\DB;
 use App\Core\Concerns\PreparesSql;
@@ -222,11 +224,12 @@ class GalaxyController extends BaseController
         $now = time();
         $probes = $this->planetInt('ship_espionage_probe');
         $deuterium = $this->planetInt('planet_deuterium');
-        $freeSlots = $this->fleetsService->getMaxFleets(
+        $maxFleets = $this->fleetsService->getMaxFleets(
             $this->userInt('research_computer_technology'),
             $this->officerService->bonuses($this->user, $now),
             app(PlayerClassService::class)->currentBonuses()
-        ) - $this->currentFleets();
+        );
+        $freeSlots = $maxFleets - $this->currentFleets();
         $sent = 0;
         $skipped = 0;
 
@@ -246,8 +249,8 @@ class GalaxyController extends BaseController
             }
 
             try {
-                $this->persistFleet($ships, Missions::SPY, $target['type'], $galaxy, $system, $target['planet'], $target['owner'], $consumption);
-            } catch (NoLongerOnPlanet) {
+                $this->persistFleet($ships, Missions::SPY, $target['type'], $galaxy, $system, $target['planet'], $target['owner'], $consumption, $maxFleets);
+            } catch (NoFreeSlot | NoLongerOnPlanet) {
                 break;
             }
 
@@ -780,7 +783,9 @@ class GalaxyController extends BaseController
         }
 
         try {
-            $this->persistFleet($ships, $order, $planetType, $galaxy, $system, $planet, $targetId, $consumption);
+            $this->persistFleet($ships, $order, $planetType, $galaxy, $system, $planet, $targetId, $consumption, $maxFleets);
+        } catch (NoFreeSlot) {
+            return new Response('612 ');
         } catch (NoLongerOnPlanet) {
             // another click took the ships or the fuel first
             return new Response('611 ');
@@ -800,19 +805,14 @@ class GalaxyController extends BaseController
      */
     private function collectFleetShips(Request $request, int $order): array
     {
-        $inputs = [];
-
-        foreach ($this->fleetShipIds() as $shipId) {
-            $inputs[$shipId] = $this->postInt($request, 'ship' . $shipId);
-        }
-
         $shipCount = $this->postInt($request, 'shipcount');
 
-        match ($order) {
-            6 => $inputs[210] = $shipCount,
-            7 => $inputs[208] = $shipCount,
-            8 => $inputs[209] = $shipCount,
-            default => null,
+        // only what the mission is flown with: a spying fleet without probes
+        // did nothing there, never came back and could not be recalled
+        $inputs = match ($order) {
+            Missions::SPY => [Ships::SHIP_ESPIONAGE_PROBE => $shipCount],
+            Missions::RECYCLE => [Ships::SHIP_RECYCLER => $shipCount],
+            default => [],
         };
 
         $ships = [];
@@ -820,7 +820,7 @@ class GalaxyController extends BaseController
         $partial = false;
 
         foreach ($inputs as $shipId => $amount) {
-            if ($shipId <= 200 || $shipId >= 300 || $amount <= 0) {
+            if ($amount <= 0) {
                 continue;
             }
 
@@ -931,11 +931,13 @@ class GalaxyController extends BaseController
         int $system,
         int $planet,
         int $targetOwner,
-        array $consumption
+        array $consumption,
+        int $maxFleets
     ): void {
         $now = time();
 
-        DB::transaction(function () use ($ships, $order, $planetType, $galaxy, $system, $planet, $targetOwner, $consumption, $now): void {
+        DB::transaction(function () use ($ships, $order, $planetType, $galaxy, $system, $planet, $targetOwner, $consumption, $maxFleets, $now): void {
+            app(FleetSlots::class)->claim($this->userInt('id'), $maxFleets);
             DB::insert(
                 $this->prepareSql(
                     'INSERT INTO `' . FLEETS . '` SET
@@ -1025,14 +1027,6 @@ class GalaxyController extends BaseController
         );
 
         return is_object($row) ? get_object_vars($row) : null;
-    }
-
-    /**
-     * @return array<int, int>
-     */
-    private function fleetShipIds(): array
-    {
-        return $this->registry->ships()->keys()->all();
     }
 
     private function resourceName(int $itemId): string

@@ -22,6 +22,12 @@ class InstanceRegistry
 
     public const CONNECTION = 'central';
 
+    /** what lies in the base database only (database/migrations/central) */
+    public const BASE_TABLES = [
+        'instances', 'season_results', 'wax_transfers', 'wax_links', 'operators', 'operator_events', 'legal_pages', 'bug_reports',
+        'error_groups', 'backup_runs',
+    ];
+
     private ?bool $enabled = null;
 
     /**
@@ -86,6 +92,23 @@ class InstanceRegistry
         $row = $this->table()->where('slug', $slug)->first();
 
         return $row === null ? null : $this->instance($row);
+    }
+
+    /**
+     * The universe that plays in the base database: the single game from
+     * before, adopted.
+     */
+    public function inBaseDatabase(): ?Instance
+    {
+        $base = self::asString(config('database.connections.' . self::CONNECTION . '.database'));
+
+        foreach ($this->withDatabase() as $instance) {
+            if (strcasecmp($instance->database, $base) === 0) {
+                return $instance;
+            }
+        }
+
+        return null;
     }
 
     public function register(Instance $instance): void

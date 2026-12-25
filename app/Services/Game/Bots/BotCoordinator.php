@@ -119,7 +119,21 @@ class BotCoordinator
      */
     public function savesForSilo(array $user, array $levels): bool
     {
-        return $this->strategy->wantsSilo($levels) && $this->missiles->targetInReach($user);
+        return $this->strategy->wantsSilo($levels) && $this->hasFreeField($user) && $this->missiles->targetInReach($user);
+    }
+
+    /**
+     * On a full home planet the silo cannot grow, and a bot that waits for
+     * it builds and researches nothing any more.
+     *
+     * @param array<string, mixed> $user
+     */
+    private function hasFreeField(array $user): bool
+    {
+        return DB::table('planets')
+            ->where('planet_id', self::asInt($user['home_planet_id'] ?? 0))
+            ->whereColumn('planet_field_current', '<', 'planet_field_max')
+            ->exists();
     }
 
     /**

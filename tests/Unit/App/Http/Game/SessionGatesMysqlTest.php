@@ -58,6 +58,20 @@ class SessionGatesMysqlTest extends MysqlTestCase
     }
 
     /**
+     * Regression: the pages that load no planet knew only the player's id:
+     * there a stolen session went on after a new password, up to the shop
+     * and the e-mail address.
+     */
+    public function testAnOldPasswordEndsTheSessionOnEveryPage(): void
+    {
+        foreach (['notices', 'preferences', 'darkmatter', 'search', 'empire'] as $page) {
+            $this->withGameSession($this->player->id, $this->fingerprint($this->player))->get('/game.php?page=' . $page)->assertOk();
+            $this->withGameSession($this->player->id, Hash::make('old-hash-test-secret'))->get('/game.php?page=' . $page)->assertRedirect();
+            $this->assertGuest();
+        }
+    }
+
+    /**
      * Logged in as the player, with the legacy session keys given.
      */
     private function withGameSession(int $userId, string $fingerprint): static

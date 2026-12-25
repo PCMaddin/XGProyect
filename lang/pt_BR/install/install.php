@@ -70,6 +70,7 @@ return [
     'insert_changelog' => 'Registros do histórico de mudanças inseridos',
     'insert_languages' => 'Idiomas inseridos',
     'insert_options' => 'Opções inseridas',
+    'create_central' => 'Tabelas de relatos, pagamentos e operadores criadas',
     'no_logs' => 'Nenhum registro - Atualize a página para tentar a instalação de novo.',
     'error_install' => 'Erro ao instalar o jogo! Atualize a página para tentar de novo!',
     'tables_not_empty' => 'Este banco de dados já tem tabelas com este prefixo (sem prefixo: qualquer tabela). Nada foi alterado. Use um banco vazio ou outro prefixo, ou apague você mesmo as tabelas se não precisar mais delas.',

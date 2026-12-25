@@ -28,13 +28,19 @@
 
 	@assets path /assets/* /favicon.ico /robots.txt
 	header @assets Cache-Control "public, max-age=604800"
+	# asked for again soon: after an update the new pages ran with the old
+	# scripts for up to a week
+	@code path_regexp ^/assets/.+\.(css|js)$
+	header @code Cache-Control "public, max-age=300, must-revalidate"
 	header -Server
 
 	file_server
 
 	# the access log without what names a person: the last bits of the
 	# address are cut (the game keeps whole addresses itself, for 60 days,
-	# with the sign-ins), cookies and credentials are never written
+	# with the sign-ins), cookies and credentials are never written. Of the
+	# address of a page only what page it is: a link to reset a password
+	# holds its token and the player's e-mail
 	log {
 		format filter {
 			request>remote_ip ip_mask {
@@ -45,6 +51,8 @@
 				ipv4 24
 				ipv6 56
 			}
+			request>uri regexp "(/(?:reset|verify|email)/).*|(\?(?:page=[A-Za-z0-9]*)?).*" "$1$2"
+			request>headers>Referer delete
 			request>headers>Cookie delete
 			request>headers>Authorization delete
 			request>headers>Stripe-Signature delete

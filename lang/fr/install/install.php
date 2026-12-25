@@ -70,6 +70,7 @@ return [
     'insert_changelog' => 'Entrées du journal des modifications insérées',
     'insert_languages' => 'Langues insérées',
     'insert_options' => 'Options insérées',
+    'create_central' => 'Tables des signalements, paiements et opérateurs créées',
     'no_logs' => 'Aucun journal - Actualisez la page pour relancer l’installation.',
     'error_install' => 'Erreur lors de l’installation du jeu ! Actualisez la page pour réessayer !',
     'tables_not_empty' => 'Cette base de données contient déjà des tables avec ce préfixe (sans préfixe : des tables). Rien n’a été modifié. Utilisez une base vide ou un autre préfixe, ou supprimez vous-même les tables si vous n’en avez plus besoin.',

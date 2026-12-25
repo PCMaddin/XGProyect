@@ -13,6 +13,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ErrorsController extends BaseController
 {
+    /** how much of the log the page shows */
+    private const MAX_BYTES = 1048576;
+
     public function index(): View
     {
         return view('admin.errors', $this->parseErrorLog());
@@ -48,7 +51,7 @@ class ErrorsController extends BaseController
         }
 
         /** @var Collection<string, array{error_message: string, errors: list<string>, count: int}> $grouped */
-        $grouped = collect(preg_split('/\n(?=\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\])/', trim(File::get($path))) ?: [])
+        $grouped = collect(preg_split('/\n(?=\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\])/', trim(self::tail($path))) ?: [])
             ->filter()
             ->map(function (string $entry): array {
                 $lines = array_values(array_filter(explode(PHP_EOL, $entry)));
@@ -78,6 +81,25 @@ class ErrorsController extends BaseController
     /**
      * The error log of this universe (each universe writes its own).
      */
+    /**
+     * The newest part of the log: a big one read whole was more than PHP
+     * may use, and the page to look at the errors was one itself.
+     */
+    private static function tail(string $path): string
+    {
+        $size = (int) filesize($path);
+
+        if ($size <= self::MAX_BYTES) {
+            return File::get($path);
+        }
+
+        $end = (string) file_get_contents($path, false, null, $size - self::MAX_BYTES);
+        // from the first whole entry on
+        $first = preg_match('/^\[\d{4}-\d{2}-\d{2} /m', $end, $match, PREG_OFFSET_CAPTURE) === 1 ? $match[0][1] : 0;
+
+        return substr($end, $first);
+    }
+
     private function logFilePath(): ?string
     {
         $files = $this->logFiles();

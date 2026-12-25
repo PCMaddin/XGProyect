@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 /**
  * @SuppressWarnings("PHPMD.TooManyPublicMethods")

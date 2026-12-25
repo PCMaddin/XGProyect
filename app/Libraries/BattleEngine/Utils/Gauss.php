@@ -67,7 +67,7 @@ class Gauss
      *
      *
      */
-    public static function getNextMsBetween(float $mean, float $deviation, float $min, float $max): float | int
+    public static function getNextMsBetween(float $mean, float $deviation, float $min, float $max): float
     {
         if ($min > $mean || $max < $mean) {
             throw new Exception('Mean is not bounded by min and max');
@@ -81,6 +81,6 @@ class Gauss
             }
         }
 
-        return mt_rand(intval($min), intval($max));
+        return $min + ($max - $min) * mt_rand() / mt_getrandmax();
     }
 }

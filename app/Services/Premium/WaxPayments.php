@@ -192,7 +192,8 @@ class WaxPayments
             $work = fn (): string => $this->settleOrder($transfer, $orderId, $memo, $now);
 
             if ($this->registry->enabled()) {
-                $instance = $slug === '' ? null : $this->registry->find($slug);
+                // an order from before its game became a universe (adopt)
+                $instance = $slug === '' ? $this->registry->inBaseDatabase() : $this->registry->find($slug);
                 $universe = $instance?->slug;
                 $result = match (true) {
                     $instance === null => self::UNKNOWN,
@@ -309,8 +310,13 @@ class WaxPayments
         ]);
 
         if (in_array($result, self::REPORTED, true)) {
-            report(new PaymentProblemException('WAX transfer ' . $transfer->trxId . ' from ' . $transfer->from . ' (memo "' . mb_substr($transfer->memo, 0, 64) . '") credited nobody: ' . $result . '. Look into it by hand.', (string) $transfer->sequence));
+            self::report($transfer, $result);
         }
+    }
+
+    private static function report(WaxTransfer $transfer, string $result): void
+    {
+        report(new PaymentProblemException('WAX transfer ' . $transfer->trxId . ' from ' . $transfer->from . ' (memo "' . mb_substr($transfer->memo, 0, 64) . '") credited nobody: ' . $result . '. Look into it by hand.', (string) $transfer->sequence));
     }
 
     private function settleOrder(WaxTransfer $transfer, int $orderId, string $memo, int $now): string
@@ -323,12 +329,21 @@ class WaxPayments
             return self::UNKNOWN;
         }
 
-        return match (true) {
+        $due = $order->provider_amount ?? PHP_INT_MAX;
+        $result = match (true) {
             $order->status !== DarkMatterOrder::PENDING => self::NOT_PENDING,
             $transfer->blockTime > ($order->expires_at ?? 0) => self::LATE,
-            $transfer->units < ($order->provider_amount ?? PHP_INT_MAX) => self::UNDERPAID,
+            $transfer->units < $due => self::UNDERPAID,
             default => $this->credit($order, $memo, $transfer, $now),
         };
+
+        // too late, too little or paid twice: the player waits for an answer.
+        // Dust sent to fill the operators' list stays out of it.
+        if (in_array($result, [self::NOT_PENDING, self::LATE, self::UNDERPAID], true) && $transfer->units >= intdiv($due, 10) && $order->provider_payment !== $transfer->trxId) {
+            self::report($transfer, $result);
+        }
+
+        return $result;
     }
 
     private function credit(DarkMatterOrder $order, string $memo, WaxTransfer $transfer, int $now): string

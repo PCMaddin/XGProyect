@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 class SingleValues
 {
     private const FIELDS = [
-        'alliance', 'ban_name', 'changelog_language', 'email', 'file', 'from', 'invite', 'item', 'language', 'mode', 'name',
+        'alliance', 'ban_name', 'changelog_language', 'email', 'file', 'from', 'inputEmail', 'inputPassword', 'invite', 'item', 'language', 'mode', 'name',
         'page', 'password', 'redirect', 'resource', 'status', 'subject', 'tag', 'technology', 'term', 'text', 'title', 'type',
         'unban_name', 'user', 'username',
     ];

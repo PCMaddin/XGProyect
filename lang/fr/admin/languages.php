@@ -21,4 +21,5 @@ return [
     'le_module_label' => 'Module',
     'le_file_label' => 'Fichier',
     'le_shared_files' => 'Les fichiers de langue valent pour tous les univers. L’opérateur les modifie sur le serveur (lang/).',
+    'le_fixed_files' => 'Sur ce serveur, les fichiers de langue font partie du paquet du programme : une modification ici serait sans effet. Modifiez-les dans lang/ du code source et déployez-les avec une mise à jour.',
 ];

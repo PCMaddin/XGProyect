@@ -11,10 +11,10 @@ use App\Services\Instances\Instance;
 use App\Services\Instances\InstanceContext;
 use App\Services\Instances\InstanceRegistry;
 use App\Services\Instances\ProcessPool;
+use App\Services\Instances\ServerLock;
 use App\Services\Instances\Versions;
+use Closure;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
 
@@ -33,9 +33,6 @@ use Throwable;
  */
 class RunTick extends Command
 {
-    /** without MariaDB (tests): a tick that dies keeps its lock so long */
-    private const LOCK_SECONDS = 900;
-
     private const BUSY = 'busy (the tick from before still runs)';
 
     /** @var string */
@@ -137,35 +134,13 @@ class RunTick extends Command
     }
 
     /**
-     * One tick at a time per universe. The lock belongs to the connection to
-     * the base database: MariaDB frees it the moment the process is gone,
-     * so a tick killed by a deployment never keeps its universe waiting,
-     * and one that takes long never runs twice.
+     * One tick at a time per universe.
      *
-     * @param callable(): string $work
+     * @param Closure(): string $work
      */
-    private static function locked(string $name, callable $work): string
+    private static function locked(string $name, Closure $work): string
     {
-        $base = DB::connection(InstanceRegistry::CONNECTION);
-
-        if (!in_array($base->getDriverName(), ['mysql', 'mariadb'], true)) {
-            $output = Cache::lock($name, self::LOCK_SECONDS)->get($work);
-
-            return is_string($output) ? $output : self::BUSY;
-        }
-
-        // names are shared by the whole server and end at 64 characters
-        $name = 'xgp_tick_' . md5($base->getDatabaseName() . '|' . $name);
-
-        if (!in_array($base->scalar('SELECT GET_LOCK(?, 0)', [$name]), [1, '1'], true)) {
-            return self::BUSY;
-        }
-
-        try {
-            return $work();
-        } finally {
-            $base->scalar('SELECT RELEASE_LOCK(?)', [$name]);
-        }
+        return ServerLock::run($name, $work) ?? self::BUSY;
     }
 
     private static function work(): string

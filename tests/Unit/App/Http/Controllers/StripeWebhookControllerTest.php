@@ -250,7 +250,7 @@ class StripeWebhookControllerTest extends DatabaseTestCase
         DB::table('premium')->update(['premium_dark_matter' => 3_000]);
 
         $partial = $this->refunded(false);
-        $this->webhook($partial)->assertOk()->assertJson(['result' => 'partial refund ignored']);
+        $this->webhook($partial)->assertOk()->assertJson(['result' => 'partial refund reported']);
         $this->assertSame(3_000, $this->darkMatter());
 
         $this->webhook($this->refunded(true))->assertOk()->assertJson(['result' => 'refunded']);

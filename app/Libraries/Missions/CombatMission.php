@@ -134,14 +134,18 @@ abstract class CombatMission extends Missions
      */
     private function fight(array $fleetRow): void
     {
-        $targetPlanet = $this->getAllPlanetDataByCoords([
+        $target = [
             'coords' => [
                 'galaxy' => $fleetRow['fleet_end_galaxy'],
                 'system' => $fleetRow['fleet_end_system'],
                 'planet' => $fleetRow['fleet_end_planet'],
                 'type' => $fleetRow['fleet_end_type'],
             ],
-        ]);
+        ];
+        // repaired ships due by now fight too: added to the planet only
+        // after it was read, they were overwritten with the survivors
+        app(WreckFieldService::class)->settle(self::int($this->getAllPlanetDataByCoords($target)['planet_id'] ?? 0), time());
+        $targetPlanet = $this->getAllPlanetDataByCoords($target);
 
         // bugfix: LIB_PATH was only defined by the legacy bootstrap, which no
         // longer runs, so every battle crashed with "Undefined constant"

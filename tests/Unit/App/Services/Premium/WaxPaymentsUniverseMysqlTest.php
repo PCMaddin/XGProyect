@@ -109,6 +109,22 @@ class WaxPaymentsUniverseMysqlTest extends MysqlTestCase
         ], $rows);
     }
 
+    /**
+     * Regression: an order from before the game became a universe names
+     * none: who paid it after that got nothing.
+     */
+    public function testATransferForTheGameFromBeforeItWasAUniverse(): void
+    {
+        app(InstanceRegistry::class)->register(new Instance('classic', 'Classic', 'xgp_test', Instance::PAY2WIN, Instance::OPEN, time()));
+        DB::table('dark_matter_orders')->where('id', 1)->update(['provider_session' => 'xgp:1']);
+        $this->actions = [self::action(['global_sequence' => 1, 'memo' => 'xgp:1'])];
+
+        Artisan::call('xgp:wax:check');
+
+        $this->assertSame([10_000, DarkMatterOrder::PAID], $this->state());
+        $this->assertSame('classic', DB::table('wax_transfers')->value('universe'));
+    }
+
     private function universe(): Instance
     {
         return new Instance('wax-uni', 'WAX', self::UNIVERSE_DATABASE, Instance::PAY2WIN, Instance::OPEN, time());

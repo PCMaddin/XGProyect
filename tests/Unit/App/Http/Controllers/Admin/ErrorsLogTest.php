@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Http\Controllers\Admin;
 
+use ReflectionMethod;
 use App\Http\Controllers\Admin\ErrorsController;
 use App\Models\User;
 use Database\Seeders\LanguagesTableSeeder;
@@ -57,5 +58,21 @@ class ErrorsLogTest extends DatabaseTestCase
 
         $this->actingAs($this->admin)->post(route('admin.errors.delete'));
         $this->assertSame([], File::glob($this->dir . '/*.log'));
+    }
+
+    /**
+     * Regression: a log of some hundred megabytes, read whole, was more than
+     * PHP may use: no page just when it was needed.
+     */
+    public function testOfABigLogOnlyTheEndIsRead(): void
+    {
+        $line = '[2026-10-19 10:00:00] production.ERROR: Old trouble ' . str_repeat('x', 900) . "\n";
+        File::put($this->dir . '/xgproyect-2026-10-19.log', str_repeat($line, 3000) . "[2026-10-19 11:00:00] production.ERROR: Fresh trouble\n");
+        $tail = (new ReflectionMethod(ErrorsController::class, 'tail'))->invoke(null, $this->dir . '/xgproyect-2026-10-19.log');
+
+        $this->assertIsString($tail);
+        $this->assertLessThanOrEqual(1024 * 1024, strlen($tail));
+        $this->assertStringStartsWith('[2026-10-19 10:00:00]', $tail);
+        $this->actingAs($this->admin)->get('/admin/errors')->assertOk()->assertSee('Fresh trouble');
     }
 }

@@ -24,7 +24,8 @@ erreichbar sind nur die Ports 80 und 443 des Webservers. Datenbank und
 Redis hängen nur im internen Netz.
 
 Daten liegen in Docker-Volumes: `db` (alle Universen und die
-Basisdatenbank), `sessions`, `storage` (Logs, Admin-Backups), `caddy-data`
+Basisdatenbank), `sessions`, `storage` (Logs, Admin-Backups), `versions`
+(der Code jeder Version, auf der noch ein Universum spielt), `caddy-data`
 (Zertifikate).
 
 ## Voraussetzungen
@@ -94,7 +95,8 @@ deploy/deploy.sh
 
 Ablauf:
 
-1. Neues Image bauen. Die Konfiguration kommt erst beim Start aus
+1. Neues Image bauen, mit dem aktuellen PHP-Grundimage samt dessen
+   Sicherheitsupdates. Die Konfiguration kommt erst beim Start aus
    `deploy/.env` und steckt nie im Image.
 2. Die Basisdatenbank migrieren (`xgp:versions:migrate-base`; ist sie
    selbst ein Universum auf einer älteren Version, bleibt sie unberührt),
@@ -132,6 +134,20 @@ XGP_IMAGE=registry.example.com/xgproyect:1.2.0 deploy/deploy.sh
 **Zurück zum vorigen Release:** `XGP_IMAGE=xgproyect-app:<tag>
 deploy/deploy.sh` mit einem Tag aus `deploy/.releases`. Die Datenbank geht
 dabei nicht zurück (siehe Migrationen oben).
+
+**Sicherheitsupdates für Datenbank, Redis und Webserver** holt
+`deploy.sh` nicht. Etwa einmal im Monat (das Spiel steht dabei einige
+Sekunden, solange Datenbank und Webserver neu starten):
+
+```bash
+cd deploy
+docker compose pull db redis-cache redis-sessions web
+docker compose up -d db redis-cache redis-sessions web
+```
+
+Die Sprachdateien gehören zum Image. Der Sprach-Editor im Admin ist deshalb
+im Docker-Stack aus (`XGP_LANGUAGE_EDITOR`): Texte änderst du im Repository
+und rollst sie mit `deploy.sh` aus.
 
 **Hinter einem Proxy, der TLS neu signiert** (Firmennetz):
 `EXTRA_CA=/pfad/zur/ca.crt DOCKER_BUILD_NETWORK=host deploy/deploy.sh`.

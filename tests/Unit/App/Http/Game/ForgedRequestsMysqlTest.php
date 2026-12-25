@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Http\Game;
 
+use App\Services\Game\FleetSlots;
+use App\Exceptions\NoFreeSlot;
 use App\Support\FleetShips;
 use App\Libraries\UpdatesLibrary;
 use ReflectionClass;
@@ -381,6 +383,149 @@ class ForgedRequestsMysqlTest extends MysqlTestCase
         // who asked for the deletion gets it on vacation too
         DB::table('preferences')->update(['preference_delete_mode' => time() - 8 * 86400]);
         $this->assertSame([], $cleanUp());
+    }
+
+    /**
+     * Regression: a "spying" fleet of cargo ships without a probe did
+     * nothing at the target, never came back and could not be recalled.
+     */
+    public function testFromTheGalaxyOnlyProbesSpy(): void
+    {
+        $planet = $this->planetOf($this->attacker);
+        DB::table('ships')->where('ship_planet_id', $planet)->update(['ship_espionage_probe' => 5, 'ship_small_cargo_ship' => 5]);
+        $spy = function (int $probes): array {
+            $this->asPlayer($this->attacker)->post('/game.php?page=galaxy&fleet=true&action=send', $this->target() + ['order' => 6, 'planettype' => 1, 'shipcount' => $probes, 'ship202' => 5]);
+
+            return DB::table('fleets')->pluck('fleet_array')->map(static fn (mixed $ships): array => FleetShips::decode(is_string($ships) ? $ships : ''))->all();
+        };
+
+        $this->assertSame([], $spy(0));
+        $this->assertSame([[210 => 1]], $spy(1));
+    }
+
+    /**
+     * Regression: the fleet keeps its mark "on hold" on the way home;
+     * recalled then, it flew the whole way once more.
+     */
+    public function testAFleetOnItsWayHomeIsNotCalledBackAgain(): void
+    {
+        $id = $this->heldFleet($this->attacker, time() - 10, 0);
+
+        $this->asPlayer($this->attacker)->get('/game.php?page=movement')->assertOk()->assertDontSee('name="fleetid" value="' . $id . '"', false);
+        $this->asPlayer($this->attacker)->post('/game.php?page=movement&action=return', ['fleetid' => $id]);
+        $this->assertSame(2, self::int(DB::table('fleets')->where('fleet_id', $id)->value('fleet_mess')));
+    }
+
+    /**
+     * Regression: every guest of a joint attack could throw the others out.
+     */
+    public function testOnlyTheFounderDecidesWhoTakesPart(): void
+    {
+        DB::table('acs')->insert(['acs_id' => 5, 'acs_name' => 'KV5', 'acs_owner' => $this->victim->id, 'acs_galaxy' => 1, 'acs_system' => 1, 'acs_planet' => 4, 'acs_planet_type' => 1]);
+        DB::table('acs_members')->insert([['acs_group_id' => 5, 'acs_user_id' => $this->attacker->id], ['acs_group_id' => 5, 'acs_user_id' => $this->victim->id], ['acs_group_id' => 5, 'acs_user_id' => 999]]);
+        $remove = function (User $player): int {
+            DB::table('fleets')->delete();
+            $fleet = $this->heldFleet($player, 0, 5);
+            DB::table('fleets')->update(['fleet_mission' => 1, 'fleet_mess' => 0, 'fleet_start_time' => time() + 600, 'fleet_end_time' => time() + 1200]);
+            $this->asPlayer($player)->post('/game.php?page=federationlayer&fleet=' . $fleet, ['remove' => 1, 'members_list' => 999]);
+
+            return DB::table('acs_members')->where('acs_user_id', 999)->count();
+        };
+
+        $this->assertSame(1, $remove($this->attacker));
+        $this->assertSame(0, $remove($this->victim));
+    }
+
+    /**
+     * Regression: the form allows 20 characters, a request 255: they broke
+     * the galaxy and the lists of everybody else.
+     */
+    public function testAPlanetsNameIsAsLongAsTheFormAllows(): void
+    {
+        $this->asPlayer($this->attacker)->post('/game.php?page=planetlayer', ['planetName' => str_repeat('W', 200)]);
+
+        $this->assertSame(str_repeat('W', 20), DB::table('planets')->where('planet_id', $this->planetOf($this->attacker))->value('planet_name'));
+    }
+
+    /**
+     * Regression: circulars and an accepted request again and again filled
+     * the inboxes of the others.
+     */
+    public function testMessagesToOthersAreNotRepeatedInALoop(): void
+    {
+        $alliance = app(AllianceService::class)->found($this->attacker->id, 'Pirates', 'PIR', time());
+        DB::table('users')->where('id', $this->victim->id)->update(['ally_id' => $alliance]);
+        DB::table('buddys')->insert(['buddy_id' => 9, 'buddy_sender' => $this->victim->id, 'buddy_receiver' => $this->attacker->id, 'buddy_status' => 0, 'buddy_request_text' => '']);
+        DB::table('messages')->delete();
+
+        foreach ([1, 2, 3] as $time) {
+            $this->asPlayer($this->attacker)->post('/game.php?page=alliance&mode=circular', ['sendmail' => 1, 'r' => 0, 'text' => 'Attack ' . $time]);
+        }
+
+        $this->assertSame(1, DB::table('messages')->where('message_receiver', $this->victim->id)->count());
+
+        foreach ([1, 2, 3] as $ignored) {
+            $this->asPlayer($this->attacker)->post('/game.php?page=buddies&mode=1&sm=2&bid=9');
+        }
+
+        $this->assertSame(1, self::int(DB::table('buddys')->value('buddy_status')));
+        $this->assertSame(2, DB::table('messages')->where('message_receiver', $this->victim->id)->count());
+    }
+
+    /**
+     * Regression: the second kind of missile in one order counted what the
+     * silo holds a second time and found it full.
+     */
+    public function testBothMissilesShareTheSilo(): void
+    {
+        $planet = $this->planetOf($this->attacker);
+        DB::table('buildings')->where('building_planet_id', $planet)->update(['building_hangar' => 5, 'building_missile_silo' => 4]);
+        DB::table('research')->update(['research_impulse_drive' => 5]);
+        DB::table('defenses')->where('defense_planet_id', $planet)->update(['defense_anti-ballistic_missile' => 10, 'defense_interplanetary_missile' => 6]);
+        DB::table('planets')->update(['planet_b_hangar_id' => '']);
+
+        $this->asPlayer($this->attacker)->post('/game.php?page=defenses', ['fmenge' => [502 => 2, 503 => 2]]);
+
+        $this->assertSame('502,2;503,2;', $this->orders($planet)[2]);
+    }
+
+    /**
+     * Regression: the pages count the fleets when they are opened; many
+     * requests at the same moment all found the last slot free.
+     */
+    public function testASlotIsTakenOnce(): void
+    {
+        $slots = app(FleetSlots::class);
+        $free = function (int $fleets, ?int $expeditions = null) use ($slots): bool {
+            try {
+                $slots->claim($this->attacker->id, $fleets, $expeditions);
+
+                return true;
+            } catch (NoFreeSlot) {
+                return false;
+            }
+        };
+
+        $this->assertTrue($free(1));
+        $id = $this->heldFleet($this->attacker, time() + 60, 0);
+        $this->assertFalse($free(1));
+        $this->assertTrue($free(2, 1));
+        DB::table('fleets')->where('fleet_id', $id)->update(['fleet_mission' => 15]);
+        $this->assertTrue($free(2));
+        $this->assertFalse($free(2, 1));
+    }
+
+    private function heldFleet(User $owner, int $until, int $group): int
+    {
+        $target = $this->target();
+        $home = (array) DB::table('planets')->where('planet_user_id', $owner->id)->first();
+
+        return DB::table('fleets')->insertGetId([
+            'fleet_owner' => $owner->id, 'fleet_mission' => 5, 'fleet_amount' => 1, 'fleet_array' => FleetShips::encode([204 => 1]), 'fleet_group' => (string) $group,
+            'fleet_start_time' => time() - 100, 'fleet_end_stay' => $until, 'fleet_end_time' => time() + 3800, 'fleet_mess' => 2, 'fleet_creation' => time() - 300,
+            'fleet_start_galaxy' => $home['planet_galaxy'], 'fleet_start_system' => $home['planet_system'], 'fleet_start_planet' => $home['planet_planet'], 'fleet_start_type' => 1,
+            'fleet_end_galaxy' => $target['galaxy'], 'fleet_end_system' => $target['system'], 'fleet_end_planet' => $target['planet'], 'fleet_end_type' => 1, 'fleet_target_owner' => $this->victim->id,
+        ]);
     }
 
     /**

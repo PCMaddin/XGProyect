@@ -421,4 +421,23 @@ class VersionsTest extends DatabaseTestCase
         putenv('XGP_RELEASE');
         $this->assertFileDoesNotExist($this->folder . '/versions/4.0.0/.release');
     }
+
+    /**
+     * Regression: a copy that was killed stayed for good, some 100 MB each.
+     */
+    public function testWhatAKilledCopyLeftIsSweptAway(): void
+    {
+        $left = ['.copying-4.0.0-0123456789ab' => false, '.before-3.9.0-0123456789ab' => false, '.before-3.7.0-0123456789ab' => true, '.copying-4.1.0-0123456789ab' => true];
+
+        foreach (array_keys($left) as $name) {
+            File::makeDirectory($this->folder . '/versions/' . $name);
+            touch($this->folder . '/versions/' . $name, time() - ($name === '.copying-4.1.0-0123456789ab' ? 60 : 2 * 86400));
+        }
+
+        $this->versions->sync();
+
+        foreach ($left as $name => $stays) {
+            $this->assertSame($stays, is_dir($this->folder . '/versions/' . $name), $name);
+        }
+    }
 }

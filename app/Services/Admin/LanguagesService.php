@@ -91,6 +91,12 @@ class LanguagesService
         $content = "<?php\n\nreturn " . $this->exportArray($data) . ";\n";
 
         $this->files->put($path, $content);
+
+        // PHP went on with the old texts until it looked at the file again,
+        // and the editor showed them, as if nothing had been saved
+        if (function_exists('opcache_invalidate')) {
+            opcache_invalidate($path, true);
+        }
     }
 
     /**

@@ -94,6 +94,25 @@ class EmailVerificationMysqlTest extends MysqlTestCase
         $this->assertNull($user->refresh()->email_verified_at);
     }
 
+    /**
+     * Regression: without a confirmed address no limit applied: each change
+     * mailed another stranger.
+     */
+    public function testTheAddressIsNotChangedInALoop(): void
+    {
+        $user = $this->unconfirmed('Newbie', 'newbie@example.com');
+        $changed = 0;
+
+        for ($i = 0; $i < 12; $i++) {
+            app(EmailChange::class)->allowed($user) && $changed++;
+        }
+
+        $this->assertLessThan(12, $changed);
+        $this->assertGreaterThan(0, $changed);
+        $this->asPlayer($user)->post('/game.php?page=preferences', ['new_user_email' => 'stranger@example.com', 'confirmation_user_password' => 'secret-password']);
+        $this->assertSame('newbie@example.com', $user->refresh()->email);
+    }
+
     public function testTheShopSellsNothingBeforeTheConfirmation(): void
     {
         config(['premium.stripe.secret' => 'sk_test_key', 'premium.stripe.webhook_secret' => 'whsec_test']);

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Services\Instances;
 
+use ReflectionMethod;
 use App\Console\Commands\Instances\ArchiveInstance;
 use App\Console\Commands\Instances\UnarchiveInstance;
+use App\Services\Instances\ArchiveStore;
 use App\Services\Instances\Instance;
 use App\Services\Instances\InstanceProvisioner;
 use App\Services\Instances\InstanceRegistry;
@@ -310,9 +312,54 @@ class UniverseArchiveMysqlTest extends MysqlTestCase
         $mark = tempnam($folder, 'docker');
         $this->assertIsString($mark);
 
-        $this->assertTrue(UniverseArchive::goesWithTheContainer($folder, $mark, $folder));
-        $this->assertFalse(UniverseArchive::goesWithTheContainer('/proc', $mark, $folder));
+        $this->assertTrue(ArchiveStore::goesWithTheContainer($folder, $mark, $folder));
+        $this->assertFalse(ArchiveStore::goesWithTheContainer('/proc', $mark, $folder));
         unlink($mark);
-        $this->assertFalse(UniverseArchive::goesWithTheContainer($folder, $mark, $folder));
+        $this->assertFalse(ArchiveStore::goesWithTheContainer($folder, $mark, $folder));
+    }
+
+    /**
+     * Regression: a run cut off before the dump was safe left the universe
+     * "archived" without a dump: in no nightly backup, taken up by no run.
+     */
+    public function testARunThatWasCutOffIsTakenUpAgain(): void
+    {
+        DB::connection('central')->table('instances')->where('slug', 'old')->update(['status' => Instance::ARCHIVED, 'archive' => '']);
+        app(InstanceRegistry::class)->refresh();
+        config(['instances.archive_after_days' => 30]);
+
+        $this->assertSame(0, Artisan::call('xgp:instance:archive', ['--due' => true]));
+
+        $this->assertStringContainsString('old', Artisan::output());
+        $this->assertFalse($this->exists());
+        $this->assertMatchesRegularExpression('/^restic:/', $this->universe()->archive);
+        // one with its dump stays as it is
+        $this->assertSame([], app(UniverseArchive::class)->recover());
+    }
+
+    /**
+     * Regression: two runs at the same moment both dumped, and the second
+     * could drop what the first had just checked.
+     */
+    public function testAUniverseIsArchivedByOneRunAtATime(): void
+    {
+        config(['database.connections.other' => config('database.connections.central')]);
+        $lock = 'xgp_tick_' . md5(DB::connection('central')->getDatabaseName() . '|' . $this->lockName());
+        $this->assertEquals(1, DB::connection('other')->scalar('SELECT GET_LOCK(?, 0)', [$lock]));
+
+        $this->assertSame(1, Artisan::call('xgp:instance:archive', ['slug' => 'old']));
+        $this->assertStringContainsString('being archived already', Artisan::output());
+        $this->assertTrue($this->exists());
+
+        DB::purge('other');
+        $this->assertSame(0, Artisan::call('xgp:instance:archive', ['slug' => 'old']));
+    }
+
+    private function lockName(): string
+    {
+        $name = (new ReflectionMethod(UniverseArchive::class, 'lock'))->invoke(null, $this->universe());
+        $this->assertIsString($name);
+
+        return $name;
     }
 }

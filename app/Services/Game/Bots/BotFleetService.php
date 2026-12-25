@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Services\Game\Bots;
 
 use App\Support\ColumnChange;
-use App\Core\Concerns\PreparesSql;
 use App\Core\Enumerators\MissionsEnumerator as Missions;
 use App\Core\GameObjects\GameObjectRegistry;
+use App\Exceptions\NoLongerOnPlanet;
 use App\Libraries\Functions;
 use App\Services\Game\Formulas\FleetsService;
 use App\Services\Game\PlayerClassService;
+use App\Services\Game\PlanetStock;
 use App\Services\Game\SystemEspionageService;
 use App\Support\Concerns\ReadsMixedValues;
 use App\Support\FleetShips;
@@ -34,7 +35,6 @@ use Illuminate\Support\Facades\DB;
  */
 class BotFleetService
 {
-    use PreparesSql;
     use ReadsMixedValues;
 
     /** full speed, in tenths */
@@ -47,6 +47,7 @@ class BotFleetService
         private FleetsService $fleets,
         private GameObjectRegistry $registry,
         private SystemEspionageService $espionage,
+        private PlanetStock $stock,
     ) {
     }
 
@@ -80,7 +81,7 @@ class BotFleetService
         $startTime = $now + $duration;
         $stayTime = in_array($mission, [Missions::EXPEDITION, Missions::STAY], true) && $stayHours > 0 ? $startTime + $stayHours * 3600 : 0;
 
-        $this->book($user, $planet, $ships, $target, [
+        return $this->book($user, $planet, $ships, $target, [
             'fleet_owner' => self::asInt($user['id'] ?? 0),
             'fleet_mission' => $mission,
             'fleet_amount' => array_sum($ships),
@@ -104,8 +105,6 @@ class BotFleetService
             'fleet_group' => $group,
             'fleet_creation' => $now,
         ], $now);
-
-        return true;
     }
 
     /**
@@ -354,7 +353,8 @@ class BotFleetService
     }
 
     /**
-     * The fleet row, the ships and resources off the planet, as one step.
+     * The fleet row, the ships and resources off the planet, as one step;
+     * false when a raid took them since the bot looked at the planet.
      *
      * @param array<string, mixed>                                  $user
      * @param array<string, mixed>                                  $planet
@@ -362,49 +362,41 @@ class BotFleetService
      * @param array{galaxy: int, system: int, planet: int, type: int} $target
      * @param array<string, int|string>                             $fleet
      */
-    private function book(array $user, array $planet, array $ships, array $target, array $fleet, int $now): void
+    private function book(array $user, array $planet, array $ships, array $target, array $fleet, int $now): bool
     {
         $names = $this->registry->names();
 
-        DB::transaction(function () use ($user, $planet, $ships, $target, $fleet, $names, $now): void {
+        $book = function () use ($user, $planet, $ships, $target, $fleet, $names, $now): void {
             if (self::asInt($fleet['fleet_group']) !== 0) {
                 $fleet = $this->syncGroup($fleet);
             }
 
             DB::table('fleets')->insert($fleet);
 
-            $assignments = [];
-            $bindings = [];
+            $taken = [];
 
             foreach ($ships as $shipId => $amount) {
-                $assignments[] = '`' . $names[$shipId] . '` = `' . $names[$shipId] . '` - ?';
-                $bindings[] = $amount;
+                $taken[$names[$shipId]] = $amount;
             }
 
-            array_push(
-                $bindings,
-                self::asInt($fleet['fleet_resource_metal']),
-                self::asInt($fleet['fleet_resource_crystal']),
-                self::asInt($fleet['fleet_resource_deuterium']) + self::asInt($fleet['fleet_fuel']),
-                self::asInt($planet['planet_id'] ?? 0)
-            );
-
-            DB::update(
-                $this->prepareSql(
-                    'UPDATE `' . PLANETS . '` AS p
-                    INNER JOIN `' . SHIPS . '` AS s ON s.`ship_planet_id` = p.`planet_id` SET
-                    ' . implode(', ', $assignments) . ',
-                    `planet_metal` = `planet_metal` - ?, `planet_crystal` = `planet_crystal` - ?,
-                    `planet_deuterium` = `planet_deuterium` - ?
-                    WHERE `planet_id` = ?;'
-                ),
-                $bindings
-            );
+            $this->stock->take(self::asInt($planet['planet_id'] ?? 0), $taken, [
+                'metal' => self::asInt($fleet['fleet_resource_metal']),
+                'crystal' => self::asInt($fleet['fleet_resource_crystal']),
+                'deuterium' => self::asInt($fleet['fleet_resource_deuterium']) + self::asInt($fleet['fleet_fuel']),
+            ]);
 
             if (self::asInt($fleet['fleet_mission']) === Missions::SPY) {
                 $this->espionage->recordAt(self::asInt($user['id'] ?? 0), $target['galaxy'], $target['system'], $target['planet'], $target['type'], $now);
             }
-        });
+        };
+
+        try {
+            DB::transaction($book);
+        } catch (NoLongerOnPlanet) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\Admin;
 
+use App\Services\Instances\InstanceRegistry;
 use App\Services\SettingsService;
 use Illuminate\Contracts\Console\Kernel as ArtisanKernel;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Spatie\Backup\BackupDestination\Backup;
 use Spatie\Backup\BackupDestination\BackupDestination;
 use Spatie\Backup\Tasks\Backup\BackupJob;
@@ -59,6 +61,8 @@ class BackupService
      */
     public function createBackup(): bool
     {
+        $this->leaveOutTheOperators();
+
         return $this->artisan->call('backup:run', [
             '--only-db' => true,
             // the package read its settings once, for the first universe of
@@ -68,6 +72,23 @@ class BackupService
             // was down made a good backup a failed one
             '--disable-notifications' => true,
         ]) === 0;
+    }
+
+    /**
+     * With several universes this file is for the admin of one of them. The
+     * one that plays in the base database would hold the accounts of the
+     * operators and the payments of all: the nightly backup keeps those.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function leaveOutTheOperators(): void
+    {
+        $connection = config('database.default');
+
+        if (is_string($connection) && app(InstanceRegistry::class)->enabled()) {
+            $prefix = DB::connection(InstanceRegistry::CONNECTION)->getTablePrefix();
+            config(['database.connections.' . $connection . '.dump.exclude_tables' => array_map(static fn (string $table): string => $prefix . $table, InstanceRegistry::BASE_TABLES)]);
+        }
     }
 
     /**

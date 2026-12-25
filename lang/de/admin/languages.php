@@ -21,4 +21,5 @@ return [
     'le_module_label' => 'Modul',
     'le_file_label' => 'Datei',
     'le_shared_files' => 'Die Sprachdateien gelten für alle Universen. Der Betreiber bearbeitet sie auf dem Server (lang/).',
+    'le_fixed_files' => 'Die Sprachdateien gehören auf diesem Server zum Programmpaket: Eine Änderung hier hätte keine Wirkung. Ändere sie in lang/ im Quelltext und spiele sie mit einem Update ein.',
 ];

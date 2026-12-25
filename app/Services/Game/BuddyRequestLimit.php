@@ -35,20 +35,21 @@ class BuddyRequestLimit
     }
 
     /**
-     * Writes to the receiver, unless there were enough messages today.
+     * Writes to the receiver, unless there were enough messages today; the
+     * invitations to a joint attack count on their own.
      *
      * @param Closure(): mixed $message
      */
-    public function write(int $sender, int $receiver, Closure $message): void
+    public function write(int $sender, int $receiver, Closure $message, string $about = 'buddy-requests'): void
     {
-        $this->take($sender . ':' . $receiver, self::MESSAGES_PER_DAY, 86400, $message);
+        $this->take($sender . ':' . $receiver, self::MESSAGES_PER_DAY, 86400, $message, $about);
     }
 
     /**
      * @param Closure(): mixed $work
      */
-    private function take(string $key, int $attempts, int $seconds, Closure $work): bool
+    private function take(string $key, int $attempts, int $seconds, Closure $work, string $about = 'buddy-requests'): bool
     {
-        return $this->limiter->attempt($this->context->key('buddy-requests:' . $key), $attempts, $work, $seconds) !== false;
+        return $this->limiter->attempt($this->context->key($about . ':' . $key), $attempts, $work, $seconds) !== false;
     }
 }

@@ -31,6 +31,19 @@ class Attack extends CombatMission
      */
     protected function afterBattle(array $fleetRow, BattleReport $report, array $targetPlanet, array $targetUser): void
     {
+        $moon = $this->getMoonIdByCoords([
+            'coords' => [
+                'galaxy' => $fleetRow['fleet_end_galaxy'],
+                'system' => $fleetRow['fleet_end_system'],
+                'planet' => $fleetRow['fleet_end_planet'],
+            ],
+        ]);
+
+        // one moon per planet: the report announced a second one
+        if (isset($moon['planet_id'])) {
+            return;
+        }
+
         $report->setMoonTarget(
             e(self::str($targetPlanet['planet_name'])),
             self::int($fleetRow['fleet_end_galaxy']),
@@ -44,40 +57,16 @@ class Attack extends CombatMission
             return;
         }
 
-        $this->createMoonIfMissing(
+        // the moon gets the diameter rolled by the battle (bigger with more
+        // debris) and, like every new moon, one field
+        (new PlanetLib())->setNewMoon(
             self::int($fleetRow['fleet_end_galaxy']),
             self::int($fleetRow['fleet_end_system']),
             self::int($fleetRow['fleet_end_planet']),
             self::int($targetUser['id']),
+            '',
+            0,
             $moon['size']
         );
-    }
-
-    /**
-     * Bugfix: the lookup returns an empty row when there is no moon yet, and
-     * reading its `planet_id` raised an "undefined array key" error. Every
-     * battle that should have created a moon crashed right before the combat
-     * report was stored and sent.
-     *
-     * The moon gets the diameter rolled by the battle (bigger with more
-     * debris); it used to be ignored for a random 2000-6000. Like every new
-     * moon it starts with one field (`fields` of the battle event is the
-     * planet field formula and does not apply to moons).
-     */
-    private function createMoonIfMissing(int $galaxy, int $system, int $planet, int $owner, int $diameter): void
-    {
-        $moon = $this->getMoonIdByCoords([
-            'coords' => [
-                'galaxy' => $galaxy,
-                'system' => $system,
-                'planet' => $planet,
-            ],
-        ]);
-
-        if (isset($moon['planet_id'])) {
-            return;
-        }
-
-        (new PlanetLib())->setNewMoon($galaxy, $system, $planet, $owner, '', 0, $diameter);
     }
 }

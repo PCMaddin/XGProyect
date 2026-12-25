@@ -10,6 +10,7 @@ use App\Models\DarkMatterOrder;
 use App\Services\Instances\InstanceContext;
 use App\Services\Instances\InstanceRegistry;
 use App\Services\Instances\SeasonPayouts;
+use App\Services\Premium\DarkMatterShop;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -65,7 +66,11 @@ class AccountEraser
             }
 
             // orders nothing was paid for are no books to keep
-            DB::table('dark_matter_orders')->where('user_id', $userId)->whereIn('status', [DarkMatterOrder::EXPIRED, DarkMatterOrder::FAILED])->delete();
+            DB::table('dark_matter_orders')->where('user_id', $userId)
+                ->where(static fn ($unpaid) => $unpaid->whereIn('status', [DarkMatterOrder::EXPIRED, DarkMatterOrder::FAILED])
+                    // a transfer that never came stays "pending"
+                    ->orWhere(static fn ($never) => $never->where('status', DarkMatterOrder::PENDING)->whereIn('provider', [DarkMatterShop::WAX, DarkMatterShop::TOKEN])->where('expires_at', '<', time())))
+                ->delete();
 
             $this->handBansOver($userId);
             $this->users->deleteUser($userId);

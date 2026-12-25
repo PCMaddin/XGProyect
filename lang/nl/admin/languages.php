@@ -21,4 +21,5 @@ return [
     'le_module_label' => 'Module',
     'le_file_label' => 'Bestand',
     'le_shared_files' => 'De taalbestanden gelden voor alle universums. De beheerder bewerkt ze op de server (lang/).',
+    'le_fixed_files' => 'Op deze server horen de taalbestanden bij het programmapakket: een wijziging hier zou geen effect hebben. Bewerk ze in lang/ in de broncode en rol ze uit met een update.',
 ];

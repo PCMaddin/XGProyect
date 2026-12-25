@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [LoginController::class, 'show'])->name('operator.login');
 Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:operator-login')->name('operator.login.submit');
 Route::get('/code', [LoginController::class, 'showCode'])->name('operator.code');
-Route::post('/code', [LoginController::class, 'verify'])->middleware('throttle:operator-login')->name('operator.code.verify');
+Route::post('/code', [LoginController::class, 'verify'])->middleware('throttle:operator-code')->name('operator.code.verify');
 Route::post('/logout', [LoginController::class, 'logout'])->name('operator.logout');
 
 Route::middleware('operator.auth')->group(function () {

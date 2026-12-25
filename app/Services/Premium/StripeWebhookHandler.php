@@ -141,12 +141,25 @@ class StripeWebhookHandler
      */
     private function refunded(array $charge, int $now): string
     {
-        // a partial refund leaves the dark matter (the admin decides)
+        $payment = self::str($charge['payment_intent'] ?? null);
+        $metadata = self::arr($charge['metadata'] ?? null);
+
+        // a partial refund leaves the dark matter (the admin decides), and
+        // the order its full amount: the books need a hand
         if (($charge['refunded'] ?? false) !== true) {
-            return 'partial refund ignored';
+            return $this->wherePaid($metadata, function () use ($payment, $charge): string {
+                if (!$this->orders->knows($payment)) {
+                    return 'ignored';
+                }
+
+                $refunded = self::int($charge['amount_refunded'] ?? null);
+                report(new PaymentProblemException('Stripe: payment ' . $payment . ' was refunded in part (' . number_format($refunded / 100, 2, '.', '') . ' ' . strtoupper(self::str($charge['currency'] ?? null)) . ' so far). The player keeps the dark matter, and the order its full amount: correct the books.', $payment . ':' . $refunded));
+
+                return 'partial refund reported';
+            });
         }
 
-        return $this->reversed(self::str($charge['payment_intent'] ?? null), self::arr($charge['metadata'] ?? null), $now, DarkMatterOrder::REFUNDED);
+        return $this->reversed($payment, $metadata, $now, DarkMatterOrder::REFUNDED);
     }
 
     /**

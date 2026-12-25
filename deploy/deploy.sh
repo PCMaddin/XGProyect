@@ -41,16 +41,18 @@ fill DB_PASSWORD "$(openssl rand -hex 24)"
 fill DB_ROOT_PASSWORD "$(openssl rand -hex 24)"
 chmod 600 .env
 
-setting() { sed -n "s/^$1=//p" .env | tail -n 1; }
+# without the quotes, which Compose takes off as well
+setting() { sed -n "s/^$1=//p" .env | tail -n 1 | sed -E "s/^(['\"])(.*)\1\$/\2/"; }
 
 # --- the image ---------------------------------------------------------------
 
 build_image() {
-    # the commit and the time: two builds of one commit are two releases
+    # the commit and the time: two builds of one commit are two releases;
+    # --pull: with the security updates of PHP and its system since the last
     release="$(git rev-parse --short=12 HEAD 2>/dev/null || echo build)-$(date +%Y%m%d%H%M%S)"
 
     say "Building release $release"
-    local php build=(docker build -f Dockerfile -t "xgproyect-app:$release")
+    local php build=(docker build --pull -f Dockerfile -t "xgproyect-app:$release")
     php="$(setting XGP_PHP_VERSION)"
     if [ -n "$php" ]; then
         build+=(--build-arg "PHP_VERSION=$php")

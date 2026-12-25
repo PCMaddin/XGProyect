@@ -6,6 +6,7 @@ namespace App\Services\Operators;
 
 use App\Models\Operator;
 use App\Services\Auth\TwoFactor;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -35,9 +36,13 @@ class OperatorLogin
     /** the code must follow the password within this many seconds */
     private const TIMEOUT = 600;
 
+    /** seconds without a try after too many wrong codes, in all sessions together */
+    private const LOCK_SECONDS = 900;
+
     public function __construct(
         private TwoFactor $twoFactor,
         private OperatorLog $log,
+        private RateLimiter $limiter,
     ) {
     }
 
@@ -96,12 +101,24 @@ class OperatorLogin
             return false;
         }
 
+        // counted for the operator, not the session: each new session with
+        // the password had five more tries
+        $key = 'operator-code:' . $operator->id;
+
+        if ($this->limiter->tooManyAttempts($key, self::attempts())) {
+            $request->session()->forget(self::PENDING);
+
+            return false;
+        }
+
         if (!$this->twoFactor->check($operator, $code, now()->getTimestamp())) {
+            $this->limiter->hit($key, self::LOCK_SECONDS);
             $this->failed($request, $operator, $pending);
 
             return false;
         }
 
+        $this->limiter->clear($key);
         $this->complete($request, $operator);
 
         return true;
@@ -175,16 +192,22 @@ class OperatorLogin
     private function failed(Request $request, Operator $operator, array $pending): void
     {
         $this->log->record($operator, $operator->email, OperatorLog::CODE_FAILED, (string) $request->ip());
-        $attempts = config('operators.attempts');
         $pending['tries']++;
 
-        if ($pending['tries'] >= (is_int($attempts) ? $attempts : 5)) {
+        if ($pending['tries'] >= self::attempts()) {
             $request->session()->forget(self::PENDING);
 
             return;
         }
 
         $request->session()->put(self::PENDING, $pending);
+    }
+
+    private static function attempts(): int
+    {
+        $attempts = config('operators.attempts');
+
+        return is_int($attempts) ? $attempts : 5;
     }
 
     /**

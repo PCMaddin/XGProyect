@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\App\Libraries\Missions;
 
+use App\Libraries\BattleEngine\Core\BattleReport;
 use App\Libraries\PlanetLib;
 use App\Services\FormatService;
 use App\Models\Planets;
@@ -52,11 +53,14 @@ class CombatMoonTest extends DatabaseTestCase
         ]);
         (new PlanetLib())->setNewPlanet(1, 5, 7, 2);
 
-        $attack = app(Attack::class);
-        $createMoon = new ReflectionMethod(Attack::class, 'createMoonIfMissing');
+        $afterBattle = new ReflectionMethod(Attack::class, 'afterBattle');
+        $row = ['fleet_end_galaxy' => 1, 'fleet_end_system' => 5, 'fleet_end_planet' => 7];
 
-        foreach ([7654, 3000] as $diameter) {
-            $createMoon->invoke($attack, 1, 5, 7, 2, $diameter);
+        foreach ([[7654, 1], [3000, 0]] as [$diameter, $rolls]) {
+            $report = $this->createMock(BattleReport::class);
+            // around a planet with a moon none is rolled: the report announced it
+            $report->expects($this->exactly($rolls))->method('tryMoon')->willReturn(['size' => $diameter, 'name' => 'Moon']);
+            $afterBattle->invoke(app(Attack::class), $row, $report, ['planet_name' => 'Target'], ['id' => 2]);
             $this->assertSame(1, self::moons(), 'after ' . $diameter);
         }
 
@@ -71,12 +75,24 @@ class CombatMoonTest extends DatabaseTestCase
         $destroy = new RecordingDestroy(app(FormatService::class));
         $onVictory = new ReflectionMethod(Destroy::class, 'onAttackerVictory');
 
-        $this->assertSame([206 => 10], $onVictory->invoke($destroy, 1, ['planet_diameter' => 8000], [206 => 10]));
+        $this->assertSame([206 => 10], $onVictory->invoke($destroy, 1, ['planet_diameter' => 8000, 'planet_type' => 3], [206 => 10]));
         $this->assertSame(
             ['attempted' => false, 'destroyed' => 'none', 'moonChance' => 0, 'dsChance' => 0],
             self::destruction($destroy)
         );
         $this->assertSame([], $destroy->recordedCalls());
+    }
+
+    /**
+     * Regression: a planet was destroyed like a moon by a request that
+     * named the planet as the target.
+     */
+    public function testOnlyAMoonIsDestroyed(): void
+    {
+        $destroy = new RecordingDestroy(app(FormatService::class));
+
+        (new ReflectionMethod(Destroy::class, 'onAttackerVictory'))->invoke($destroy, 1, ['planet_diameter' => 8000, 'planet_type' => 1], [214 => 200]);
+        $this->assertSame(['attempted' => false, 'destroyed' => 'none', 'moonChance' => 0, 'dsChance' => 0], self::destruction($destroy));
     }
 
     /**
@@ -90,7 +106,7 @@ class CombatMoonTest extends DatabaseTestCase
 
         // seed 3: the moon survives, the death stars are destroyed
         mt_srand(3);
-        $returning = $onVictory->invoke($destroy, 1, ['planet_diameter' => 8000], [206 => 10, 214 => 2]);
+        $returning = $onVictory->invoke($destroy, 1, ['planet_diameter' => 8000, 'planet_type' => 3], [206 => 10, 214 => 2]);
 
         $this->assertSame(
             ['attempted' => true, 'destroyed' => 'ds', 'moonChance' => 15, 'dsChance' => 45],

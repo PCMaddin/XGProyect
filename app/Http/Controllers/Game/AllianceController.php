@@ -10,12 +10,14 @@ use App\Services\Game\AllianceClassService;
 use App\Services\Game\AllianceRankService;
 use App\Services\Game\AllianceService;
 use App\Services\FormatService;
+use App\Services\Instances\InstanceContext;
 use App\Services\TimingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Core\Concerns\PreparesSql;
 use App\Core\Enumerators\AllianceRanksEnumerator as AllianceRanks;
 use App\Core\Enumerators\SwitchIntEnumerator as SwitchInt;
@@ -319,6 +321,7 @@ class AllianceController extends BaseController
 
         $sortOrder = $request->integer('sort2');
         $requestedRank = $request->integer('rank');
+        $seesOnline = $this->alliance->hasAccess(AllianceRanks::ONLINE_STATUS);
 
         $members = array_map(
             fn (object $row): array => get_object_vars($row),
@@ -328,7 +331,7 @@ class AllianceController extends BaseController
                         u.`ally_register_time`, u.`ally_rank_id`, s.`user_statistic_total_points`
                     FROM `' . USERS . '` AS u
                     INNER JOIN `' . USERS_STATISTICS . '` AS s ON u.`id` = s.`user_statistic_user_id`
-                    WHERE u.`ally_id` = ?' . $this->membersSort($request->integer('sort1'), $sortOrder) . ';'
+                    WHERE u.`ally_id` = ?' . $this->membersSort($this->membersSortField($request), $sortOrder) . ';'
                 ),
                 [$this->userInt('ally_id')]
             )
@@ -355,7 +358,7 @@ class AllianceController extends BaseController
                     $this->asInt($member['planet'] ?? 0)
                 ),
                 'ally_register_time' => $this->timingService->formatExtendedDate($this->asInt($member['ally_register_time'] ?? 0)),
-                'online_time' => $this->timingService->formatDaysElapsed($this->asInt($member['onlinetime'] ?? 0), time()),
+                'online_time' => $seesOnline ? $this->timingService->formatDaysElapsed($this->asInt($member['onlinetime'] ?? 0), time()) : '-',
                 'actions' => $this->adminMemberActionBlock($memberId, $this->asString($member['name'] ?? ''), $requestedRank),
             ];
         }
@@ -1001,7 +1004,7 @@ class AllianceController extends BaseController
         $results = [];
 
         if ($search !== '') {
-            $like = '%' . $search . '%';
+            $like = '%' . addcslashes($search, '%_\\') . '%';
             $alliances = new Alliances(
                 array_map(
                     fn (object $row): array => get_object_vars($row),
@@ -1111,12 +1114,6 @@ class AllianceController extends BaseController
         }
 
         $sortOrder = $request->integer('sort2');
-        $sortField = $request->integer('sort1');
-
-        // the order would tell what the column hides
-        if ($sortField === self::SORT_ONLINE && !$this->alliance->hasAccess(AllianceRanks::ONLINE_STATUS)) {
-            $sortField = 0;
-        }
 
         $members = array_map(
             fn (object $row): array => get_object_vars($row),
@@ -1126,7 +1123,7 @@ class AllianceController extends BaseController
                         u.`ally_register_time`, u.`ally_rank_id`, s.`user_statistic_total_points`
                     FROM `' . USERS . '` AS u
                     INNER JOIN `' . USERS_STATISTICS . '` AS s ON u.`id` = s.`user_statistic_user_id`
-                    WHERE u.`ally_id` = ?' . $this->membersSort($sortField, $sortOrder) . ';'
+                    WHERE u.`ally_id` = ?' . $this->membersSort($this->membersSortField($request), $sortOrder) . ';'
                 ),
                 [$this->userInt('ally_id')]
             )
@@ -1165,6 +1162,17 @@ class AllianceController extends BaseController
             's' => $orderRules[$sortOrder] ?? 1,
             'list_of_members' => $list,
         ]);
+    }
+
+    /**
+     * The order would tell what the column hides from ranks that may not
+     * see who was online when.
+     */
+    private function membersSortField(Request $request): int
+    {
+        $field = $request->integer('sort1');
+
+        return $field === self::SORT_ONLINE && !$this->alliance->hasAccess(AllianceRanks::ONLINE_STATUS) ? 0 : $field;
     }
 
     private function membersSort(int $field, int $order): string
@@ -1208,6 +1216,11 @@ class AllianceController extends BaseController
 
     private function sendCircular(Request $request): void
     {
+        // one message to every member: a loop filled all their inboxes
+        if (RateLimiter::attempt(app(InstanceContext::class)->key('alliance-circulars:' . $this->userInt('id')), 1, static fn (): bool => true) === false) {
+            Functions::message((string) __('game/chat.pm_too_many'), 'game.php?page=alliance&mode=circular', 3);
+        }
+
         // 0 for all members, otherwise the rank's id plus one
         $rankFilter = $request->integer('r');
         // messages are shown as HTML: escape the player's input

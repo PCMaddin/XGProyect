@@ -6,6 +6,7 @@ namespace Tests\Unit\App\Services\Game;
 
 use App\Core\GameObjects\GameObjectRegistry;
 use App\Models\Preferences;
+use App\Services\Game\PlanetUpkeep;
 use App\Services\Game\VacationModeService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Tests\TestCase;
@@ -39,6 +40,6 @@ class VacationModeServiceTest extends TestCase
 
     private function service(): VacationModeService
     {
-        return new VacationModeService(new GameObjectRegistry());
+        return new VacationModeService(new GameObjectRegistry(), new PlanetUpkeep());
     }
 }

@@ -21,4 +21,5 @@ return [
     'le_module_label' => '模块',
     'le_file_label' => '文件',
     'le_shared_files' => '语言文件适用于所有宇宙。由运营者在服务器上（lang/）编辑。',
+    'le_fixed_files' => '在此服务器上，语言文件是程序包的一部分：在这里修改不会生效。请在源代码的 lang/ 中修改，并随更新发布。',
 ];
