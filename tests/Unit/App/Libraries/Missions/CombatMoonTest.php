@@ -56,11 +56,13 @@ class CombatMoonTest extends DatabaseTestCase
         $afterBattle = new ReflectionMethod(Attack::class, 'afterBattle');
         $row = ['fleet_end_galaxy' => 1, 'fleet_end_system' => 5, 'fleet_end_planet' => 7];
 
+        $target = ['planet_name' => 'Target', 'planet_type' => PlanetTypesEnumerator::PLANET, 'planet_destroyed' => 0];
+
         foreach ([[7654, 1], [3000, 0]] as [$diameter, $rolls]) {
             $report = $this->createMock(BattleReport::class);
             // around a planet with a moon none is rolled: the report announced it
             $report->expects($this->exactly($rolls))->method('tryMoon')->willReturn(['size' => $diameter, 'name' => 'Moon']);
-            $afterBattle->invoke(app(Attack::class), $row, $report, ['planet_name' => 'Target'], ['id' => 2]);
+            $afterBattle->invoke(app(Attack::class), $row, $report, $target, ['id' => 2]);
             $this->assertSame(1, self::moons(), 'after ' . $diameter);
         }
 
@@ -68,6 +70,19 @@ class CombatMoonTest extends DatabaseTestCase
         $this->assertSame(7654, Planets::query()
             ->where(['planet_galaxy' => 1, 'planet_system' => 5, 'planet_planet' => 7, 'planet_type' => PlanetTypesEnumerator::MOON])
             ->value('planet_diameter'));
+
+        // regression: the destroyed moon counted, none was rolled. A planet
+        // that was given up and a moon get none
+        Planets::query()->where('planet_type', PlanetTypesEnumerator::MOON)->update(['planet_destroyed' => time()]);
+
+        foreach ([[['planet_destroyed' => time()], 0], [['planet_type' => PlanetTypesEnumerator::MOON], 0], [[], 1]] as [$changes, $rolls]) {
+            $report = $this->createMock(BattleReport::class);
+            $report->expects($this->exactly($rolls))->method('tryMoon')->willReturn(['size' => 5000, 'name' => 'Moon']);
+            $afterBattle->invoke(app(Attack::class), $row, $report, $changes + $target, ['id' => 2]);
+            $this->assertSame(1, self::moons());
+        }
+
+        $this->assertSame(5000, Planets::query()->where('planet_type', PlanetTypesEnumerator::MOON)->where('planet_destroyed', 0)->value('planet_diameter'));
     }
 
     public function testDestroyWithoutSurvivingDeathStarsMakesNoAttempt(): void

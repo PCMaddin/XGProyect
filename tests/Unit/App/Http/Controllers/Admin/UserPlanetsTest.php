@@ -176,6 +176,13 @@ class UserPlanetsTest extends DatabaseTestCase
 
         $this->panel()->post($this->url('moons'), ['planet' => self::FOREIGN, 'name' => 'Moon'])->assertSessionHas('danger');
         $this->assertSame(0, DB::table('planets')->where('planet_planet', 3)->where('planet_type', 3)->count());
+
+        // one moon per planet, but a destroyed one does not count
+        $new = ['planet' => self::COLONY, 'name' => 'Second', 'diameter_check' => 1, 'temp_check' => 1, 'planet_field_max' => 1];
+        $this->panel()->post($this->url('moons'), $new)->assertSessionHas('warning');
+        DB::table('planets')->where('planet_id', self::MOON)->update(['planet_destroyed' => time()]);
+        $this->panel()->post($this->url('moons'), $new)->assertSessionHas('success');
+        $this->assertSame('Second', DB::table('planets')->where('planet_planet', 2)->where('planet_type', 3)->sole()->planet_name);
     }
 
     /**

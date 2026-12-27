@@ -72,6 +72,29 @@ class MoonDestructionMysqlTest extends MysqlTestCase
     }
 
     /**
+     * Regression: no moon could form there until the daily cleanup.
+     */
+    public function testANewMoonCanFormAsSoonAsTheOldOneIsDestroyed(): void
+    {
+        $this->deathStars(2);
+        (new MissionControlLib())->dueFleets();
+        // they went back to the moon while it was destroyed
+        DB::table('users')->where('id', $this->owner['id'])->update(['current_planet' => $this->moon]);
+
+        $this->assertTrue((new PlanetLib())->setNewMoon($this->owner['galaxy'], $this->owner['system'], $this->owner['position'], $this->owner['id'], '', 0, 5000));
+
+        $new = DB::table('planets')->where('planet_type', PlanetTypes::MOON)->sole();
+        $this->assertSame([5000, 0], [self::int($new->planet_diameter), self::int($new->planet_destroyed)]);
+        $this->assertSame($this->owner['planet'], self::int(DB::table('users')->where('id', $this->owner['id'])->value('current_planet')));
+
+        // a fleet to the moon finds the new one
+        $delivery = $this->fleet($this->owner, Missions::TRANSPORT, [Ships::SHIP_SMALL_CARGO_SHIP => 1], PlanetTypes::MOON, ['fleet_resource_metal' => 700]);
+        (new MissionControlLib())->dueFleets();
+        $this->assertSame(1, self::int(DB::table('fleets')->where('fleet_id', $delivery)->value('fleet_mess')));
+        $this->assertSame(700, self::int(DB::table('planets')->where('planet_id', $new->planet_id)->value('planet_metal')));
+    }
+
+    /**
      * Regression: a repelled attack was reported as "the defender has failed
      * to stop the destruction of the moon", in every language but Spanish.
      */

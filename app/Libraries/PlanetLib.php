@@ -9,14 +9,14 @@ use App\Services\Game\PlayerClassService;
 use App\Services\Game\RelocationService;
 use App\Models\Planets;
 use App\Services\SettingsService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use App\Core\Concerns\PreparesSql;
 use App\Core\Enumerators\PlanetTypesEnumerator;
 
 /**
  * Creates the planet / moon rows for new colonies. Ported from the legacy
- * class; the moon lookup now guards the (possibly missing) row instead of
- * dereferencing null, and both inserts are bound.
+ * class; both inserts are bound.
  *
  * @SuppressWarnings("PHPMD.StaticAccess")
  * @SuppressWarnings("PHPMD.BooleanArgumentFlag")
@@ -99,42 +99,69 @@ class PlanetLib
     }
 
     /**
+     * A moon for a planet that stands and has none. What is left of a
+     * destroyed one makes way: it stays in the table for a day or two, and
+     * until then no new moon could form there.
+     *
      * @SuppressWarnings("PHPMD.ExcessiveParameterList")
      */
     public function setNewMoon(int $galaxy, int $system, int $position, int $owner, string $name = '', int $chance = 0, int $size = 0, int $maxFields = 1, int $minTemp = 0, int $maxTemp = 0): bool
     {
-        $moonRow = DB::selectOne(
-            $this->prepareSql(
-                'SELECT pm2.`planet_id`,
-                    pm2.`planet_name`,
-                    pm2.`planet_temp_max`,
-                    pm2.`planet_temp_min`,
-                    (
-                        SELECT pm.`planet_id`
-                        FROM `' . PLANETS . '` AS pm
-                        WHERE pm.`planet_galaxy` = ? AND pm.`planet_system` = ?
-                            AND pm.`planet_planet` = ? AND pm.`planet_type` = 3
-                        LIMIT 1
-                    ) AS `id_moon`
-                FROM `' . PLANETS . '` AS pm2
-                WHERE pm2.`planet_galaxy` = ? AND pm2.`planet_system` = ? AND pm2.`planet_planet` = ?;'
-            ),
-            [$galaxy, $system, $position, $galaxy, $system, $position]
-        );
+        return DB::transaction(function () use ($galaxy, $system, $position, $owner, $name, $chance, $size, $maxFields, $minTemp, $maxTemp): bool {
+            // two at once wait for each other here, and the second sees the
+            // moon of the first even in a transaction that began before it
+            $there = $this->placeAt($galaxy, $system, $position)->where('planet_destroyed', 0)->lockForUpdate()->pluck('planet_type');
 
-        $moonPlanet = $moonRow !== null ? (array) $moonRow : [];
-        $idMoon = $moonPlanet['id_moon'] ?? '';
-        $planetIdRaw = $moonPlanet['planet_id'] ?? 0;
-        $existingMoon = is_scalar($idMoon) ? (string) $idMoon : '';
-        $planetId = is_numeric($planetIdRaw) ? (int) $planetIdRaw : 0;
+            if (!$there->contains(PlanetTypesEnumerator::PLANET) || $there->contains(PlanetTypesEnumerator::MOON)) {
+                return false;
+            }
 
-        if ($existingMoon !== '' || $planetId === 0) {
-            return false;
+            $this->clearDestroyedMoon($galaxy, $system, $position);
+            $this->createMoon($this->buildMoonData($galaxy, $system, $position, $owner, $name, $chance, $size, $maxFields, $minTemp, $maxTemp));
+
+            return true;
+        });
+    }
+
+    /**
+     * Whether a moon stands there; a destroyed one does not count.
+     */
+    public function hasMoon(int $galaxy, int $system, int $position): bool
+    {
+        return $this->placeAt($galaxy, $system, $position)->where('planet_type', PlanetTypesEnumerator::MOON)->where('planet_destroyed', 0)->exists();
+    }
+
+    /**
+     * Remove what is left of a destroyed moon before the daily cleanup does.
+     * Never two rows for one place: many lookups go by the coordinates.
+     */
+    public function clearDestroyedMoon(int $galaxy, int $system, int $position): void
+    {
+        $destroyed = $this->placeAt($galaxy, $system, $position)->where('planet_type', PlanetTypesEnumerator::MOON)->where('planet_destroyed', '<>', 0)->get(['planet_id', 'planet_user_id']);
+
+        if ($destroyed->isEmpty()) {
+            return;
         }
 
-        $this->createMoon($this->buildMoonData($galaxy, $system, $position, $owner, $name, $chance, $size, $maxFields, $minTemp, $maxTemp));
+        $moons = $destroyed->pluck('planet_id');
+        // who went there while it was destroyed
+        DB::table('users')->whereIn('id', $destroyed->pluck('planet_user_id'))->whereIn('current_planet', $moons)->update(['current_planet' => DB::raw('home_planet_id')]);
+        DB::table('buildings')->whereIn('building_planet_id', $moons)->delete();
+        DB::table('defenses')->whereIn('defense_planet_id', $moons)->delete();
+        DB::table('ships')->whereIn('ship_planet_id', $moons)->delete();
+        DB::table('planets')->whereIn('planet_id', $moons)->delete();
+    }
 
-        return true;
+    /**
+     * @return Builder<Planets>
+     */
+    private function placeAt(int $galaxy, int $system, int $position): Builder
+    {
+        return Planets::query()->where([
+            'planet_galaxy' => $galaxy,
+            'planet_system' => $system,
+            'planet_planet' => $position,
+        ]);
     }
 
     /**

@@ -82,14 +82,7 @@ class UserMoonController extends BaseController
             return redirect()->route('admin.users.moon.create', $user->id);
         }
 
-        $existingMoon = DB::table('planets')
-            ->where('planet_galaxy', $planet->planet_galaxy)
-            ->where('planet_system', $planet->planet_system)
-            ->where('planet_planet', $planet->planet_planet)
-            ->where('planet_type', PlanetTypesEnumerator::MOON)
-            ->value('planet_id');
-
-        if ($existingMoon || $planet->planet_destroyed != 0) {
+        if ((new PlanetLib())->hasMoon((int) $planet->planet_galaxy, (int) $planet->planet_system, (int) $planet->planet_planet) || $planet->planet_destroyed != 0) {
             session()->flash('warning', __('admin/users.us_create_moon_add_errors'));
 
             return redirect()->route('admin.users.moon.create', $user->id);

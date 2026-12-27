@@ -17,8 +17,11 @@ use App\Http\Controllers\Game\PhalanxController;
 use App\Http\Controllers\Game\PlanetlayerController;
 use App\Http\Controllers\Game\ResearchController;
 use App\Http\Controllers\Game\ShipyardController;
+use App\Libraries\PlanetLib;
 use App\Libraries\Users;
+use App\Models\Planets;
 use App\Models\User;
+use App\Services\Admin\PlanetRemoval;
 use App\Services\Game\AllianceService;
 use App\Services\Game\FleetRoute;
 use App\Services\RegistrationService;
@@ -229,13 +232,7 @@ class ForgedRequestsMysqlTest extends MysqlTestCase
 
     public function testAPlanetWithRunningResearchIsNotGivenUp(): void
     {
-        $colony = (array) DB::table('planets')->where('planet_user_id', $this->attacker->id)->first();
-        unset($colony['planet_id']);
-        $id = (int) DB::table('planets')->insertGetId(['planet_planet' => self::int($colony['planet_planet']) % 15 + 1] + $colony);
-        DB::table('buildings')->insert(['building_planet_id' => $id]);
-        DB::table('defenses')->insert(['defense_planet_id' => $id]);
-        DB::table('ships')->insert(['ship_planet_id' => $id]);
-        DB::table('users')->where('id', $this->attacker->id)->update(['current_planet' => $id]);
+        $id = $this->colonyOf($this->attacker);
         DB::table('research_queues')->insert(['user_id' => $this->attacker->id, 'planet_id' => $id, 'position' => 1, 'tech_id' => 113, 'target_level' => 1, 'duration' => 600, 'end_time' => time() + 600]);
         $destroyed = fn (): int => self::int(DB::table('planets')->where('planet_id', $id)->value('planet_destroyed'));
 
@@ -245,6 +242,30 @@ class ForgedRequestsMysqlTest extends MysqlTestCase
         DB::table('research_queues')->delete();
         $this->asPlayer($this->attacker)->post('/game.php?page=planetlayer', ['password' => 'secret-password']);
         $this->assertGreaterThan(time(), $destroyed());
+    }
+
+    /**
+     * Regression: a moon destroyed before was marked anew with its planet,
+     * and came back to life when an admin restored the planet.
+     */
+    public function testAPlanetGivenUpDoesNotReviveItsDestroyedMoon(): void
+    {
+        $colony = $this->colonyOf($this->attacker);
+        $place = DB::table('planets')->where('planet_id', $colony)->first();
+        $this->assertNotNull($place);
+        $this->assertTrue((new PlanetLib())->setNewMoon((int) $place->planet_galaxy, (int) $place->planet_system, (int) $place->planet_planet, $this->attacker->id));
+        $moon = DB::table('planets')->where('planet_type', 3)->where('planet_user_id', $this->attacker->id);
+        $mark = time() - 100;
+        $moon->clone()->update(['planet_destroyed' => $mark]);
+
+        $this->asPlayer($this->attacker)->post('/game.php?page=planetlayer', ['password' => 'secret-password']);
+        $planet = Planets::findOrFail($colony);
+        $this->assertGreaterThan(time(), $planet->planet_destroyed);
+        $this->assertSame($mark, self::int($moon->clone()->value('planet_destroyed')));
+
+        app(PlanetRemoval::class)->cancel($planet);
+        $this->assertSame(0, Planets::findOrFail($colony)->planet_destroyed);
+        $this->assertSame($mark, self::int($moon->clone()->value('planet_destroyed')));
     }
 
     /**
@@ -583,6 +604,22 @@ class ForgedRequestsMysqlTest extends MysqlTestCase
             DB::table('research_queues')->where('planet_id', $planet)->count(),
             is_string($yard) ? $yard : '',
         ];
+    }
+
+    /**
+     * A second planet, which the player is on.
+     */
+    private function colonyOf(User $player): int
+    {
+        $colony = (array) DB::table('planets')->where('planet_user_id', $player->id)->first();
+        unset($colony['planet_id']);
+        $id = (int) DB::table('planets')->insertGetId(['planet_planet' => self::int($colony['planet_planet']) % 15 + 1] + $colony);
+        DB::table('buildings')->insert(['building_planet_id' => $id]);
+        DB::table('defenses')->insert(['defense_planet_id' => $id]);
+        DB::table('ships')->insert(['ship_planet_id' => $id]);
+        DB::table('users')->where('id', $player->id)->update(['current_planet' => $id]);
+
+        return $id;
     }
 
     private function planetOf(User $player): int

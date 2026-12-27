@@ -181,6 +181,22 @@ class RelocationMysqlTest extends MysqlTestCase
         $this->assertSame(3, $this->ships($this->moon, 'ship_small_cargo_ship'));
     }
 
+    /**
+     * Regression: a destroyed moon stayed behind and kept the old position
+     * taken until the daily cleanup.
+     */
+    public function testADestroyedMoonDoesNotKeepTheOldPositionTaken(): void
+    {
+        DB::table('planets')->where('planet_id', $this->moon)->update(['planet_destroyed' => time()]);
+        $this->assertNull($this->start(...$this->target));
+        $this->due();
+        app(RelocationService::class)->settleDue(time());
+
+        $this->assertSame($this->target[1], $this->column('planets', 'planet_id', $this->planet, 'planet_system'));
+        $this->assertFalse(app(RelocationService::class)->taken(...$this->origin));
+        $this->assertTrue(app(PlanetLib::class)->setNewPlanet($this->origin[0], $this->origin[1], $this->origin[2], $this->neighbour->id));
+    }
+
     public function testAnOwnFleetAtTheMoveCancelsTheRelocation(): void
     {
         $this->assertNull($this->start(...$this->target));

@@ -421,24 +421,6 @@ class Missions
     }
 
     /**
-     * @param array{coords: Coords3} $data
-     *
-     * @return Row
-     */
-    protected function getMoonIdByCoords(array $data): array
-    {
-        return $this->selectRow(
-            'SELECT `planet_id`
-                    FROM `' . PLANETS . "`
-                    WHERE `planet_galaxy` = ?
-                        AND `planet_system` = ?
-                        AND `planet_planet` = ?
-                        AND `planet_type` = '3';",
-            self::coords3($data['coords'])
-        );
-    }
-
-    /**
      * The key of a new combat report. It was made of the text and the second:
      * two equal battles at once (two waves against an empty moon) got the
      * same one, and the second mission failed until the next view.

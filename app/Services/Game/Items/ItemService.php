@@ -261,13 +261,7 @@ class ItemService
             return 'it_planet_only';
         }
 
-        $moon = Planets::where('planet_galaxy', $planet->planet_galaxy)
-            ->where('planet_system', $planet->planet_system)
-            ->where('planet_planet', $planet->planet_planet)
-            ->where('planet_type', PlanetTypesEnumerator::MOON)
-            ->exists();
-
-        if ($moon) {
+        if ($this->planetLib->hasMoon($planet->planet_galaxy, $planet->planet_system, $planet->planet_planet)) {
             return 'it_moon_exists';
         }
 

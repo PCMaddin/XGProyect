@@ -9,6 +9,7 @@ use App\Core\Enumerators\PlanetTypesEnumerator;
 use App\Core\Enumerators\ShipsEnumerator;
 use App\Core\GameObjects\GameObjectRegistry;
 use App\Libraries\Functions;
+use App\Libraries\PlanetLib;
 use App\Services\Game\Formulas\FleetsService;
 use App\Services\Game\Formulas\FormulasService;
 use App\Support\Concerns\ReadsMixedValues;
@@ -40,6 +41,7 @@ class PlanetMover
         private FleetsService $fleets,
         private FormulasService $formulas,
         private PlayerClassService $classes,
+        private PlanetLib $planets,
     ) {
     }
 
@@ -74,6 +76,9 @@ class PlanetMover
             'planet_relocate_planet' => 0,
             'planet_relocate_at' => 0,
         ]);
+
+        // a destroyed moon would keep the old position taken
+        $this->planets->clearDestroyedMoon(...$origin);
 
         if ($moonId > 0) {
             DB::table('planets')->where('planet_id', $moonId)->update($place + ['planet_last_jump_time' => $this->gatePause($moonId, $now)]);

@@ -41,7 +41,8 @@
  *                      than missiles, which bots never fire at) and an
  *                      attack with death stars on every moon while a
  *                      transport, another attack and recyclers fly there;
- *                      planets without a moon get one. Repeatable
+ *                      planets without a moon get one, also those whose
+ *                      moon was just destroyed. Repeatable
  *   --moon-unit=N      test acceleration: 1 % moon chance per N debris instead
  *                      of the game's 100,000 (still at most 20 %), so moon
  *                      creation and destruction happen in a short run
@@ -498,6 +499,15 @@ final class WorldTracker
     /** @var array<int, int> moons marked destroyed (the cleanup deletes them a day later), by id: sim time */
     public array $destroyedMoons = [];
 
+    /** new moons where one was destroyed before */
+    public int $moonsReplaced = 0;
+
+    /** @var array<int, string> */
+    private array $moonPlaces = [];
+
+    /** @var array<string, true> */
+    private array $lostPlaces = [];
+
     /** @var array<string, string> expedition message prefix => outcome */
     private array $expeditionTexts = [];
 
@@ -663,16 +673,28 @@ final class WorldTracker
         $rows = DB::table('planets')->where('planet_id', '>', $this->lastPlanetId)->orderBy('planet_id')
             ->get(['planet_id', 'planet_user_id', 'planet_type', 'planet_galaxy', 'planet_system', 'planet_planet']);
 
-        foreach (DB::table('planets')->where('planet_type', 3)->where('planet_destroyed', '>', 0)->pluck('planet_id') as $moonId) {
-            $this->destroyedMoons[(int) $moonId] ??= $now;
+        $standing = DB::table('planets')->where('planet_type', 3)->where('planet_destroyed', 0)->pluck('planet_id')->flip();
+
+        // gone with its row when a new one formed there in the same tick
+        foreach ($this->moonPlaces as $moonId => $place) {
+            if (!isset($standing[$moonId]) && !isset($this->destroyedMoons[$moonId])) {
+                $this->destroyedMoons[$moonId] = $now;
+                $this->lostPlaces[$place] = true;
+            }
         }
 
         foreach ($rows as $row) {
             $this->lastPlanetId = max($this->lastPlanetId, (int) $row->planet_id);
+            $place = $row->planet_galaxy . ':' . $row->planet_system . ':' . $row->planet_planet;
             $this->newPlanets[] = [
-                'time' => $now, 'owner' => (int) $row->planet_user_id, 'type' => (int) $row->planet_type,
-                'coords' => $row->planet_galaxy . ':' . $row->planet_system . ':' . $row->planet_planet,
+                'time' => $now, 'owner' => (int) $row->planet_user_id, 'type' => (int) $row->planet_type, 'coords' => $place,
             ];
+
+            if ((int) $row->planet_type === 3) {
+                $this->moonPlaces[(int) $row->planet_id] = $place;
+                $this->moonsReplaced += isset($this->lostPlaces[$place]) ? 1 : 0;
+                unset($this->lostPlaces[$place]);
+            }
         }
     }
 
@@ -1465,6 +1487,14 @@ final class Invariants
             $this->recorder->violation('duplicate_planet_coordinates', (array) $row);
         }
 
+        // many lookups of a moon go by its place, destroyed or not
+        $rows = DB::table('planets')->where('planet_type', 3)->groupBy('planet_galaxy', 'planet_system', 'planet_planet')->havingRaw('COUNT(*) > 1')
+            ->get(['planet_galaxy', 'planet_system', 'planet_planet', DB::raw('COUNT(*) AS moons')]);
+
+        foreach ($rows as $row) {
+            $this->recorder->violation('two_moons_at_one_place', (array) $row);
+        }
+
         $rows = DB::table('users_statistics')->where(fn ($q) => $q->where('user_statistic_total_points', '<', 0)
             ->orWhere('user_statistic_buildings_points', '<', 0)->orWhere('user_statistic_ships_points', '<', 0)
             ->orWhere('user_statistic_defenses_points', '<', 0)->orWhere('user_statistic_technology_points', '<', 0))->get();
@@ -2028,7 +2058,8 @@ final class Simulator
 
                 if ($moon !== null) {
                     $this->attackMoon($homes, $home);
-                } elseif (!DB::table('planets')->where('planet_type', 3)->where('planet_galaxy', $home->planet_galaxy)->where('planet_system', $home->planet_system)->where('planet_planet', $home->planet_planet)->exists()) {
+                } else {
+                    // also right after the last one was destroyed
                     (new PlanetLib())->setNewMoon((int) $home->planet_galaxy, (int) $home->planet_system, (int) $home->planet_planet, (int) $home->planet_user_id, '', mt_rand(1, 20));
                 }
             }
@@ -2317,6 +2348,7 @@ final class ReportWriter
             'colonizations' => $colonies,
             'moons_created' => $moons,
             'moons_destroyed' => count($this->tracker->destroyedMoons),
+            'moons_replaced' => $this->tracker->moonsReplaced,
             'debris_fields' => (array) $debris,
             'deep_space_debris' => (array) $deepSpace,
             'admin_points' => round((float) DB::table('users_statistics')->where('user_statistic_user_id', $adminId)->value('user_statistic_total_points'), 1),
@@ -2532,7 +2564,7 @@ final class ReportWriter
         $md[] = '## World';
         $md[] = '';
         $md[] = sprintf('- Battle reports: %d (%d over after the first round)', $g['battle_reports'], $g['battle_reports_attacker_destroyed']);
-        $md[] = '- Colonizations: ' . $g['colonizations'] . ', moons created: ' . $g['moons_created'] . ', moons destroyed: ' . $g['moons_destroyed'];
+        $md[] = '- Colonizations: ' . $g['colonizations'] . ', moons created: ' . $g['moons_created'] . ', moons destroyed: ' . $g['moons_destroyed'] . ', new ones in their place: ' . $g['moons_replaced'];
         $md[] = '- Debris fields: `' . json_encode($g['debris_fields']) . '`, deep space debris: `' . json_encode($g['deep_space_debris']) . '`';
         $md[] = '- Expeditions by outcome: `' . json_encode($g['expeditions_by_outcome']) . '`';
         $md[] = '- Messages by kind: `' . json_encode($g['messages_by_kind']) . '`';

@@ -161,6 +161,9 @@ class ItemServiceTest extends DatabaseTestCase
         $this->assertGreaterThanOrEqual(4000, (int) $moon->planet_diameter);
         $this->assertLessThanOrEqual(10000, (int) $moon->planet_diameter);
         $this->assertSame('it_moon_exists', $service->use(self::USER, 72, 'moons_gold', self::NOW));
+        // regression: a destroyed moon counted until the daily cleanup
+        DB::table('planets')->where('planet_id', $moon->planet_id)->update(['planet_destroyed' => self::NOW]);
+        $this->assertNull($service->use(self::USER, 72, 'moons_gold', self::NOW));
         // not sold by the auctioneer or found on expeditions
         $this->assertSame(50000, $this->catalog()->get('moons_gold')?->price);
         $this->assertArrayNotHasKey('moons_gold', $this->catalog()->tradable());

@@ -90,4 +90,58 @@ class PlanetLibTest extends DatabaseTestCase
             ->where(['planet_galaxy' => 2, 'planet_system' => 3, 'planet_planet' => 4, 'planet_type' => PlanetTypesEnumerator::MOON])
             ->count());
     }
+
+    /**
+     * Regression: what was left of a destroyed moon counted as a moon until
+     * the daily cleanup, so for a day or two no new one could form.
+     */
+    public function testADestroyedMoonMakesWayForANewOne(): void
+    {
+        $this->seedSettings();
+        $creator = new PlanetLib();
+        $creator->setNewPlanet(2, 3, 4, 7);
+        $creator->setNewMoon(2, 3, 4, 7, 'Old');
+        // the moon next door is not touched
+        $creator->setNewPlanet(2, 3, 5, 7);
+        $creator->setNewMoon(2, 3, 5, 7, 'Neighbour');
+        Planets::query()->where('planet_name', 'Neighbour')->update(['planet_destroyed' => time()]);
+        $old = $this->moonAt(4)->planet_id;
+        Planets::query()->where('planet_id', $old)->update(['planet_destroyed' => time()]);
+        Buildings::query()->where('building_planet_id', $old)->update(['building_mondbasis' => 5]);
+
+        $this->assertFalse($creator->hasMoon(2, 3, 4));
+        $this->assertTrue($creator->setNewMoon(2, 3, 4, 7, 'New'));
+        $this->assertTrue($creator->hasMoon(2, 3, 4));
+
+        // the only row there (sole), and nothing of the old one is left
+        $new = $this->moonAt(4);
+        $this->assertSame(['New', 0], [$new->planet_name, $new->planet_destroyed]);
+        $this->assertSame(0, (int) Buildings::query()->where('building_planet_id', $new->planet_id)->sole()->building_mondbasis);
+
+        foreach (['buildings' => 'building_planet_id', 'defenses' => 'defense_planet_id', 'ships' => 'ship_planet_id'] as $table => $column) {
+            $this->assertSame(0, DB::table($table)->where($column, $old)->count(), $table);
+            $this->assertSame(1, DB::table($table)->where($column, $new->planet_id)->count(), $table);
+        }
+
+        $this->assertSame('Neighbour', $this->moonAt(5)->planet_name);
+    }
+
+    /**
+     * It would stay behind alone when the planet is cleaned up.
+     */
+    public function testAPlanetThatWasGivenUpGetsNoMoon(): void
+    {
+        $this->seedSettings();
+        $creator = new PlanetLib();
+        $creator->setNewPlanet(2, 3, 4, 7);
+        Planets::query()->update(['planet_destroyed' => time() + 100]);
+
+        $this->assertFalse($creator->setNewMoon(2, 3, 4, 7));
+        $this->assertSame(1, Planets::query()->count());
+    }
+
+    private function moonAt(int $position): Planets
+    {
+        return Planets::query()->where(['planet_galaxy' => 2, 'planet_system' => 3, 'planet_planet' => $position, 'planet_type' => PlanetTypesEnumerator::MOON])->sole();
+    }
 }

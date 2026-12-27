@@ -200,7 +200,11 @@ class PlanetlayerController extends BaseController
         $currentPlanet = $this->int($this->user, 'current_planet');
         $userId = $this->int($this->user, 'id');
 
-        if ($this->int($this->planet, 'moon_id') !== 0) {
+        // a moon destroyed before keeps its own mark: with that of the planet
+        // it came back when an admin restored the planet
+        $hasMoon = $this->int($this->planet, 'moon_id') !== 0 && $this->int($this->planet, 'moon_destroyed') === 0;
+
+        if ($hasMoon) {
             DB::update(
                 $this->prepareSql(
                     'UPDATE `' . PLANETS . '` AS p, `' . PLANETS . '` AS m, `' . USERS . '` AS u SET
@@ -227,7 +231,7 @@ class PlanetlayerController extends BaseController
             );
         }
 
-        if ($this->int($this->planet, 'moon_id') === 0) {
+        if (!$hasMoon) {
             DB::update(
                 $this->prepareSql(
                     'UPDATE `' . PLANETS . '` AS p, `' . USERS . '` AS u SET

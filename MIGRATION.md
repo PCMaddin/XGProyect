@@ -12,7 +12,7 @@
 | Game-Controller | alle 38 Spielseiten nativ in `app/`, vor jeder Seite läuft `GameBootstrap` |
 | Bibliotheken | alle in `app/` (Missions + BattleEngine unter `App\Libraries\…`) |
 | Analyse-Schuld | **0 PHPStan- (Level 9) + 0 PHPMD-Einträge**, ausgehend von 1.337 / 682 |
-| Tests | 2.555 PHPUnit-Tests (327 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
+| Tests | 2.560 PHPUnit-Tests (330 davon gegen MariaDB, ohne Testdatenbank übersprungen), dazu PHPStan, PHPMD (roh und Gate), php-cs-fixer und `composer audit` über das ganze Repo |
 | Betrieb | mehrere Universen in getrennten Datenbanken mit Lobby und Monatsstart (`xgp:instance:*`); Dunkle Materie per Stripe oder WAX, Zahlungsarten je Universum |
 | Sprachen | Englisch, Spanisch, Deutsch, Französisch, Portugiesisch (Brasilien), Niederländisch, Italienisch, Polnisch, Japanisch, Chinesisch (vereinfacht); Schlüssel und Platzhalter per Test gleich, gezählte Texte über `trans_choice` mit der Pluralregel jeder Sprache |
 | Smoke-Test | Installer und die wichtigsten Spielabläufe gegen MariaDB im Browser durchgespielt (siehe unten); alle Spiel- und Admin-Seiten in allen zehn Sprachen gecrawlt, ohne echte Fehler (die drei erwarteten Meldungen stehen unter „Offen“ am Ende) |
@@ -3345,6 +3345,38 @@ Baseline-Einträge.
     einzeln gerechnete Kämpfe 44,1 % bei angezeigten 45 %).
   - Regressionstests: `MoonDestructionMysqlTest`, alle vier scheitern am alten
     Code.
+
+- 🔴→✅ **Mondsperre nach einer Zerstörung.** Die Zeile eines zerstörten
+  oder aufgegebenen Mondes bleibt ein bis zwei Tage in der Tabelle, bis der
+  tägliche Aufräumlauf sie löscht. So lange galt sie als vorhandener Mond: Aus
+  Trümmern entstand keiner, der Mondschuss-Gegenstand und der Admin meldeten
+  „Mond vorhanden“.
+  - Ein zerstörter Mond zählt jetzt nicht mehr (`PlanetLib::hasMoon`).
+    Entsteht ein neuer, räumt `setNewMoon` den Rest des alten vorher ab. Zwei
+    Zeilen an einer Stelle gibt es nie, denn viele Abfragen suchen einen Mond
+    nur nach Koordinaten. Wer noch auf dem alten Mond stand, kommt auf den
+    Heimatplaneten.
+  - *Gleichzeitig:* Zwei Kämpfe im selben Moment konnten zwei Monde an einer
+    Stelle anlegen, weil die Prüfung in der laufenden Transaktion einen älteren
+    Stand las. Sie liest jetzt sperrend; mit zwei Prozessen nachgestellt:
+    vorher zwei Monde, jetzt einer.
+  - *Umsiedeln:* Ein zerstörter Mond blieb am alten Platz zurück und hielt ihn
+    bis zum Aufräumen besetzt. Er verschwindet jetzt mit dem Umzug.
+  - *Aufgegebene Planeten* bekommen keinen neuen Mond mehr. Er blieb nach dem
+    Aufräumen allein zurück und sperrte den Platz für immer.
+  - *Wiederbelebter Mond:* Wer einen Planeten aufgab, dessen Mond schon
+    zerstört war, bekam den Mond zurück, wenn ein Admin den Planeten
+    wiederherstellte.
+  - *Simulation:* `--barrage` baut zerstörte Monde sofort neu, der Bericht
+    zählt sie („new ones in their place“), und zwei Mondzeilen an einer Stelle
+    sind ein Verstoß (`two_moons_at_one_place`). Drei Läufe
+    (zwei mit Sperrfeuer über 54 und 30 Stunden, einer über 6 Tage nur mit
+    Bots): 204 Monde zerstört, 189-mal entstand dort ein neuer, 0 Fehler,
+    0 Verletzungen. Die Korrektur für gleichzeitige Kämpfe war nur im
+    letzten Sperrfeuer schon enthalten.
+  - Regressionstests in `PlanetLibTest`, `CombatMoonTest`, `ItemServiceTest`,
+    `UserPlanetsTest`, `MoonDestructionMysqlTest`, `RelocationMysqlTest` und
+    `ForgedRequestsMysqlTest`, alle acht scheitern am alten Code.
 
 ## Smoke-Test gegen eine echte Datenbank
 
