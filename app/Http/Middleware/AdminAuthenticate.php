@@ -14,6 +14,12 @@ class AdminAuthenticate extends Middleware
      */
     protected function redirectTo(Request $request): ?string
     {
-        return $request->expectsJson() ? null : route('admin.login');
+        if ($request->expectsJson()) {
+            return null;
+        }
+
+        // the page with the form (the sign-in itself is POST only: an ended
+        // session led to an error page), and from there back to this page
+        return route('admin.index', $request->isMethod('get') ? ['redirect' => str($request->path())->after('admin/')->toString()] : []);
     }
 }

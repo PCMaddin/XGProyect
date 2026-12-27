@@ -20,4 +20,6 @@ return [
     'le_no_results' => 'No files match your filter.',
     'le_module_label' => 'Module',
     'le_file_label' => 'File',
+    'le_shared_files' => 'The language files apply to all universes. The operator edits them on the server (lang/).',
+    'le_fixed_files' => 'On this server the language files are part of the program package: a change here would have no effect. Edit them in lang/ of the source code and roll them out with an update.',
 ];

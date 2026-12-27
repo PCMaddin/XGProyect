@@ -96,6 +96,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Classes the cache may bring back
+    |--------------------------------------------------------------------------
+    |
+    | None: the game keeps numbers and lists there, never objects. Whoever
+    | could write to the cache cannot have the game build an object from it.
+    |
+    */
+
+    'serializable_classes' => false,
+
+    /*
+    |--------------------------------------------------------------------------
     | Cache Key Prefix
     |--------------------------------------------------------------------------
     |

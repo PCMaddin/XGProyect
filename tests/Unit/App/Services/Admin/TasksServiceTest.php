@@ -9,7 +9,7 @@ use App\Enums\Admin\AdminTask;
 use App\Services\Admin\TasksService;
 use App\Services\SettingsService;
 use App\Services\TimingService;
-use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use Tests\TestCase;
 
 /**
@@ -18,15 +18,15 @@ use Tests\TestCase;
 class TasksServiceTest extends TestCase
 {
     private TasksService $service;
-    private SettingsService & MockObject $settings;
-    private TimingService & MockObject $timingService;
+    private SettingsService & Stub $settings;
+    private TimingService & Stub $timingService;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->settings = $this->createMock(SettingsService::class);
-        $this->timingService = $this->createMock(TimingService::class);
+        $this->settings = $this->createStub(SettingsService::class);
+        $this->timingService = $this->createStub(TimingService::class);
         $this->timingService->method('formatExtendedDate')->willReturn('2025-01-01 00:00:00');
         $this->app->instance(SettingsService::class, $this->settings);
         $this->service = new TasksService($this->settings, $this->timingService);
@@ -53,8 +53,7 @@ class TasksServiceTest extends TestCase
     public function testLastBackupShowsDashesWhenAutoBackupDisabled(): void
     {
         $this->settings->method('getBool')
-            ->with('auto_backup')
-            ->willReturn(false);
+            ->willReturnMap([['auto_backup', false]]);
 
         $this->settings->method('getString')->willReturn('0');
 
@@ -70,8 +69,7 @@ class TasksServiceTest extends TestCase
     public function testLastBackupHasTimestampWhenAutoBackupEnabled(): void
     {
         $this->settings->method('getBool')
-            ->with('auto_backup')
-            ->willReturn(true);
+            ->willReturnMap([['auto_backup', true]]);
 
         $this->settings->method('getString')->willReturn((string) time());
 

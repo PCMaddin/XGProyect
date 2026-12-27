@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Install\Steps;
 use App\Services\InstallRequirements;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\Storage;
@@ -23,8 +24,14 @@ class RequirementsController extends BaseController
 
     protected bool $fail = false;
 
-    public function __invoke(Request $request): View | Factory
+    public function __invoke(Request $request): View | Factory | RedirectResponse
     {
+        $missing = $this->missingStep();
+
+        if ($missing !== null) {
+            return redirect()->route($missing);
+        }
+
         $route = $request->route();
 
         session(['last_step' => $route !== null ? $route->getName() : null]);
@@ -38,13 +45,25 @@ class RequirementsController extends BaseController
         );
     }
 
+    /**
+     * The route of a step to do first.
+     */
+    protected function missingStep(): ?string
+    {
+        return null;
+    }
+
     /** @return view-string */
     protected function getView(): string
     {
         return 'install.steps.requirements';
     }
 
-    /** @return array{requirement: mixed, message: mixed, result: string} */
+    /**
+     * @return array{requirement: mixed, message: mixed, result: string}
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
     protected function checkPhpVersion(): array
     {
         $currentVersion = PHP_VERSION;
@@ -54,7 +73,7 @@ class RequirementsController extends BaseController
 
             return [
                 'requirement' => __('install/install.php_version_check', ['version' => InstallRequirements::MINIMUM_PHP_VERSION]),
-                'message' => __('install/install.php_version_need', ['version' => InstallRequirements::MINIMUM_PHP_VERSION]),
+                'message' => __('install/install.php_version_need', ['version' => InstallRequirements::MINIMUM_PHP_VERSION, 'below' => InstallRequirements::BELOW_PHP_VERSION]),
                 'result' => 'danger',
             ];
         }
@@ -89,7 +108,9 @@ class RequirementsController extends BaseController
             'root' => config_path(),
         ]);
 
-        if (!$disk->exists($file)) {
+        // Bugfix: a checkout has no such file, and the page only said that it
+        // is not writable
+        if (!$disk->exists($file) && !$disk->put($file, "<?php\n")) {
             $this->fail = true;
 
             $message = __('install/install.config_writable_need', ['file' => $file]);
@@ -105,7 +126,11 @@ class RequirementsController extends BaseController
         ];
     }
 
-    /** @return array{requirement: mixed, message: mixed, result: string} */
+    /**
+     * @return array{requirement: mixed, message: mixed, result: string}
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
     protected function checkPhpExtensions(): array
     {
         $notLoaded = InstallRequirements::missingPhpExtensions();

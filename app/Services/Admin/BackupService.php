@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services\Admin;
 
+use App\Services\Instances\InstanceRegistry;
 use App\Services\SettingsService;
 use Illuminate\Contracts\Console\Kernel as ArtisanKernel;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Spatie\Backup\BackupDestination\Backup;
 use Spatie\Backup\BackupDestination\BackupDestination;
 use Spatie\Backup\Tasks\Backup\BackupJob;
@@ -53,9 +55,61 @@ class BackupService
             ]);
     }
 
-    public function createBackup(): void
+    /**
+     * Whether it worked: the command tells it in its exit code only (no
+     * mariadb-dump, a full disk), and the page said "created" all the same.
+     */
+    public function createBackup(): bool
     {
-        $this->artisan->call('backup:run', ['--only-db' => true]);
+        $this->leaveOutTheOperators();
+
+        return $this->artisan->call('backup:run', [
+            '--only-db' => true,
+            // the package read its settings once, for the first universe of
+            // the tick: without the name all backups lay in one folder
+            '--destination-path' => $this->resolvedBackupName(),
+            // its mails went to an example address, and a mail server that
+            // was down made a good backup a failed one
+            '--disable-notifications' => true,
+        ]) === 0;
+    }
+
+    /**
+     * With several universes this file is for the admin of one of them. The
+     * one that plays in the base database would hold the accounts of the
+     * operators and the payments of all: the nightly backup keeps those.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function leaveOutTheOperators(): void
+    {
+        $connection = config('database.default');
+
+        if (is_string($connection) && app(InstanceRegistry::class)->enabled()) {
+            $prefix = DB::connection(InstanceRegistry::CONNECTION)->getTablePrefix();
+            config(['database.connections.' . $connection . '.dump.exclude_tables' => array_map(static fn (string $table): string => $prefix . $table, InstanceRegistry::BASE_TABLES)]);
+        }
+    }
+
+    /**
+     * Deletes this universe's backups older than so many days (0: none),
+     * never the newest one: they hold every player's data.
+     *
+     * @return int how many
+     */
+    public function prune(int $days, int $now): int
+    {
+        if ($days < 1) {
+            return 0;
+        }
+
+        $old = collect($this->destination()->backups())
+            ->sortByDesc(fn (Backup $backup) => $backup->date()->timestamp)
+            ->skip(1)
+            ->filter(fn (Backup $backup) => $backup->date()->timestamp < $now - $days * ONE_DAY);
+        $old->each(fn (Backup $backup) => $this->deleteBackup(basename($backup->path())));
+
+        return $old->count();
     }
 
     public function deleteBackup(string $fileName): void

@@ -8,12 +8,13 @@
     }
 </script>
 <form action="game.php?page=messages" method="post" role="form">
+    @csrf
     <table width="519">
         <table>
             <tr>
                 <td>
                     <input name="messages" value="1" type="hidden">
-                    <table width="519">
+                    <table width="519" class="messages">
                         <tr>
                             <td class="c" colspan="4">{{ __('game/messages.mg_title') }}</td></tr><tr>
                             <th>{{ __('game/messages.mg_action') }}</th>
@@ -62,8 +63,8 @@
                         @foreach ($operators_list as $item)
                         <tr>
                             <th role="cell" colspan="4">
-                                {{ $item['name'] }} <a href="mailto:{{ $item['email'] }}">
-                                    <img src="{{ asset('assets/upload/skins/xgproyect/img/m.gif') }}" alt=""/>
+                                {{ $item['name'] }} <a href="game.php?page=chat&playerId={{ $item['id'] }}">
+                                    <img src="{{ asset('assets/upload/skins/xgproyect/img/m.gif') }}" alt="{{ __('game/messages.mg_send_message') }}"/>
                                 </a>
                             </th>
                         </tr>

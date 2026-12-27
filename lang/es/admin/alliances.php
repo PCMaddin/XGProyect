@@ -19,7 +19,7 @@ return [
     'al_create_tag' => 'Etiqueta de la alianza',
     'al_create_founder' => 'Fundador de la alianza',
     'al_create_add' => 'Agregar Alianza',
-    'al_create_all_fields' => 'No se pudo crear una alianza. <br><strong>Posibles errores:</strong><br>-Ya existe ese nombre de alianza.<br>-Ya existe ese TAG para la alianza<br>-No has definido a un fundador',
+    'al_create_all_fields' => 'No se pudo crear una alianza. <br><strong>Posibles errores:</strong><br>-Ya existe ese nombre de alianza.<br>-Ya existe ese TAG para la alianza<br>-No has definido a un fundador<br>-El nombre (3-30 caracteres) o la etiqueta (3-8 caracteres) no es válido.<br>-El fundador ya está en una alianza.',
     'al_create_added' => 'Alianza agregada',
     'al_create_founder_rank' => 'Líder',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => 'Guardar cambios',
     'al_error_alliance_name' => '<br>Nombre de la alianza inválido.<br><br><strong>Posibles motivos:</strong><br>-El nombre ya existe.<br>-El nombre de la alianza es menor a 3 caracteres<br>-El nombre de la alianza es mayor a 30 caracteres',
     'al_error_alliance_tag' => '<br>Etiqueta de la alianza inválido.<br><br><strong>Posibles motivos:</strong><br>-La etiqueta ya existe.<br>-La etiqueta de la alianza es menor a 3 caracteres<br>-La etiqueta de la alianza es mayor a 8 caracteres',
-    'al_error_founder' => 'El fundador seleccionado no puede ser establecido. Es posible que ya esté asignado a otra alianza.',
+    'al_error_founder' => 'El fundador seleccionado no puede ser establecido: solo un miembro de la alianza puede ser su fundador.',
     'al_all_ok_message' => '¡Cambios guardados con éxito!',
     'al_alliance_ranks' => 'Rangos de la alianza ":alliance"',
     'al_no_ranks' => 'No se definieron rangos',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'Guardar miembros',
     'al_delete_members' => 'Borrar miembros',
     'al_rank_not_defined' => 'N/A',
-    'al_cant_delete_last_one' => 'No se puede borrar al último miembro de una alianza',
+    'al_cant_remove_founder' => 'No se puede eliminar al fundador. Nombra primero a otro miembro como fundador.',
     'al_back' => 'Volver',
     'al_no_members' => 'No se encontraron miembros',
 ];

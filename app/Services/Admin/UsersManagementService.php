@@ -8,9 +8,10 @@ use App\Models\User;
 use App\Services\SettingsService;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Throwable;
-use Xgp\App\Libraries\PlanetLib;
-use Xgp\App\Libraries\Users\Shortcuts;
+use App\Libraries\PlanetLib;
+use App\Libraries\Users\Shortcuts;
 
 class UsersManagementService
 {
@@ -21,6 +22,7 @@ class UsersManagementService
     /**
      * Create a new game user together with all required companion rows
      * (research, statistics, premium, preferences) and an initial planet.
+     * Whether it was created; the errors log says why not.
      *
      * @SuppressWarnings("PHPMD.StaticAccess")
      */
@@ -32,12 +34,12 @@ class UsersManagementService
         int $galaxy,
         int $system,
         int $planet,
-    ): void {
+    ): bool {
         try {
             DB::transaction(function () use ($name, $email, $auth, $pass, $galaxy, $system, $planet) {
                 $time = time();
 
-                $user = User::create([
+                $user = new User([
                     'name' => $name,
                     'email' => $email,
                     'ip_at_reg' => request()->ip() ?? '',
@@ -45,9 +47,12 @@ class UsersManagementService
                     'current_planet' => 0,
                     'register_time' => $time,
                     'onlinetime' => $time,
-                    'authlevel' => $auth,
                     'password' => $pass,
                 ]);
+                $user->authlevel = $auth;
+                // the admin vouches for the address
+                $user->email_verified_at = now();
+                $user->save();
 
                 $lastUserId = $user->id;
 
@@ -59,21 +64,25 @@ class UsersManagementService
                 ]);
                 DB::table('preferences')->insert(['preference_user_id' => $lastUserId]);
 
-                (new PlanetLib())->setNewPlanet($galaxy, $system, $planet, $lastUserId, '', true);
-
-                $lastPlanetId = (int) DB::getPdo()->lastInsertId();
+                $planetId = (new PlanetLib())->createPlanet($galaxy, $system, $planet, $lastUserId, '', true)
+                    ?? throw new RuntimeException('The position is taken');
 
                 User::where('id', $lastUserId)->update([
-                    'home_planet_id' => $lastPlanetId,
-                    'current_planet' => $lastPlanetId,
+                    'home_planet_id' => $planetId,
+                    'current_planet' => $planetId,
                     'galaxy' => $galaxy,
                     'system' => $system,
                     'planet' => $planet,
                 ]);
             });
-        } catch (Exception) {
+        } catch (Exception $exception) {
             // transaction rolled back automatically
+            report($exception);
+
+            return false;
         }
+
+        return true;
     }
 
     /**
@@ -84,10 +93,8 @@ class UsersManagementService
      */
     public function loadFullUserData(int $userId): object
     {
-        $prefix = DB::getTablePrefix();
-
         $result = DB::table('users AS u')
-            ->selectRaw("{$prefix}u.*, {$prefix}pr.*")
+            ->select(['u.*', 'pr.*'])
             ->join('preferences AS pr', 'pr.preference_user_id', '=', 'u.id')
             ->where('u.id', $userId)
             ->first();
@@ -100,13 +107,17 @@ class UsersManagementService
     }
 
     /**
+     * The planets and moons the player can be on, those marked for
+     * destruction left out.
+     *
      * @return array<int, object>
      */
     public function getPlanets(int $userId): array
     {
         return DB::table('planets')
-            ->select('planet_id', 'planet_name', 'planet_galaxy', 'planet_system', 'planet_planet')
+            ->select('planet_id', 'planet_name', 'planet_type', 'planet_galaxy', 'planet_system', 'planet_planet')
             ->where('planet_user_id', $userId)
+            ->where('planet_destroyed', 0)
             ->orderBy('planet_galaxy')->orderBy('planet_system')->orderBy('planet_planet')
             ->get()->all();
     }
@@ -132,7 +143,7 @@ class UsersManagementService
             $result = [];
 
             foreach ($shortcuts->getAllAsArray() as $value) {
-                $type = match ((int) ($value['pt'] ?? 0)) {
+                $type = match ($value['pt']) {
                     1 => (string) __('admin/users.us_planet_shortcut'),
                     2 => (string) __('admin/users.us_debris_shortcut'),
                     3 => (string) __('admin/users.us_moon_shortcut'),

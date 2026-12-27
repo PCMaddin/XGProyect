@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Http\Traits\Admin\Users;
 
+use App\Support\Concerns\ReadsMixedValues;
+use Illuminate\Support\Collection;
+use App\Core\GameObjects\GameObjectRegistry;
+use App\Core\GameObjects\GameObjectInterface;
 use DirectoryIterator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use stdClass;
-use Xgp\App\Core\Enumerators\PlanetTypesEnumerator;
-use Xgp\App\Libraries\StatisticsLibrary;
+use App\Core\Enumerators\PlanetTypesEnumerator;
+use App\Libraries\StatisticsLibrary;
+use App\Models\Planets;
+use App\Models\User;
 
 /**
  * Shared helpers used by UserPlanetController, UserMoonController and UsersController.
@@ -19,6 +25,8 @@ use Xgp\App\Libraries\StatisticsLibrary;
  */
 trait UserPlanetTrait
 {
+    use ReadsMixedValues;
+
     // ── Data retrieval ────────────────────────────────────────────────────────
 
     /**
@@ -97,49 +105,92 @@ trait UserPlanetTrait
 
     // ── Persistence ───────────────────────────────────────────────────────────
 
+    /**
+     * The planet columns the admin form may change. Not the build queues
+     * (the game engine manages them), not the keys, owner and type, and not
+     * what the form does not offer (its request checks the others).
+     *
+     * Bugfix: every submitted field starting with planet_ was written as a
+     * column name, so an unknown name failed the query and any other planet
+     * column could be set.
+     */
+    private const EDITABLE_PLANET_COLUMNS = [
+        'planet_name', 'planet_image',
+        'planet_diameter', 'planet_field_max', 'planet_temp_min', 'planet_temp_max',
+        'planet_metal', 'planet_crystal', 'planet_deuterium', 'planet_energy_used',
+        'planet_building_metal_mine_percent', 'planet_building_crystal_mine_percent',
+        'planet_building_deuterium_sintetizer_percent', 'planet_building_solar_plant_percent',
+        'planet_building_fusion_reactor_percent', 'planet_ship_solar_satellite_percent',
+        'planet_debris_metal', 'planet_debris_crystal',
+    ];
+
+    /**
+     * The column names of a kind of game object (buildings, ships, defenses).
+     *
+     * @param Collection<int, covariant GameObjectInterface> $objects
+     *
+     * @return array<int, string>
+     */
+    private static function objectColumns(Collection $objects): array
+    {
+        return $objects->map(fn (GameObjectInterface $object): string => $object->getName())->values()->all();
+    }
+
     /** @SuppressWarnings("PHPMD.StaticAccess") */
     private function savePlanetData(Request $request, int $planetId): void
     {
         $stringFields = ['planet_name', 'planet_image'];
-        $skipFields = [
-            // Build-queue state — managed by the game engine
-            'planet_b_building_id', 'planet_b_tech_id', 'planet_b_hangar_id',
-            // Primary / foreign keys — must never be reassigned from a form
-            'planet_id', 'planet_user_id', 'planet_type',
-        ];
         $updates = [];
 
-        // Explicitly handle the destroyed toggle — defaults to 0 (cancel) if not submitted
-        $destroyedValue = $request->integer('planet_destroyed', 0);
-        /** @phpstan-ignore constant.notFound */
-        $updates['planet_destroyed'] = ($destroyedValue === 1) ? (time() + (PLANETS_LIFE_TIME * 3600)) : 0;
+        foreach (self::EDITABLE_PLANET_COLUMNS as $field) {
+            $value = $request->input($field);
 
-        foreach ($request->except(['_token', '_method', 'planet_destroyed', ...$skipFields]) as $field => $value) {
-            if ($value === null) {
-                continue; // skip nullable fields not submitted by this form variant (moon vs planet)
+            if (!is_scalar($value)) {
+                continue; // not submitted by this form variant (moon vs planet)
             }
-            if (in_array($field, $stringFields, true)) {
-                $updates[$field] = (string) $value;
-            } elseif (is_string($field) && str_starts_with($field, 'planet_')) {
-                $updates[$field] = is_numeric($value) ? (int) $value : (string) $value;
-            }
+
+            $updates[$field] = !in_array($field, $stringFields, true) && is_numeric($value) ? (int) $value : (string) $value;
         }
 
-        DB::table('planets')->where('planet_id', $planetId)->update($updates);
+        if ($updates !== []) {
+            DB::table('planets')->where('planet_id', $planetId)->update($updates);
+        }
+    }
+
+    /**
+     * The planet or moon, if it is the player's.
+     *
+     * Bugfix: the pages took any planet's id for any player's, so the rules
+     * were checked against the wrong player (their only planet went), and a
+     * moon could be edited as a planet.
+     *
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
+    private function placeOf(User $user, int $planetId, int $type): Planets
+    {
+        return Planets::where('planet_id', $planetId)
+            ->where('planet_user_id', $user->id)
+            ->where('planet_type', $type)
+            ->firstOrFail();
+    }
+
+    /**
+     * A level or amount of the form within the column.
+     */
+    private static function formNumber(Request $request, string $field, int $max = 2147483647): int
+    {
+        return min(max($request->integer($field), 0), $max);
     }
 
     /** @SuppressWarnings("PHPMD.StaticAccess") */
     private function saveBuildingsData(Request $request, int $planetId, int $type): void
     {
         $updates = [];
-        $totalFields = 0;
+        $moonBase = self::asInt(DB::table('buildings')->where('building_planet_id', $planetId)->value('building_mondbasis'));
 
-        foreach ($request->all() as $field => $value) {
-            if (is_string($field) && str_starts_with($field, 'building_') &&
-                $field !== 'building_id' && $field !== 'building_planet_id') {
-                $level = (int) $value; // @phpstan-ignore cast.int
-                $updates[$field] = $level;
-                $totalFields += $level;
+        foreach (self::objectColumns(app(GameObjectRegistry::class)->buildings()) as $field) {
+            if ($request->has($field)) {
+                $updates[$field] = self::formNumber($request, $field, 255);
             }
         }
 
@@ -147,16 +198,18 @@ trait UserPlanetTrait
             DB::table('buildings')->where('building_planet_id', $planetId)->update($updates);
         }
 
-        $planetUpdate = ['planet_field_current' => $totalFields];
+        $planetUpdate = ['planet_field_current' => $this->countOccupiedFields($planetId)];
 
-        if ($type === PlanetTypesEnumerator::MOON) {
-            /** @phpstan-ignore constant.notFound */
-            $planetUpdate['planet_field_max'] = 1 + $request->integer('building_mondbasis', 0) * FIELDS_BY_MOONBASIS_LEVEL;
+        if ($type === PlanetTypesEnumerator::MOON && isset($updates['building_mondbasis'])) {
+            // each level of the moon base gives fields, on top of those a
+            // moon has anyway (a general's has more)
+            $fields = self::asInt(DB::table('planets')->where('planet_id', $planetId)->value('planet_field_max'));
+            $planetUpdate['planet_field_max'] = max(1, $fields + ($updates['building_mondbasis'] - $moonBase) * FIELDS_BY_MOONBASIS_LEVEL);
         }
 
         DB::table('planets')->where('planet_id', $planetId)->update($planetUpdate);
 
-        $userId = (int) DB::table('planets')->where('planet_id', $planetId)->value('planet_user_id'); // @phpstan-ignore cast.int
+        $userId = self::asInt(DB::table('planets')->where('planet_id', $planetId)->value('planet_user_id'));
         (new StatisticsLibrary())->rebuildPoints($userId, $planetId, 'buildings');
     }
 
@@ -165,10 +218,9 @@ trait UserPlanetTrait
     {
         $updates = [];
 
-        foreach ($request->all() as $field => $value) {
-            if (is_string($field) && str_starts_with($field, 'ship_') &&
-                $field !== 'ship_id' && $field !== 'ship_planet_id') {
-                $updates[$field] = (int) $value; // @phpstan-ignore cast.int
+        foreach (self::objectColumns(app(GameObjectRegistry::class)->ships()) as $field) {
+            if ($request->has($field)) {
+                $updates[$field] = self::formNumber($request, $field);
             }
         }
 
@@ -176,7 +228,7 @@ trait UserPlanetTrait
             DB::table('ships')->where('ship_planet_id', $planetId)->update($updates);
         }
 
-        $userId = (int) DB::table('planets')->where('planet_id', $planetId)->value('planet_user_id'); // @phpstan-ignore cast.int
+        $userId = self::asInt(DB::table('planets')->where('planet_id', $planetId)->value('planet_user_id'));
         (new StatisticsLibrary())->rebuildPoints($userId, $planetId, 'ships');
     }
 
@@ -185,10 +237,9 @@ trait UserPlanetTrait
     {
         $updates = [];
 
-        foreach ($request->all() as $field => $value) {
-            if (is_string($field) && str_starts_with($field, 'defense_') &&
-                $field !== 'defense_id' && $field !== 'defense_planet_id') {
-                $updates[$field] = (int) $value; // @phpstan-ignore cast.int
+        foreach (self::objectColumns(app(GameObjectRegistry::class)->defenses()) as $field) {
+            if ($request->has($field)) {
+                $updates[$field] = self::formNumber($request, $field);
             }
         }
 
@@ -196,54 +247,8 @@ trait UserPlanetTrait
             DB::table('defenses')->where('defense_planet_id', $planetId)->update($updates);
         }
 
-        $userId = (int) DB::table('planets')->where('planet_id', $planetId)->value('planet_user_id'); // @phpstan-ignore cast.int
+        $userId = self::asInt(DB::table('planets')->where('planet_id', $planetId)->value('planet_user_id'));
         (new StatisticsLibrary())->rebuildPoints($userId, $planetId, 'defenses');
-    }
-
-    /** @SuppressWarnings("PHPMD.StaticAccess") */
-    private function hardDeletePlanetRow(int $planetId, int $type): void
-    {
-        $prefix = DB::getTablePrefix();
-        $alias = $type === PlanetTypesEnumerator::MOON ? 'm' : 'p';
-
-        DB::statement(
-            "DELETE {$alias}, b, s, d
-             FROM `{$prefix}planets` AS {$alias}
-             INNER JOIN `{$prefix}buildings` AS b ON b.`building_planet_id` = {$alias}.`planet_id`
-             INNER JOIN `{$prefix}ships` AS s ON s.`ship_planet_id` = {$alias}.`planet_id`
-             INNER JOIN `{$prefix}defenses` AS d ON d.`defense_planet_id` = {$alias}.`planet_id`
-             WHERE {$alias}.`planet_id` = ? AND {$alias}.`planet_type` = ?",
-            [$planetId, $type]
-        );
-    }
-
-    /** Count the number of (non-destroyed) planets owned by a user. */
-    private function countUserPlanets(int $userId): int
-    {
-        return (int) DB::table('planets')
-            ->where('planet_user_id', $userId)
-            ->where('planet_type', PlanetTypesEnumerator::PLANET)
-            ->where('planet_destroyed', 0)
-            ->count();
-    }
-
-    /**
-     * Return the planet_id of the next best planet for a user after excluding one planet.
-     * Ordered by galaxy → system → planet (ascending), so the "first" remaining planet is returned.
-     */
-    private function resolveNextHomePlanet(int $userId, int $excludePlanetId): ?int
-    {
-        $value = DB::table('planets')
-            ->where('planet_user_id', $userId)
-            ->where('planet_type', PlanetTypesEnumerator::PLANET)
-            ->where('planet_destroyed', 0)
-            ->where('planet_id', '!=', $excludePlanetId)
-            ->orderBy('planet_galaxy')
-            ->orderBy('planet_system')
-            ->orderBy('planet_planet')
-            ->value('planet_id');
-
-        return $value !== null ? (int) $value : null; // @phpstan-ignore cast.int
     }
 
     // ── View preparation ──────────────────────────────────────────────────────
@@ -361,7 +366,7 @@ trait UserPlanetTrait
         $excludeMoon = [
             'building_metal_mine', 'building_crystal_mine', 'building_deuterium_sintetizer',
             'building_solar_plant', 'building_fusion_reactor', 'building_nano_factory',
-            'building_laboratory', 'building_terraformer', 'building_ally_deposit', 'building_missile_silo',
+            'building_laboratory', 'building_terraformer', 'building_ally_deposit', 'building_space_dock', 'building_missile_silo',
         ];
         $exclude = $type === PlanetTypesEnumerator::MOON ? $excludeMoon : $excludePlanet;
 
@@ -381,7 +386,7 @@ trait UserPlanetTrait
 
             $list[] = [
                 'field' => $key,
-                'label' => (string) __('admin/users.us_user_' . $key), // @phpstan-ignore cast.string
+                'label' => (string) __('admin/users.us_user_' . $key),
                 'level' => (int) $value,
             ];
         }
@@ -407,7 +412,7 @@ trait UserPlanetTrait
 
             $list[] = [
                 'field' => $key,
-                'label' => (string) __('admin/users.us_user_' . $key), // @phpstan-ignore cast.string
+                'label' => (string) __('admin/users.us_user_' . $key),
                 'amount' => (int) $value,
             ];
         }
@@ -439,7 +444,7 @@ trait UserPlanetTrait
 
             $list[] = [
                 'field' => $key,
-                'label' => (string) __('admin/users.us_user_' . $key), // @phpstan-ignore cast.string
+                'label' => (string) __('admin/users.us_user_' . $key),
                 'amount' => (int) $value,
             ];
         }

@@ -72,7 +72,8 @@ return [
     |
     */
 
-    'connection' => env('SESSION_CONNECTION'),
+    // on Redis the "session" connection (database.php), not the cache's
+    'connection' => env('SESSION_CONNECTION', env('SESSION_DRIVER') === 'redis' ? 'session' : null),
 
     /*
     |--------------------------------------------------------------------------
@@ -114,6 +115,18 @@ return [
     */
 
     'lottery' => [2, 100],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Session Serialization
+    |--------------------------------------------------------------------------
+    |
+    | JSON: the game keeps ids, texts and lists in sessions, never objects,
+    | so none is ever built from what a session store holds.
+    |
+    */
+
+    'serialization' => 'json',
 
     /*
     |--------------------------------------------------------------------------

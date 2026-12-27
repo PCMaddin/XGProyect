@@ -22,7 +22,9 @@ class UserPremiumRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            'premium_dark_matter' => ['nullable', 'integer', 'min:0'],
+            'premium_dark_matter' => ['nullable', 'integer', 'min:0', 'max:2000000000'],
+            // what the form showed (see UserProgressController)
+            'dark_matter_shown' => ['nullable', 'integer', 'min:0'],
         ];
 
         foreach (array_keys($this->all()) as $key) {

@@ -21,12 +21,12 @@ class UserResearchRequest extends FormRequest
      */
     public function rules(): array
     {
-        // Each research_* field must be a non-negative integer
+        // Each research_* field is a level from 0 to 255
         $rules = [];
 
         foreach (array_keys($this->all()) as $key) {
             if (str_starts_with($key, 'research_')) {
-                $rules[$key] = ['required', 'integer', 'min:0'];
+                $rules[$key] = ['required', 'integer', 'min:0', 'max:255'];
             }
         }
 

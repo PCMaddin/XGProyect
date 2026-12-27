@@ -9,8 +9,9 @@ use App\Models\Ban;
 use App\Services\SettingsService;
 use App\Services\TimingService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Routing\Controller as BaseController;
-use Xgp\App\Libraries\Functions;
+use App\Libraries\Functions;
 
 class BannedController extends BaseController
 {
@@ -27,12 +28,16 @@ class BannedController extends BaseController
     {
         Functions::moduleMessage(Functions::isModuleAccesible(Module::Banned));
 
-        $bans = Ban::with('user', 'admin')->orderBy('id')->get();
+        // a ban that ran out stays in the table until the next one
+        $bans = Ban::with('user', 'admin')
+            ->where(fn (Builder $query) => $query->whereNull('until')->orWhere('until', '>', time()))
+            ->orderBy('id')
+            ->get();
 
         $bannedPlayers = $bans->map(fn (Ban $ban) => [
             'player' => $ban->user->name,
             'reason' => $ban->details,
-            'since' => $this->timingService->formatExtendedDate($ban->created_at->timestamp),
+            'since' => $ban->created_at !== null ? $this->timingService->formatExtendedDate($ban->created_at->getTimestamp()) : '-',
             'until' => $ban->until !== null
                 ? $this->timingService->formatExtendedDate($ban->until)
                 : '∞',

@@ -13,6 +13,7 @@ return [
     'bku_save' => 'Save changes',
     'bku_settings_saved' => 'Backup settings saved successfully.',
     'bku_created' => 'Backup created successfully.',
+    'bku_failed' => 'The backup failed. The error log tells why.',
     'bku_deleted' => 'Backup deleted successfully.',
     'bku_no_backups' => 'No backups available yet. Use the button above to create one.',
 ];

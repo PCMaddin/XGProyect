@@ -19,7 +19,7 @@ return [
     'al_create_tag' => 'Alliance tag',
     'al_create_founder' => 'Alliance founder',
     'al_create_add' => 'Add Alliance',
-    'al_create_all_fields' => 'Unable to create an alliance. <br><strong>Probable errors:</strong><br>-Alliance name already exists.<br>-Alliance tag already exists.<br>-Founder not defined.',
+    'al_create_all_fields' => 'Unable to create an alliance. <br><strong>Probable errors:</strong><br>-Alliance name already exists.<br>-Alliance tag already exists.<br>-Founder not defined.<br>-The name (3-30 characters) or tag (3-8 characters) is invalid.<br>-The founder already is in an alliance.',
     'al_create_added' => 'Alliance added',
     'al_create_founder_rank' => 'Leader',
 
@@ -44,7 +44,7 @@ return [
     'al_send_data' => 'Save changes',
     'al_error_alliance_name' => '<br>Invalid alliance name.<br><br><strong>Possible reasons:</strong><br>-Name already exists.<br>-The alliance name is shorter than 3 characters<br>-The alliance name is longer than 30 characters',
     'al_error_alliance_tag' => '<br>Invalid alliance tag.<br><br><strong>Possible reasons:</strong><br>-Tag already exists.<br>-The alliance tag is shorter than 3 characters<br>-The alliance tag is longer than 8 characters',
-    'al_error_founder' => 'El fundador seleccionado no puede ser establecido. Es posible que ya esté asignado a otra alianza.',
+    'al_error_founder' => 'The selected founder cannot be set: only a member of the alliance can become its founder.',
     'al_all_ok_message' => 'Changes saved successfully!',
     'al_alliance_ranks' => '":alliance" ranks',
     'al_no_ranks' => 'Ranks not defined',
@@ -80,7 +80,7 @@ return [
     'al_save_members' => 'Save members',
     'al_delete_members' => 'Delete members',
     'al_rank_not_defined' => 'N/A',
-    'al_cant_delete_last_one' => 'You can\'t delete the last member of the alliance',
+    'al_cant_remove_founder' => 'The founder cannot be removed. Make another member the founder first.',
     'al_back' => 'Back',
     'al_no_members' => 'No members found',
 ];

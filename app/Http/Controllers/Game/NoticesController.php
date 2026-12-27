@@ -15,12 +15,16 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use Illuminate\Support\Facades\Auth;
-use Xgp\App\Libraries\Functions;
+use App\Libraries\Functions;
 
 class NoticesController extends BaseController
 {
     private const VALID_PRIORITIES = [0, 1, 2];
     private const DEFAULT_PRIORITY = 2;
+
+    /** as the form states; the column has 32 */
+    private const MAX_TITLE = 30;
+    private const MAX_TEXT = 5000;
 
     public function __construct(
         private FormatService $formatService,
@@ -68,14 +72,17 @@ class NoticesController extends BaseController
         return redirect('game.php?page=notices');
     }
 
+    /**
+     * @SuppressWarnings("PHPMD.StaticAccess")
+     */
     private function createNote(Request $request, User $user): void
     {
         Notes::create([
             'note_owner' => $user->id,
             'note_time' => time(),
             'note_priority' => $this->sanitizePriority($request->integer('u')),
-            'note_title' => $this->sanitizeTitle($request->input('title')),
-            'note_text' => strip_tags((string) $request->input('text', '')),
+            'note_title' => $this->sanitizeTitle($request->string('title')->toString()),
+            'note_text' => $this->sanitizeText($request),
         ]);
     }
 
@@ -86,11 +93,14 @@ class NoticesController extends BaseController
             ->update([
                 'note_time' => time(),
                 'note_priority' => $this->sanitizePriority($request->integer('u')),
-                'note_title' => $this->sanitizeTitle($request->input('title')),
-                'note_text' => strip_tags((string) $request->input('text', '')),
+                'note_title' => $this->sanitizeTitle($request->string('title')->toString()),
+                'note_text' => $this->sanitizeText($request),
             ]);
     }
 
+    /**
+     * @param array<mixed> $delete note id => 'y' for the notes to delete
+     */
     private function deleteNotes(array $delete, User $user): void
     {
         $ids = array_keys(array_filter($delete, fn ($val) => $val === 'y'));
@@ -102,6 +112,9 @@ class NoticesController extends BaseController
         }
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function buildListData(User $user): array
     {
         $notes = Notes::where('note_owner', $user->id)
@@ -113,12 +126,15 @@ class NoticesController extends BaseController
             'notes' => $notes->map(fn (Notes $note) => [
                 'id' => $note->note_id,
                 'time' => $this->timingService->formatExtendedDate($note->note_time),
-                'color' => $this->formatService->getImportanceColor($note->note_priority),
+                'color' => $this->formatService->getImportanceColor($note->note_priority ?? 0),
                 'title' => $note->note_title,
             ])->all(),
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function buildWriteData(Request $request, User $user): array
     {
         $action = (int) $request->query('a', 0);
@@ -157,9 +173,15 @@ class NoticesController extends BaseController
         return in_array($value, self::VALID_PRIORITIES) ? $value : self::DEFAULT_PRIORITY;
     }
 
-    private function sanitizeTitle(?string $title): string
+    /** the pages escape the note, so its text stays as written */
+    private function sanitizeText(Request $request): string
     {
-        $title = strip_tags(trim((string) $title));
+        return mb_substr($request->string('text')->toString(), 0, self::MAX_TEXT);
+    }
+
+    private function sanitizeTitle(string $title): string
+    {
+        $title = mb_substr(trim($title), 0, self::MAX_TITLE);
 
         return $title !== '' ? $title : (string) __('game/notices.nt_your_subject');
     }

@@ -40,9 +40,9 @@ class BackupController extends BaseController
 
     public function create(): RedirectResponse
     {
-        $this->backupService->createBackup();
-
-        session()->flash('success', __('admin/backup.bku_created'));
+        $this->backupService->createBackup()
+            ? session()->flash('success', __('admin/backup.bku_created'))
+            : session()->flash('danger', __('admin/backup.bku_failed'));
 
         return redirect()->route('admin.backup');
     }

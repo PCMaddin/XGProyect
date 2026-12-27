@@ -43,6 +43,10 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
+    // the language files edited in the admin area (off in the Docker stack:
+    // there they belong to the image and a change has no effect)
+    'language_editor' => (bool) env('XGP_LANGUAGE_EDITOR', true),
+
     /*
     |--------------------------------------------------------------------------
     | Application URL

@@ -7,7 +7,7 @@ namespace App\Http\Controllers\Admin;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Routing\Controller as BaseController;
-use Symfony\Component\HttpFoundation\Request;
+use Illuminate\Http\Request;
 
 class IndexController extends BaseController
 {
@@ -16,7 +16,7 @@ class IndexController extends BaseController
         return view(
             'admin.index',
             [
-                'redirect' => $request->get('redirect'),
+                'redirect' => is_string($redirect = $request->query('redirect')) ? $redirect : null,
             ]
         );
     }

@@ -39,7 +39,7 @@ class RepairRequest extends FormRequest
         /** @var array<int, string> $names */
         $names = collect(DB::select(
             'SELECT TABLE_NAME FROM information_schema.TABLES WHERE table_schema = ?',
-            [config('DB_DATABASE')]
+            [DB::getDatabaseName()]
         ))->pluck('TABLE_NAME')->all();
 
         return $names;

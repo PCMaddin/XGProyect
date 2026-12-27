@@ -8,12 +8,14 @@
     @if($showForm)
     <script src="{{ asset('assets/js/cntchar-min.js') }}" type="text/javascript"></script>
     <form action="game.php?page=alliance&mode=admin&edit=requests&show={{ $id }}&sort=0" method="POST" role="form">
+        @csrf
         <tr>
             <th role="cell" colspan="2">{{ $request_from }}</th>
         </tr>
         <tr>
-            <th role="cell" colspan="2">{{ $request_text }}</th>
+            <th role="cell" colspan="2">{!! nl2br(e($request_text)) !!}</th>
         </tr>
+        @if ($answers)
         <tr>
             <td class="c" colspan="2">{{ __('game/alliance.al_reply_to_request') }}</td>
         </tr>
@@ -31,6 +33,7 @@
                 <input type="submit" name="cancel" value="{{ __('game/alliance.al_decline_request') }}"/>
             </th>
         </tr>
+        @endif
     </form>
     @endif
     <tr>

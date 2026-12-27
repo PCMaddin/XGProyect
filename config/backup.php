@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 return [
 
+    // days the backups of Admin -> Backup are kept: after each automatic one
+    // older ones are deleted, the newest always stays (0: keep all)
+    'keep_days' => (int) env('XGP_ADMIN_BACKUP_KEEP_DAYS', 30),
+
     'backup' => [
         /*
          * The name of this application. You can use this name to monitor

@@ -46,17 +46,14 @@ class RepairController extends BaseController
         $results = collect();
 
         foreach ($selected as $table) {
-            DB::statement('CHECK TABLE ' . $table);
-            $results->push(['table' => $table, 'result' => __('admin/repair.db_check_ok')]);
+            $results->push($this->maintain('CHECK', $table, 'db_check_ok'));
 
             if ($optimize) {
-                DB::statement('OPTIMIZE TABLE ' . $table);
-                $results->push(['table' => $table, 'result' => __('admin/repair.db_opt')]);
+                $results->push($this->maintain('OPTIMIZE', $table, 'db_opt'));
             }
 
             if ($repair) {
-                DB::statement('REPAIR TABLE ' . $table);
-                $results->push(['table' => $table, 'result' => __('admin/repair.db_rep')]);
+                $results->push($this->maintain('REPAIR', $table, 'db_rep'));
             }
         }
 
@@ -64,6 +61,35 @@ class RepairController extends BaseController
             'tables' => collect(),
             'results' => $results,
         ]);
+    }
+
+    /**
+     * What the database said: these statements never fail, a broken table
+     * or an engine without the operation is told in their answer (which
+     * nobody read, the page said "OK" to everything).
+     *
+     * @return array{table: string, result: string, ok: bool}
+     */
+    private function maintain(string $operation, string $table, string $done): array
+    {
+        $ok = false;
+        $told = [];
+
+        foreach (DB::select($operation . ' TABLE `' . str_replace('`', '``', $table) . '`') as $row) {
+            $answer = (array) $row;
+            $type = is_string($answer['Msg_type'] ?? null) ? strtolower($answer['Msg_type']) : '';
+            $text = is_string($answer['Msg_text'] ?? null) ? $answer['Msg_text'] : '';
+
+            if ($type === 'status' && ($text === 'OK' || str_contains($text, 'up to date'))) {
+                $ok = true;
+
+                continue;
+            }
+
+            $told[] = $text;
+        }
+
+        return ['table' => $table, 'result' => $ok ? (string) __('admin/repair.' . $done) : implode(' ', $told), 'ok' => $ok];
     }
 
     /**
@@ -76,7 +102,7 @@ class RepairController extends BaseController
             'SELECT TABLE_NAME, DATA_LENGTH, INDEX_LENGTH, DATA_FREE
             FROM information_schema.TABLES
             WHERE table_schema = ?',
-            [config('DB_DATABASE')]
+            [DB::getDatabaseName()]
         ))->map(fn (object $row) => (array) $row);
 
         return $result;

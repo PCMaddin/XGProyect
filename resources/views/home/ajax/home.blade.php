@@ -8,9 +8,11 @@
         <div class="inner-box clearfix">
             <h2>{{ __('home/ajax/home.aj_home_conquer_universe') }}</h2>
             <p>{!! __('home/ajax/home.aj_home_description') !!}</p>
-            <a class="overlay button" href="index.php?page=rules" title="{{ __('home/ajax/home.aj_home_rules') }}">
+            @if (in_array('terms', app(\App\Services\Legal\LegalPages::class)->written(), true))
+            <a class="button" href="{{ route('legal.show', ['page' => 'terms', 'lang' => app()->getLocale()]) }}" target="_blank" title="{{ __('home/ajax/home.aj_home_rules') }}">
                 {{ __('home/ajax/home.aj_home_rules') }}
             </a>
+            @endif
         </div>
 
     <div id="trailer" class="inner-box last clearfix">
@@ -27,16 +29,6 @@
         // Trailer-Klick-Error-Ausblendung.
         $('#trailer').click(function () {
             $.validationEngine.closePrompt('.formError', true);
-        });
-
-        $('#ajaxContent a.overlay').fancybox({
-            'onStart': function () {
-                $.validationEngine.closePrompt('.formError', true);
-            },
-            type: 'iframe',
-            'hideOnContentClick': true,
-            height: 433,
-            width: 480
         });
     </script>
     </body>

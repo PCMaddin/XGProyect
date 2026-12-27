@@ -13,6 +13,7 @@ return [
     'bku_save' => 'Guardar cambios',
     'bku_settings_saved' => 'Configuración de resguardo guardada correctamente.',
     'bku_created' => 'Resguardo creado correctamente.',
+    'bku_failed' => 'La copia de seguridad ha fallado. El motivo está en el registro de errores.',
     'bku_deleted' => 'Resguardo eliminado correctamente.',
     'bku_no_backups' => 'No hay resguardos disponibles todavía. Usa el botón de arriba para crear uno.',
 ];

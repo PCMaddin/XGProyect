@@ -8,14 +8,16 @@ use App\Http\Requests\Admin\AllianceInfoRequest;
 use App\Http\Requests\Admin\AllianceMembersRequest;
 use App\Http\Requests\Admin\AllianceRankRequest;
 use App\Models\Alliance;
-use App\Models\User;
+use App\Services\Admin\AllianceEditor;
+use App\Services\Admin\PlayerChoices;
 use App\Services\Admin\AlliancesService;
+use App\Services\Game\AllianceService;
 use App\Services\SettingsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
-use Xgp\App\Libraries\Alliance\Ranks;
+use App\Libraries\Alliance\Ranks;
 
 /**
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
@@ -26,6 +28,8 @@ class AlliancesController extends BaseController
     public function __construct(
         private readonly AlliancesService $alliancesService,
         private readonly SettingsService $settings,
+        private readonly AllianceService $alliances,
+        private readonly AllianceEditor $editor,
     ) {
     }
 
@@ -58,34 +62,23 @@ class AlliancesController extends BaseController
 
     public function create(): View
     {
-        $usersWithoutAlliance = User::where('ally_id', 0)
-            ->where('ally_request', 0)
-            ->select('id', 'name')
-            ->orderBy('name')
-            ->get();
+        $founders = app(PlayerChoices::class)->choose(static fn ($query) => $query->where('ally_id', 0)->where('ally_request', 0));
 
         return view('admin.alliances_create', [
-            'users' => $usersWithoutAlliance,
+            'users' => $founders['players'],
+            'player_find' => $founders,
         ]);
     }
 
-    /** @SuppressWarnings("PHPMD.ElseExpression") */
     public function store(Request $request): RedirectResponse
     {
-        $allianceName = trim($request->string('name')->toString());
-        $allianceTag = trim($request->string('tag')->toString());
-        $allianceFounder = $request->integer('founder');
+        $created = $this->editor->createAlliance(
+            trim($request->string('name')->toString()),
+            trim($request->string('tag')->toString()),
+            $request->integer('founder')
+        );
 
-        $allianceExists = Alliance::where('alliance_name', $allianceName)
-            ->orWhere('alliance_tag', $allianceTag)
-            ->exists();
-
-        if (!$allianceExists && !empty($allianceFounder) && $allianceFounder > 0) {
-            $this->alliancesService->createAlliance($allianceName, $allianceTag, $allianceFounder);
-            session()->flash('success', __('admin/alliances.al_create_added'));
-        } else {
-            session()->flash('warning', __('admin/alliances.al_create_all_fields'));
-        }
+        session()->flash($created ? 'success' : 'warning', __('admin/alliances.' . ($created ? 'al_create_added' : 'al_create_all_fields')));
 
         return redirect()->route('admin.alliances.create');
     }
@@ -93,12 +86,14 @@ class AlliancesController extends BaseController
     public function showInfo(Alliance $alliance): View
     {
         $allianceData = $this->alliancesService->loadAllianceWithStats($alliance->alliance_id);
-        $users = User::query()->select('id', 'name')->orderBy('name')->get();
+        $owners = app(PlayerChoices::class)->choose(static fn ($query) => $query->where('ally_id', $alliance->alliance_id), (int) $alliance->alliance_owner);
+        $users = $owners['players'];
         $dateFormat = $this->settings->getString('date_format_extended') ?: 'Y-m-d H:i:s';
 
         return view('admin.alliances_information', [
             'alliance' => $allianceData,
             'users' => $users,
+            'player_find' => $owners,
             'register_time' => $allianceData->alliance_register_time === 0
                 ? '-'
                 : date($dateFormat, $allianceData->alliance_register_time),
@@ -133,9 +128,9 @@ class AlliancesController extends BaseController
     {
         /** @var array<string, mixed> $validated */
         $validated = $request->validated();
-        $alliance->update($validated);
+        $saved = $this->editor->saveInfo($alliance, $validated);
 
-        session()->flash('success', __('admin/alliances.al_all_ok_message'));
+        session()->flash($saved ? 'success' : 'warning', __('admin/alliances.' . ($saved ? 'al_all_ok_message' : 'al_error_founder')));
 
         return redirect()->route('admin.alliances.info', $alliance->alliance_id);
     }
@@ -153,7 +148,7 @@ class AlliancesController extends BaseController
         } elseif ($request->has('save_ranks')) {
             $this->alliancesService->saveRankPermissions($request, $ranks);
         } elseif ($request->has('delete_ranks')) {
-            $this->alliancesService->deleteRanks($request, $ranks);
+            $this->alliancesService->deleteRanks($request, $alliance->alliance_id, $ranks);
         }
 
         $alliance->update(['alliance_ranks' => $ranks->getAllRanksAsJsonString()]);
@@ -175,22 +170,9 @@ class AlliancesController extends BaseController
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        $memberCount = User::query()->where('ally_id', $alliance->alliance_id)->count();
+        $removed = $this->editor->removeMembers($alliance, $ids);
 
-        if ($memberCount - count($ids) < 1) {
-            session()->flash('warning', __('admin/alliances.al_cant_delete_last_one'));
-
-            return redirect()->route('admin.alliances.members', $alliance->alliance_id);
-        }
-
-        User::query()->whereIn('id', $ids)->update([
-            'ally_id' => 0,
-            'ally_request' => 0,
-            'ally_request_text' => '',
-            'ally_rank_id' => 0,
-        ]);
-
-        session()->flash('success', __('admin/alliances.us_all_ok_message'));
+        session()->flash($removed ? 'success' : 'warning', __('admin/alliances.' . ($removed ? 'al_all_ok_message' : 'al_cant_remove_founder')));
 
         return redirect()->route('admin.alliances.members', $alliance->alliance_id);
     }
@@ -200,12 +182,7 @@ class AlliancesController extends BaseController
         /** @var array<int|string, int|string> $memberRanks */
         $memberRanks = (array) $request->input('member_rank', []);
 
-        foreach ($memberRanks as $userId => $rankId) {
-            User::query()
-                ->where('id', (int) $userId)
-                ->where('ally_id', $alliance->alliance_id)
-                ->update(['ally_rank_id' => (int) $rankId]);
-        }
+        $this->editor->saveMemberRanks($alliance, $memberRanks);
 
         session()->flash('success', __('admin/alliances.al_all_ok_message'));
 
@@ -214,14 +191,7 @@ class AlliancesController extends BaseController
 
     public function destroy(Alliance $alliance): RedirectResponse
     {
-        User::query()->where('ally_id', $alliance->alliance_id)->update([
-            'ally_id' => 0,
-            'ally_request' => 0,
-            'ally_request_text' => '',
-            'ally_rank_id' => 0,
-        ]);
-
-        $alliance->delete();
+        $this->alliances->dissolve($alliance->alliance_id);
 
         session()->flash('success', __('admin/alliances.al_all_ok_message'));
 
